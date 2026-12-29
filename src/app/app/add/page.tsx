@@ -21,7 +21,7 @@ import { PageHeader } from "@/components/ui/kit";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { todayISO } from "@/lib/dates";
-import { openReceipt } from "@/lib/receipt";
+import { openReceipt } from "@/lib/shareCards";
 import { useAppState } from "@/lib/store";
 
 /**

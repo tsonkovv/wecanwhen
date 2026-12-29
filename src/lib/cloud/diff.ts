@@ -285,18 +285,6 @@ export function mergePending(cloud: CloudData, local: State, queue: Op[]): Cloud
     }
     (out as unknown as Record<string, unknown>)[key] = merged;
   }
-
-  // What somebody who is on this device only said in plans and votes is here only too (WCW-245).
-  const people = new Set(queue.filter((o) => o.kind === "member" && o.op === "put").map((o) => o.id));
-  if (people.size) {
-    const events = new Map(local.events.map((e) => [e.id, e]));
-    out.events = out.events.map((e) => {
-      const said = Object.entries(events.get(e.id)?.rsvp ?? {}).filter(([id]) => people.has(id));
-      return said.length ? { ...e, rsvp: { ...e.rsvp, ...Object.fromEntries(said) } } : e;
-    });
-    const votes = new Map(local.polls.flatMap((p) => p.options.map((o) => [o.id, o.votes.filter((id) => people.has(id))])));
-    out.polls = out.polls.map((p) => (p.options.some((o) => votes.get(o.id)?.length) ? { ...p, options: p.options.map((o) => ({ ...o, votes: [...new Set([...o.votes, ...(votes.get(o.id) ?? [])])] })) } : p));
-  }
   return out;
 }
 

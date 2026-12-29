@@ -7,8 +7,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
-// The next Sunday at 10:00 local time (today if it is Sunday).
-const sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(10, 0, 0, 0); return d; };
+// The next Sunday at 10:00 local time (today if it is Sunday), but not in the first week of a month: there last month's recap goes first.
+const sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); if (d.getDate() <= 7) d.setDate(d.getDate() + 7); d.setHours(10, 0, 0, 0); return d; };
 const monday = () => { const d = sunday(); d.setDate(d.getDate() + 1); return d; };
 
 async function fresh(b, when) {

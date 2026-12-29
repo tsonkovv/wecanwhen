@@ -1,8 +1,8 @@
 "use client";
 /**
- * The sheet a picture card is shared from (WCW-146, WCW-228): the card as it will look, drawn on
+ * The sheet a picture card is shared from (WCW-146, WCW-228, WCW-256): the card as it will look, drawn on
  * this phone; Light or Dark, names or only initials, then the share sheet (or a download on a
- * computer). Nothing is uploaded. A decided poll and a split bill use it.
+ * computer). Nothing is uploaded. A decided poll, a split bill and a plan use it.
  */
 import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
@@ -37,6 +37,8 @@ export interface ShareCard {
   note: string;
   /** Also offers the tall size for stories. */
   hasStory?: boolean;
+  /** Nobody's name is on it, so there is nothing to turn into initials. */
+  isNameless?: boolean;
 }
 
 export function ShareCardSheet({ isOpen, onClose, ...card }: ShareCard & { isOpen: boolean; onClose: () => void }) {
@@ -50,7 +52,7 @@ export function ShareCardSheet({ isOpen, onClose, ...card }: ShareCard & { isOpe
   );
 }
 
-function Card({ title, draw, alt, text, note, hasStory, onClose }: ShareCard & { onClose: () => void }) {
+function Card({ title, draw, alt, text, note, hasStory, isNameless, onClose }: ShareCard & { onClose: () => void }) {
   const { tr } = useI18n();
   const showToast = useToast();
   const [dark, setDark] = useState(appIsDark);
@@ -112,7 +114,7 @@ function Card({ title, draw, alt, text, note, hasStory, onClose }: ShareCard & {
           options={[{ value: "post", label: tr("Chat or post") }, { value: "story", label: tr("Story") }]}
         />
       )}
-      <Switch label={tr("Show initials instead of names")} value={initialsOnly} onChange={setInitials} />
+      {!isNameless && <Switch label={tr("Show initials instead of names")} value={initialsOnly} onChange={setInitials} />}
       <Button variant="primary" width="100%" label={tr("Share")} icon={<Icon icon={glyph("share")} />} isLoading={busy} isDisabled={!isReady} onClick={() => void share()} />
       <Text type="supporting" color="secondary">{note}</Text>
     </VStack>

@@ -174,7 +174,7 @@ export default function TodayPage() {
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
-      {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill).map((m) => m.name)} isSignedIn={!!s.cloud} />}
+      {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill)} isSignedIn={!!s.cloud} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}
       {(!toFill || hasCompany(toFill.members)) && <ImportPrompt markedTime={hasMarkedTime(s.availability, ME)} />}

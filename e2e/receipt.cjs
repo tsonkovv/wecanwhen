@@ -93,7 +93,7 @@ async function adding(b) {
   await sheet.getByRole('button', { name: 'Share', exact: true }).tap();
   await p.waitForFunction(() => window.__shared.length > 0);
   const [shared] = await p.evaluate(() => window.__shared);
-  ok(shared.type === 'image/png' && shared.size > 20000 && shared.name === 'wecanwhen-receipt.png', 'Share hands over the PNG');
+  ok(shared.type === 'image/png' && shared.size > 20000 && shared.name === 'Dinner.png', `Share hands over the PNG, named after the bill (${shared.name})`);
   ok(shared.text === 'Dinner: €25, split 2 ways. wecanwhen.app/?s=card', `with one line, no names and a tagged link: ${shared.text}`);
   await sheetGone(p);
   ok(true, 'the sheet closes after sharing');

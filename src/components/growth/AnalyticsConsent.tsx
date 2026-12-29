@@ -23,7 +23,7 @@ export function AnalyticsConsent({ words }: { words: InEveryLang<ConsentWords> }
   const choice = useSyncExternalStore(subscribeConsent, () => (analyticsEnabled() ? analyticsConsent() : "off"), () => "off");
   const held = useSyncExternalStore(subscribeConsent, consentHeld, () => true);
   useEffect(() => startAnalytics(), []);
-  const quiet = QUIET.includes(path);
+  const quiet = QUIET.some((q) => path === q || path.startsWith(`${q}/`)); // /app/join/cs too (WCW-257)
   if (choice !== null || held || quiet) return null;
   return (
     <section lang={lang} className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">

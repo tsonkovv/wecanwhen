@@ -164,8 +164,8 @@ async function keep(P, link) {
     await P.p.getByText('“Dinner” is in the calendar. Alex sees it once they join.').last().waitFor();
     if (SHOTS) await P.p.screenshot({ path: `${SHOTS}/keep-linked-toast.png` });
     await P.p.getByRole('button', { name: 'Invite', exact: true }).last().click();
-    await P.p.waitForURL(/\/app\/space\?id=.*tab=people/);
-    ok(true, 'planned before Alex has joined: the message says so and leads to the invite');
+    await P.p.getByRole('dialog', { name: 'Invite Alex' }).getByRole('button', { name: 'Send invite' }).waitFor();
+    ok(true, 'planned before Alex has joined: the message says so and opens the invite');
     // On Sunday the invite asks first, and the weekly question waits its turn.
     await P.p.clock.setSystemTime(new Date('2026-12-27T10:00:00+01:00'));
     await P.p.goto(B + '/app');

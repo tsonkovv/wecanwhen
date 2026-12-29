@@ -800,7 +800,7 @@ describe("closing a poll and opening it again (WCW-251)", () => {
   it("Undo of a changed poll does nothing once somebody closed it, or deleted it", async () => {
     const { actions, getState, id, fri, poll, plans } = await setup();
     const before = poll();
-    actions.suggestPollOption(id, "Pasta", "me");
+    actions.suggestPollOption(id, "Pasta");
     const after = poll();
     actions.putPollBack(before, after);
     expect(poll()).toEqual(before);

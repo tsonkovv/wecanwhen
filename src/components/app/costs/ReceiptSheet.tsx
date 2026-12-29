@@ -6,15 +6,15 @@
  */
 import { useCallback, useMemo } from "react";
 import { ShareCardSheet, type CardLook } from "@/components/app/ShareCardSheet";
+import type { CardSheetProps } from "@/components/app/ShareCards";
 import { billAlt, billShareText, type BillPeople } from "@/lib/billText";
 import { billOf, evenOutBill, type Bill } from "@/lib/domain/bill";
 import { standing } from "@/lib/domain/costs";
 import { faceHue } from "@/lib/domain/faceHue";
 import { useI18n } from "@/lib/i18n";
-import type { ReceiptOf } from "@/lib/receipt";
+import type { ReceiptOf } from "@/lib/shareCards";
 import { spaceLabel } from "@/lib/spaceName";
 import { ME, memberAvatar, memberName, spaceById, useAppState, type State } from "@/lib/store";
-import type { ReceiptSheetProps } from "./Receipt";
 
 interface Shown { bill: Bill; space: string; people: BillPeople }
 
@@ -39,7 +39,7 @@ function shownFor(s: State, of: ReceiptOf): Shown | null {
   return { bill, space: spaceLabel(sp), people };
 }
 
-export function ReceiptSheet({ of, isOpen, onClose }: ReceiptSheetProps) {
+export function ReceiptSheet({ of, isOpen, onClose }: CardSheetProps<ReceiptOf>) {
   const s = useAppState();
   const { tr } = useI18n();
   // Drawn again only when something on it changed, not with every change in the app.

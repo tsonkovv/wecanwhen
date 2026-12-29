@@ -384,7 +384,7 @@
 
   .btn-wrap .nobr { white-space: nowrap; }
   /* Three answers on one line of a small phone; where the words are longer the third goes below, whole (WCW-252). */
-  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; } }
+  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; min-inline-size: 44px; } }
 
   /* The kinds in Add: a word longer than its tile ("Запланувати") steps down a size and keeps whole (WCW-220). */
   .kind-word { white-space: nowrap; }
@@ -516,8 +516,21 @@
 }
 
 @layer app {
-  /* Who's in (WCW-052): the chosen answer is ticked and bold (ToggleButton's pressed look). */
-  .whosin-name { min-inline-size: 64px; }
+  /* A sheet named after somebody: a long name breaks, and the X stays on the screen (WCW-257). */
+  .sheet-title { min-inline-size: 0; overflow-wrap: anywhere; }
+
+  /* Who's in (WCW-052): "Invite" beside somebody who hasn't joined keeps its word whole, and so does what stands beside it:
+     where both don't fit on a small phone, the button goes below (WCW-256). */
+  .whosin-row .astryx-button { flex-shrink: 0; margin-inline-start: auto; }
+  .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
+}
+@layer app-overrides {
+  /* The same in a space's list of people (WCW-257): the name and "Invite sent" whole, the button below them if it must. */
+  .people-list .astryx-list-item { flex-wrap: wrap; }
+  /* Its longest word wide, and no wider than the row: an email address typed as a name breaks. */
+  .people-list .astryx-list-item > span:nth-child(2), .whosin-row .whosin-who { flex: 1 1 auto; inline-size: min-content; min-inline-size: 0; max-inline-size: calc(100% - 44px); }
+  .people-list .astryx-list-item > span:nth-child(2) * { overflow-wrap: break-word; word-break: normal; }
+  .people-list .astryx-list-item > span:nth-child(3) { margin-inline-start: auto; }
 }
 
 @layer app {
@@ -525,8 +538,7 @@
      poll is decided. Short, transform/opacity only; the app's reduced-motion setting
      and the OS setting both switch them off. */
   @media (prefers-reduced-motion: no-preference) {
-    .whosin-tally, .vote-count, .budget-tick, .qty-tick { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
-    .vote-count, .budget-tick, .qty-tick { display: inline-block; }
+    .budget-tick { display: inline-block; animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
     .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
     /* WCW-069: a chip read from what you typed settles in beside the field. */
     .quick-chip { animation: chip-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }

@@ -11,6 +11,7 @@ describe("a new poll says who can vote (WCW-252)", () => {
     expect(pollAdded(space({}, ["Tomas", true], ["Eva", false]), true)).toBe("Poll added. Invite Eva to vote.");
     expect(pollAdded(space({}, ["Tomas", false], ["Eva", false]), true)).toBe("Poll added. Invite the others to vote.");
     expect(pollAdded(space({}), true)).toBe("Poll added. Invite the others to vote.");
+    expect(pollAdded(space({}, ["Former member", false]), true)).toBe("Poll added. Invite the others to vote."); // their account is gone, so nobody else is there (WCW-256)
   });
   it("without accounts a name is all there can be, and a space of one's own has nobody to ask", () => {
     expect(pollAdded(space({}, ["Tomas", false]), false)).toBe("Poll added. Everyone can vote now.");

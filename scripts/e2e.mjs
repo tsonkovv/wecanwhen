@@ -6,6 +6,7 @@
  *   2. e2e/motion.cjs  transitions, tap targets, celebration, reduced motion
  *      e2e/motion-detail.cjs  WCW-219: screens don't fly past, sheets keep their content until they've left, a ticked row waits, one press, weeks turn like pages; reduced motion
  *      e2e/design-detail.cjs  WCW-220: a way back from every screen, menus under their button, controls that look like controls, the next time together in one row, buttons that answer where touched
+ *      e2e/feel.cjs  WCW-255: a ticked item flies into the basket and lands in its new row (or at the count), taken back in mid-air it stands on the list again, the pill stretches on its way, Copy link says so itself; reduced motion
  *      e2e/setup-payoff.cjs  a done moment per finished setup step, the card grows into Today; reduced motion cuts
  *      e2e/update-fresh.cjs  WCW-231: opened after a release the app is the new version already: no card on top of What's new, nothing loaded again; two windows: the card as before
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
@@ -29,7 +30,8 @@
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
- *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days, votes and answers of somebody with an account are theirs (320 px in five languages)
+ *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days of somebody with an account are theirs, and votes and answers are always one's own (WCW-256) (320 px in five languages)
+ *      e2e/own-answers.cjs  WCW-256, in scripts/e2e-cloud.mjs: with accounts on, nobody is answered for; the plan's card
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages
@@ -110,6 +112,7 @@ console.log("\n▶ motion and UX");
 failed += (await run("e2e/motion.cjs")) ? 1 : 0;
 failed += (await run("e2e/motion-detail.cjs")) ? 1 : 0;
 failed += (await run("e2e/design-detail.cjs")) ? 1 : 0;
+failed += (await run("e2e/feel.cjs")) ? 1 : 0;
 failed += (await run("e2e/setup-payoff.cjs")) ? 1 : 0;
 console.log("\n▶ PWA update and rollback");
 failed += (await run("e2e/update-fresh.cjs", ["out"])) ? 1 : 0;

@@ -68,7 +68,7 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await sheet.getByRole('button', { name: 'Share', exact: true }).click();
   await p.waitForFunction(() => window.__shared.length > 0);
   const shared = (await p.evaluate(() => window.__shared))[0];
-  ok(shared.type === 'image/png' && shared.size > 20000 && shared.name === 'wecanwhen-decided.png', 'Share hands over the PNG');
+  ok(shared.type === 'image/png' && shared.size > 20000 && /^Weekend dinner.*\.png$/.test(shared.name), `Share hands over the PNG, named after it (${shared.name})`);
   ok(/^Decided: Weekend dinner\? .+\. wecanwhen\.app\/\?s=card$/.test(shared.text), 'with one line and a tagged link: ' + shared.text);
   await sheet.waitFor({ state: 'hidden' });
   ok(true, 'the sheet closes after sharing');

@@ -24,7 +24,6 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
@@ -41,6 +40,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Face } from "@/components/ui/Face";
 import { metaLine } from "@/components/ui/MetaLine";
 import { PlusTick } from "@/components/ui/PlusTick";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
@@ -58,22 +58,24 @@ import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
 import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { atLocal, clockFormat, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
+import { InviteButton } from "@/components/app/InviteButton";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
 import { billOf } from "@/lib/domain/bill";
 import { newestFirst, standing } from "@/lib/domain/costs";
-import { openReceipt } from "@/lib/receipt";
+import { openInvite, openReceipt } from "@/lib/shareCards";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
 import { BALANCE_SCOPE, nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
+import { useIntoBasket } from "@/lib/useIntoBasket";
 import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { mayActFor, othersHere } from "@/lib/people";
+import { FORMER_MEMBER, notJoined, othersHere } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -87,9 +89,8 @@ import { TrialLine } from "@/components/app/ProExperiment";
 import { wasSigningIn } from "@/lib/codeSent";
 import { ActionError, actions, getState, isPlanOf, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
-import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
-import { withInviteNames } from "@/lib/domain/inviteLink";
-import { inviteMessage } from "@/lib/inviteText";
+import { useSyncStatus } from "@/lib/cloud/sync";
+import { useInvitesSent } from "@/lib/invitesSent";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, prefersReducedMotion, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
@@ -222,14 +223,14 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
 }
 
 /** Type and press Enter (or +): stays focused, so you can add several in a row. */
-function QuickAdd({ label, placeholder, onAdd, description }: { label: string; placeholder: string; onAdd: (v: string) => void; description?: string }) {
+function QuickAdd({ label, placeholder, onAdd, description, isLabelShown = false, variant = "primary" }: { label: string; placeholder: string; onAdd: (v: string) => void; /** only seen with its label */ description?: string; isLabelShown?: boolean; variant?: "primary" | "secondary" }) {
   const [v, setV] = useState("");
   const [added, setAdded] = useState(0);
   const submit = () => { if (v.trim()) { onAdd(v); setV(""); setAdded((n) => n + 1); } };
   return (
     <HStack gap={2} vAlign="end">
-      <TextInput label={label} isLabelHidden placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
-      <span className="no-shrink"><IconButton size="lg" label={label} variant="primary" icon={<PlusTick added={added} />} onClick={submit} /></span>
+      <TextInput label={label} isLabelHidden={!isLabelShown} placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
+      <span className="no-shrink"><IconButton size="lg" label={label} variant={variant} icon={<PlusTick added={added} />} onClick={submit} /></span>
     </HStack>
   );
 }
@@ -256,6 +257,9 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
+  // What you tick flies into the basket, and is counted as it lands (WCW-255).
+  const basket = useRef<HTMLSpanElement>(null);
+  const inBasket = useIntoBasket(bought, basket);
   return (
     <>
       <QuickAdd label={tr("Add shopping items")} placeholder={tr("2 milk, bread, eggs…")} onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
@@ -271,7 +275,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       <Swap id={bought.length ? "some" : "none"}>{bought.length > 0 && (
         <VStack gap={4}>
           <SectionHeader
-            title={tr("In the basket · {n}", { n: bought.length })}
+            title={<span ref={basket}><RollingNumber value={tr("In the basket · {n}", { n: inBasket })} /></span>}
             action={<Button variant="ghost" label={tr("Clear")} onClick={() => { actions.clearBought(sp.id); undo(trn(bought.length, "Cleared {n} bought item", "Cleared {n} bought items"), () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
           <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></GlideCard>
@@ -318,7 +322,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       </Swap>
       <Swap id={done.length ? "some" : "none"}>{done.length > 0 && (
         <VStack gap={4}>
-          <SectionHeader title={tr("Done · {n}", { n: done.length })} />
+          <SectionHeader title={<RollingNumber value={tr("Done · {n}", { n: done.length })} />} />
           <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></GlideCard>
         </VStack>
       )}</Swap>
@@ -332,10 +336,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const add = useAdd();
   const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
-  // Yours, and those of names who haven't joined: who has, votes on their own phone (WCW-252).
-  const voters = sp.members.filter((m) => mayActFor(sp, m.id));
-  const [votingAs, setVoter] = useState(ME);
-  const voter = voters.some((m) => m.id === votingAs) ? votingAs : ME; // they may join while this is open
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   // Closing a poll is asked once when it would surprise somebody: votes still to come, or a plan at that time already (WCW-248).
@@ -381,12 +381,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
     <>
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
       <QuickAdd label={tr("Ask a question")} placeholder={tr("Where should we eat?")} onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
-      {voters.length > 1 && polls.length > 0 && (
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Text color="secondary" aria-hidden>{tr("Voting as")}</Text>
-          <Selector label={tr("Voting as")} isLabelHidden value={voter} onChange={(v) => v && setVoter(v)} options={voters.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
-        </HStack>
-      )}
       {polls.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} actions={<Button variant="secondary" label={tr("Try it: where should we eat?")} onClick={() => add("poll", { spaceId: sp.id, inSpace: true, title: tr("Where should we eat on Friday?") })} />} /></Card>
       )}
@@ -427,7 +421,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 />
               )}
               {p.options.map((o) => {
-                const mine = o.votes.includes(voter);
+                const mine = o.votes.includes(ME);
                 const win = p.confirmedOptionId === o.id;
                 return (
                   <VStack key={o.id} gap={2}>
@@ -448,10 +442,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               label={o.label}
                               description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ") : undefined}
                               value={mine}
-                              onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
+                              onChange={(on) => { if (on !== mine) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id); } }}
                             />
                           )}
-                          {total > 0 && <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>}
+                          {total > 0 && <Text weight="semibold" hasTabularNumbers><RollingNumber value={String(o.votes.length)} /></Text>}
                         </HStack>
                         {/* No votes yet: plain rows. Bars only once there is something to compare. */}
                         {total > 0 && <ProgressBar label={tr("Votes for {option}", { option: o.label })} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
@@ -460,7 +454,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
-              {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
+              {!decided && <SuggestAnswer p={p} />}
               {/* One action row under the whole list (WCW-069): Close poll, then Nudge. Nothing to do, no row. */}
               {(leaders.length > 0 || nudging || (!decided && !st.closed)) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
@@ -525,7 +519,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
  * Anyone can add an answer to an open poll (WCW-145): another place, another idea, or on a
  * date poll another time. Whoever adds it votes for it, so their name shows on it.
  */
-function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
+function SuggestAnswer({ p }: { p: Poll }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -548,7 +542,7 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
     }
     if (!label.trim()) return setErr(tr("Type an answer."));
     try {
-      const added = actions.suggestPollOption(p.id, label, voter, time);
+      const added = actions.suggestPollOption(p.id, label, time);
       const after = getState().polls.find((x) => x.id === p.id) ?? before;
       momentFeel("poll");
       const dismiss = toast({
@@ -847,7 +841,6 @@ function People({ sp }: { sp: Space }) {
   const s = useAppState()!;
   const linked = !!s.cloud;
   const [err, setErr] = useState("");
-  const [link, setLink] = useState("");
   const [name, setName] = useState(sp.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
@@ -870,16 +863,21 @@ function People({ sp }: { sp: Space }) {
   const peopleLine = sp.members.length > cap
     ? (pro ? tr("{people}. On Pro this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }) : tr("{people}. On Free this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }))
     : pro ? tr("{n} of {cap} people on Pro", { n: sp.members.length, cap }) : tr("{n} of {cap} people on Free", { n: sp.members.length, cap });
-  const invite = async (memberId?: string, who?: string) => {
-    setErr("");
-    setLink("");
+  // One way to invite (WCW-257): the button beside a name that nobody has joined as yet opens their invitation, and so
+  // does adding somebody. It used to be four, and the link that came of it didn't say whose it was.
+  const canInvite = linked && !leaving;
+  const waiting = notJoined(sp);
+  // Their account is deleted: nobody waits for them, but their place and what they shared can be taken up again.
+  const gone = (m: { name: string }) => m.name === FORMER_MEMBER;
+  const sent = useInvitesSent();
+  const add = (v: string) => {
     try {
-      // The link says which space and who invited (WCW-102), in the fragment only.
-      const url = withInviteNames(await createInviteLink(sp.id, memberId), { space: sp.name, by: s.profile.name });
-      setLink(url);
-      await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
+      const id = actions.addMember(sp.id, v);
+      setErr("");
+      if (id && canInvite) openInvite(sp.id, id);
     } catch (x) {
-      setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection."));
+      setErr(x instanceof ActionError ? x.message : tr("Couldn’t add."));
+      if (showUpgrade) offerPro("limit", sp.id, 300);
     }
   };
   const mayRemove = (id: string) => id !== ME && !leaving;
@@ -891,7 +889,7 @@ function People({ sp }: { sp: Space }) {
   };
   return (
     <>
-      <Card padding={0}>
+      <Card padding={0} className="people-list">
         <HoldMenu actionsFor={memberActions} label={(id) => tr("Actions for {title}", { title: sp.members.find((m) => m.id === id)?.name ?? "" })}>
         <List hasDividers>
           {sp.members.map((m) => (
@@ -902,10 +900,10 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : m.account || !cloudEnabled ? tr("Member") : tr("Not joined yet")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : gone(m) && !m.account ? (sent[m.id] ? tr("Invite sent") : undefined) : !cloudEnabled || !waiting.includes(m) ? tr("Member") : canInvite && sent[m.id] ? tr("Invite sent") : tr("Not joined yet")}
               endContent={
                 <HStack gap={1}>
-                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
+                  {canInvite && (waiting.includes(m) || (gone(m) && !m.account)) && <InviteButton spaceId={sp.id} person={m} isMain={waiting.length === 1 && !gone(m)} />}
                   {mayRemove(m.id) && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
@@ -914,15 +912,20 @@ function People({ sp }: { sp: Space }) {
         </List>
         </HoldMenu>
       </Card>
-      {leaving ? <Text type="supporting" color="secondary">{peopleLine}</Text> : (
+      {!leaving && (
         <QuickAdd
           label={tr("Add a person")}
-          placeholder={tr("Add a person by name")}
-          description={peopleLine}
-          onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); if (showUpgrade) offerPro("limit", sp.id, 300); } }}
+          isLabelShown
+          placeholder={trc("person", "Name")}
+          description={canInvite ? tr("Next, you send them an invite.") : undefined}
+          variant={cloudEnabled && (!linked || waiting.length) ? "secondary" : "primary"}
+          onAdd={add}
         />
       )}
-      <ProStatusLine spaceId={sp.id} />
+      <VStack gap={1}>
+        <Text type="supporting" color="secondary">{peopleLine}</Text>
+        <ProStatusLine spaceId={sp.id} />
+      </VStack>
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
         <Card padding={4}>
@@ -933,18 +936,7 @@ function People({ sp }: { sp: Space }) {
           </VStack>
         </Card>
       )}
-      {linked ? (
-        sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
-      ) : cloudEnabled ? <SignInToInvite /> : null}
-      {link && (
-        <Card variant="green" padding={4}>
-          <VStack gap={2} role="status">
-            <Text type="supporting">{tr("One-time link, valid for 7 days. Send it privately.")}</Text>
-            <TextInput label={tr("Invite link")} isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label={tr("Share link")} onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
-          </VStack>
-        </Card>
-      )}
+      {!linked && cloudEnabled && <SignInToInvite />}
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
       <GlideCard padding={4}>
@@ -1020,13 +1012,4 @@ function SignInToInvite() {
       {open || session ? <AccountSection embedded /> : <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setOpen(true)} />}
     </VStack>
   );
-}
-
-async function share(url: string, text: string) {
-  try {
-    if (navigator.share) return await navigator.share({ title: tr("WeCanWhen invite"), text, url });
-    await navigator.clipboard.writeText(`${text} ${url}`);
-  } catch {
-    /* cancelled or not allowed: the link stays visible to copy */
-  }
 }

@@ -38,7 +38,7 @@ export default function SplitTripCosts() {
       </section>
       <section>
         <h2>Who’s in, for real</h2>
-        <p>Everyone answers Going, Maybe or Can’t on the plan itself. You can answer for someone who doesn’t use the app yet. The count is there for the person booking, without scrolling back through the chat.</p>
+        <p>Everyone answers Going, Maybe or Can’t on the plan itself. Each person answers on their own phone, and the answers show up on everyone’s. The count is there for the person booking, without scrolling back through the chat.</p>
       </section>
       <section>
         <h2>Costs split between the people who went</h2>

@@ -106,12 +106,30 @@ async function device(b, session, errors) {
   await until(async () => (await A.p.locator('text=coffee beans').count()) > 0, 'device A receives device B change');
   ok(true, 'change on one device reaches the other');
 
+  // Before anybody had to answer for themselves, a phone could answer and vote for a name (WCW-256): one of each is left here.
+  const row = async (what, q) => { const { data, error } = await q; if (error) throw new Error(`${what}: ${error.message}`); return data; };
+  const people2 = await row('people', alex.c.from('space_members').select('id, display_name, user_id').eq('space_id', couple.id));
+  const [alexIn, robinIn] = [people2.find((m) => m.user_id).id, people2.find((m) => !m.user_id).id];
+  const soon = new Date(); soon.setDate(soon.getDate() + 3); soon.setHours(19, 0, 0, 0);
+  const [plan] = await row('plan', alex.c.from('events').insert({ space_id: couple.id, title: 'Dinner', starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 7_200_000).toISOString() }).select('id'));
+  const [poll] = await row('poll', alex.c.from('polls').insert({ space_id: couple.id, question: 'Where to?' }).select('id'));
+  const [ramen, pizza] = await row('options', alex.c.from('poll_options').insert([{ space_id: couple.id, poll_id: poll.id, label: 'Ramen', position: 0 }, { space_id: couple.id, poll_id: poll.id, label: 'Pizza', position: 1 }]).select('id'));
+  await row('answer for a name', alex.c.from('event_responses').insert({ space_id: couple.id, event_id: plan.id, member_id: robinIn, answer: 'no' }));
+  await row('vote for a name', alex.c.from('poll_votes').insert({ space_id: couple.id, option_id: ramen.id, member_id: robinIn }));
+  const here = (d) => d.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); const c = s.spaces.find((x) => x.kind === 'couple'); const name = (id) => c.members.find((m) => m.id === id)?.name ?? id; return { rsvp: Object.entries(s.events.find((e) => e.title === 'Dinner')?.rsvp ?? {}).map(([k, v]) => `${name(k)} ${v}`).sort().join(), votes: s.polls.find((x) => x.question === 'Where to?')?.options.map((o) => `${o.label}: ${o.votes.map(name).sort().join()}`).join(' | ') }; });
+  await until(async () => (await here(A)).votes, 'the plan and the poll reach the phone');
+  let shows = await here(A);
+  ok(shows.rsvp === '' && shows.votes === 'Ramen:  | Pizza: ', `what was said for a name isn't shown as its word (${JSON.stringify(shows)})`);
+
   // Invite: Alex invites Robin's placeholder; Sam opens the link and takes it over.
   await A.p.getByRole('button', { name: /^People/ }).click();
-  await A.p.click('li:has-text("Robin") button:has-text("Invite")');
-  await until(async () => (await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue()).includes('/app/join#t='), 'invite link created');
-  const link = await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue();
-  ok(true, 'owner created a one-time invite link (token in URL fragment)');
+  await A.p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__sent = d; } }));
+  await A.p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+  await A.p.getByRole('dialog', { name: 'Invite Robin' }).getByRole('button', { name: 'Send invite' }).click();
+  await until(async () => (await A.p.evaluate(() => window.__sent?.url ?? '')).includes('/app/join#t='), 'invite sent');
+  const { url: link, text } = await A.p.evaluate(() => window.__sent);
+  await A.p.getByText('Invite sent', { exact: true }).waitFor();
+  ok(/^Robin, I’m inviting you to our space “Couple” on WeCanWhen\.$/.test(text), 'owner sent a one-time invite link (token in URL fragment), and Robin’s row says so');
   const S = await device(b, sam.session, errors);
   await S.p.goto(link.replace(/^https?:\/\/[^/]+/, B), { waitUntil: 'networkidle' });
   await until(async () => (await S.p.locator('button:has-text("Join space")').count()) > 0, 'join page ready');
@@ -124,8 +142,35 @@ async function device(b, session, errors) {
   ok(robin.length === 1 && robin[0].user_id, 'invite claimed the existing placeholder (no duplicate person)');
   const { data: alexPersonalSeenBySam } = await sam.c.from('tasks').select('id').eq('space_id', spaces.find((s) => s.kind === 'personal').id);
   ok(alexPersonalSeenBySam.length === 0, "invitee cannot read the owner's personal space");
-  const reuse = await sam.c.rpc('claim_invitation', { p_token: decodeURIComponent(link.split('#t=')[1]) });
+  const reuse = await sam.c.rpc('claim_invitation', { p_token: new URLSearchParams(new URL(link).hash.slice(1)).get('t') });
   ok(!!reuse.error, 'invite link is single-use');
+
+  // Each answers on their own phone, and it shows on the other's (WCW-256).
+  ok((await row('answers', alex.c.from('event_responses').select('member_id').eq('event_id', plan.id))).length === 0 && (await row('votes', alex.c.from('poll_votes').select('member_id').in('option_id', [ramen.id, pizza.id]))).length === 0, 'joining: what was said for the name is gone, so Robin starts without an answer');
+  const day = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
+  for (const d of [A, S]) {
+    await d.p.goto(`${B}/app/calendar?date=${day}`, { waitUntil: 'networkidle' });
+    await d.p.getByText('Dinner', { exact: true }).first().click();
+    await d.p.getByTestId('my-answer').waitFor();
+    ok(await d.p.getByRole('button', { name: /: (Going|Maybe|Can’t)$/ }).count() === 3, `${d === A ? 'Alex' : 'Robin'} is asked, and nobody else on that phone`);
+  }
+  const theirs = (d) => d.p.getByRole('list', { name: 'Who’s in' }).getByRole('listitem');
+  await S.p.getByTestId('my-answer').getByRole('button', { name: /: Going$/ }).click();
+  await until(async () => /Going/.test(await theirs(A).innerText()), 'Robin says Going: it shows on Alex’s phone, open as it is');
+  await A.p.getByTestId('my-answer').getByRole('button', { name: /: Maybe$/ }).click();
+  await until(async () => /Maybe/.test(await theirs(S).innerText()), 'Alex says Maybe: it shows on Robin’s phone');
+  const said = await row('answers', alex.c.from('event_responses').select('member_id, answer').eq('event_id', plan.id));
+  ok(said.length === 2 && said.find((x) => x.member_id === robinIn)?.answer === 'going' && said.find((x) => x.member_id === alexIn)?.answer === 'maybe', 'two answers in the account, each from its own person');
+  await S.p.getByTestId('my-answer').getByRole('button', { name: /: Going$/ }).click();
+  await until(async () => /No answer yet/.test(await theirs(A).innerText()), 'Robin takes it back: Alex’s phone says no answer yet');
+  ok(true, 'answers go from phone to phone, and are taken back the same way');
+  for (const d of [A, S]) await d.p.goto(`${B}/app/space?id=${couple.id}&tab=polls`, { waitUntil: 'networkidle' });
+  await S.p.getByRole('checkbox', { name: /^Pizza/ }).check();
+  await A.p.getByRole('checkbox', { name: /^Ramen/ }).check();
+  const both = 'Ramen: Alex | Pizza: Robin';
+  await until(async () => (await here(A)).votes === both && (await here(S)).votes === both, 'both votes on both phones');
+  ok(true, 'votes too: each its own, both on both phones');
+  for (const d of [A, S]) await d.p.goto(`${B}/app/space?id=${couple.id}`, { waitUntil: 'networkidle' });
 
   // Invitee adds a task; owner sees it.
   await S.p.getByRole('button', { name: /^Tasks/ }).click();
@@ -138,7 +183,7 @@ async function device(b, session, errors) {
   // The space is Alex's: its name and who is in it are Alex's to change, and nobody else is offered that (WCW-238).
   const settings = async (p) => { await p.getByRole('button', { name: /^People/ }).click(); await p.getByRole('button', { name: /Space settings/ }).click(); await p.getByRole('button', { name: 'Download this space' }).waitFor(); };
   await settings(S.p);
-  const offered = (p) => Promise.all([p.getByLabel('Space name', { exact: true }), p.getByPlaceholder('Add a person by name'), p.getByRole('button', { name: /^More for / })].map((l) => l.count()));
+  const offered = (p) => Promise.all([p.getByLabel('Space name', { exact: true }), p.getByRole('textbox', { name: 'Add a person' }), p.getByRole('button', { name: /^More for / })].map((l) => l.count()));
   ok((await offered(S.p)).join() === '0,0,0' && await S.p.getByText('2 of 4 people on Free').isVisible() && await S.p.getByRole('button', { name: 'Leave space', exact: true }).isVisible(), 'the invited person sees who is in the space and can leave it; its name and its people are not theirs to change');
   await settings(A.p);
   ok((await offered(A.p)).join() === '1,1,1', 'the owner can change both');

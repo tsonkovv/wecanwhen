@@ -9,6 +9,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Waiting } from "@/components/together/Waiting";
+import { DoneMark, holdDone } from "@/components/ui/DoneMark";
+import { MorphText } from "@/components/ui/MorphText";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BRAND } from "@/lib/brand";
 import { parseCloudConfig } from "@/lib/cloud/config";
 import { fmtDayShort, fmtTime, parseISODate } from "@/lib/dates";
@@ -77,6 +80,7 @@ function Ballot({ token }: { token: string }) {
   const [mine, setMine] = useState<Mine>(() => loadMine(token));
   const [editing, setEditing] = useState(() => !mine.voted);
   const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState(false); // the button says "Voted" for a moment before the thanks (WCW-255)
   const [err, setErr] = useState("");
 
   const [round, setRound] = useState(0);
@@ -86,7 +90,8 @@ function Ballot({ token }: { token: string }) {
     let gone = false;
     call("guest_poll", { p_token: token })
       .then((r) => { if (!gone) setPoll(parseGuestPoll(r)); })
-      .catch(() => { if (!gone) setPoll("error"); });
+      // A count that doesn't come after a vote: what is on the screen stays, the vote is in.
+      .catch(() => { if (!gone) setPoll((p) => (p && typeof p === "object" ? p : "error")); });
     return () => { gone = true; };
   }, [token, round]);
 
@@ -106,12 +111,14 @@ function Ballot({ token }: { token: string }) {
   const showNames = !poll.hidden;
   const label = (o: GuestPoll["options"][number]) => (o.start !== undefined ? `${fmtDayShort(o.start)} · ${fmtTime(o.start)}` : o.label);
   const toggle = (id: string, on: boolean) => {
+    if (busy || said) return; // on its way with what was ticked; the boxes stay as they are and keep the focus
     haptic(on ? "tap" : "soft");
     setMine({ ...mine, picked: on ? [...new Set([...mine.picked, id])] : mine.picked.filter((x) => x !== id) });
     setErr("");
   };
 
   const submit = async () => {
+    if (busy || said) return;
     const name = cleanGuestName(mine.name);
     if (!name) return setErr(tr("Type your name, so the group knows who voted."));
     if (!mine.picked.length) return setErr(tr("Tick at least one answer."));
@@ -121,10 +128,13 @@ function Ballot({ token }: { token: string }) {
       const saved = await call("guest_poll_vote", { p_token: token, p_key: mine.key, p_name: name, p_options: mine.picked });
       const next = { ...mine, name: typeof saved === "string" ? saved : name, voted: true };
       saveMine(token, next);
+      setMine((m) => ({ ...m, name: next.name }));
+      setSaid(true);
+      load(); // the new count, while the button says so
+      await holdDone();
       setMine(next);
       setEditing(false);
-      haptic("success");
-      load();
+      setSaid(false);
     } catch (e) {
       const m = (e as Error).message;
       setErr(/already/i.test(m) ? tr("Someone already voted under that name. Add your surname or an initial.")
@@ -151,7 +161,7 @@ function Ballot({ token }: { token: string }) {
         ) : (
           <p className="ft-muted">{closes ? tr("Tick every answer that works for you. Voting closes {day}.", { day: closes }) : tr("Tick every answer that works for you.")}</p>
         )}
-        <fieldset className="gv-options" disabled={!canVote}>
+        <fieldset className="gv-options" disabled={!canVote} aria-disabled={busy || said || undefined}>
           <legend className="sr-only">{tr("Answers")}</legend>
           {poll.options.map((o) => {
             const win = !!poll.decided && poll.decided === o.label;
@@ -162,7 +172,7 @@ function Ballot({ token }: { token: string }) {
                   {label(o)}
                   {showNames && o.names.length > 0 && <span className="gv-names">{o.names.join(", ")}</span>}
                 </span>
-                {showNames && <span className="gv-count" aria-label={trn(o.votes, "{n} vote", "{n} votes")}>{o.votes}</span>}
+                {showNames && <span className="gv-count" aria-label={trn(o.votes, "{n} vote", "{n} votes")}><RollingNumber value={String(o.votes)} /></span>}
               </label>
             );
           })}
@@ -174,6 +184,7 @@ function Ballot({ token }: { token: string }) {
               {tr("Your name")}
               <input
                 value={mine.name}
+                readOnly={busy || said}
                 onChange={(e) => { setMine({ ...mine, name: e.target.value }); setErr(""); }}
                 maxLength={40}
                 autoComplete="given-name"
@@ -182,7 +193,11 @@ function Ballot({ token }: { token: string }) {
               />
             </label>
             {err && <p className="gv-error" role="alert">{err}</p>}
-            <button type="submit" className="btn block ft-go" disabled={busy}>{busy ? tr("Saving…") : mine.voted ? tr("Save my vote") : tr("Vote")}</button>
+            <button type="submit" className="btn block ft-go" aria-busy={busy || undefined}>
+              {(busy || said) && <DoneMark state={said ? "done" : "busy"} />}
+              <MorphText text={said ? tr("Voted") : mine.voted ? tr("Save my vote") : tr("Vote")} />
+            </button>
+            <span className="sr-only" role="status">{said ? tr("Voted") : busy ? tr("Saving…") : ""}</span>
             <p className="ft-muted">{tr("No app, no account. Only your name and your answers go to the group.")}</p>
           </>
         )}

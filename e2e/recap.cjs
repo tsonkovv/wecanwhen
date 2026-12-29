@@ -39,7 +39,7 @@ async function run(b, opts, tag) {
   const dl = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
   await card.getByRole('button', { name: 'Share the picture' }).click();
   const file = await dl;
-  ok(!!file && /wecanwhen-month\.png/.test(file.suggestedFilename()), `${tag}: the picture is made (saved where sharing files isn't offered)`);
+  ok(!!file && /\S\.png$/.test(file.suggestedFilename()) && !/wecanwhen/.test(file.suggestedFilename()), `${tag}: the picture is made, ${file?.suggestedFilename()} (saved where sharing files isn't offered)`);
   if (file && SHOTS) await file.saveAs(`${SHOTS}/recap-card-${tag}.png`);
   await card.getByRole('button', { name: 'Close' }).click();
   await p.reload();

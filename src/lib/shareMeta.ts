@@ -1,14 +1,15 @@
 /**
- * Link previews of the two pages people send each other, in the sender's language (WCW-211).
+ * Link previews of the pages people send each other, in the sender's language (WCW-211).
  * Messengers read only the HTML, never the #fragment or our script, so each language needs its own
- * address: /t and /vote in English, /cs/t, /cs/vote and so on for the rest.
+ * address: /t and /vote in English, /cs/t, /cs/vote and so on for the rest. An invite to a space is
+ * /app/join and /app/join/cs (WCW-257); it says nothing about who or which space, those stay in the fragment.
  */
 import type { Metadata } from "next";
 import { BRAND } from "./brand";
 import { serverTr } from "./i18n/server";
 import { SITE_LANG_INFO, type SiteLang } from "./site/t";
 
-export const ogImage = (name: "landing" | "together", lang: SiteLang) => `/og/${name}${lang === "en" ? "" : `-${lang}`}.png`;
+export const ogImage = (name: "landing" | "together" | "invite", lang: SiteLang) => `/og/${name}${lang === "en" ? "" : `-${lang}`}.png`;
 
 export function togetherMetadata(lang: Exclude<SiteLang, "en">): Metadata {
   const tr = serverTr(lang);
@@ -34,6 +35,19 @@ export function voteMetadata(lang: Exclude<SiteLang, "en">): Metadata {
     description,
     robots: { index: false, follow: false },
     openGraph: { type: "website", url: `/${lang}/vote`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
+
+export function inviteMetadata(lang: SiteLang): Metadata {
+  const tr = serverTr(lang);
+  const title = tr("You’re invited to plan together");
+  const description = tr("Free times, plans, lists and costs in one shared place. Join with your name and email, no password.");
+  const image = ogImage("invite", lang);
+  return {
+    title: tr("Join a shared space"),
+    description,
+    openGraph: { type: "website", url: lang === "en" ? "/app/join" : `/app/join/${lang}`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: tr("You’re invited") }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }

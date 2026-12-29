@@ -1,6 +1,6 @@
 import { cloudEnabled } from "./cloud/client";
 import { tr } from "./i18n";
-import { notJoined } from "./people";
+import { notJoined, othersHere } from "./people";
 import type { Space } from "./store";
 
 /** Hands a short message and a link into the app to the phone's share sheet, or copies them. We never send anything ourselves. Returns what to say about it. */
@@ -45,5 +45,5 @@ export function pollAdded(space: Space | undefined, canJoin = cloudEnabled): str
   if (!space || space.kind === "personal") return tr("Poll added");
   const waiting = canJoin ? notJoined(space) : [];
   if (waiting.length === 1) return tr("Poll added. Invite {name} to vote.", { name: waiting[0].name });
-  return waiting.length || space.members.length < 2 ? tr("Poll added. Invite the others to vote.") : tr("Poll added. Everyone can vote now.");
+  return waiting.length || !othersHere(space, canJoin).size ? tr("Poll added. Invite the others to vote.") : tr("Poll added. Everyone can vote now.");
 }

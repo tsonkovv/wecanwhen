@@ -74,7 +74,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app/join#t=tok-e2e&n=Home&by=Emma', { waitUntil: 'networkidle' });
-  ok(await p.getByRole('heading', { level: 1, name: 'Join “Home”' }).isVisible() && await p.getByText('Emma invited you to plan together on WeCanWhen.').isVisible(), 'the invite names the space and who invited (WCW-102)');
+  ok(await p.getByRole('heading', { level: 1, name: 'Join “Home”' }).isVisible() && await p.getByText('From Emma').isVisible(), 'the invite names the space and who invited (WCW-102)');
   ok(!p.url().includes('#'), 'token and names leave the address bar');
   ok(await p.getByRole('textbox', { name: /Your name/ }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on one screen, no onboarding first');
 
@@ -149,9 +149,10 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     // WCW-242: a typed name used to take the invite card away, so nothing on Today asked to send the link.
     const invite = q.getByTestId('invite-first');
     ok(await invite.getByText('Robin hasn’t joined yet').isVisible() && await invite.getByText('Only you see this so far. Robin sees it once they join.').isVisible(), 'Today asks to invite while Robin is there by name only');
-    await invite.getByRole('link', { name: 'Invite', exact: true }).click();
-    await q.waitForURL(/tab=people/);
-    ok(await q.getByText('Not joined yet').isVisible() && await q.getByRole('button', { name: 'Invite', exact: true }).isVisible(), 'and leads to Invite beside Robin');
+    await invite.getByRole('button', { name: 'Invite', exact: true }).click();
+    const sheet = q.getByRole('dialog', { name: 'Invite Robin' });
+    await sheet.getByRole('heading', { name: 'Join “Couple”' }).waitFor();
+    ok(await sheet.getByText('For Robin').isVisible(), 'and opens Robin’s invitation right there (WCW-257)');
     await q.goto(B + '/app', { waitUntil: 'networkidle' });
     robinIn = true;
     await q.reload({ waitUntil: 'networkidle' });

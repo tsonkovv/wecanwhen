@@ -13,8 +13,12 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
+import { alreadyIn, type InviteNames } from "../domain/inviteLink";
 import { othersWithAccount } from "../domain/people";
-import { tr, trn } from "../i18n";
+import { activeLang, langPath, tr, trn } from "../i18n";
+import { inviteProblem, isDeadLink } from "../inviteProblem";
+import { forgetInvitesSent } from "../invitesSent";
+import { forgetJoinedLinks } from "../joinedLinks";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
@@ -24,7 +28,7 @@ import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
 } from "./mapping";
 
@@ -551,6 +555,8 @@ async function stop() {
     forgetSettled();
     forgetBuys();
     forgetSeen();
+    forgetInvitesSent();
+    forgetJoinedLinks();
   }
   setStatus({ phase: "off" });
 }
@@ -570,6 +576,8 @@ export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStor
   forgetSettled();
   forgetBuys();
   forgetSeen();
+  forgetInvitesSent();
+  forgetJoinedLinks();
   return true;
 }
 
@@ -825,7 +833,6 @@ async function apply(c: SupabaseClient, op: Op) {
     if (!m || !op.spaceId) return;
     const { data } = check(await c.from("space_members").update({ display_name: m.name.slice(0, 60) }).eq("id", m.id).select("id"));
     if (!data?.length) check(await c.from("space_members").insert({ id: m.id, space_id: op.spaceId, display_name: m.name.slice(0, 60) }));
-    await bringAnswers(c, m.id, me, s);
     return;
   }
   if (op.kind === "budget") {
@@ -872,7 +879,7 @@ async function apply(c: SupabaseClient, op: Op) {
       if (isWithoutParent(r)) check(await write({ ...row, from_poll_id: null }));
       else check(r);
       if (isGone) return;
-      await syncResponses(c, item as CalEvent, me, s);
+      await syncResponse(c, item as CalEvent, me);
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
       // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
       const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
@@ -966,13 +973,9 @@ async function apply(c: SupabaseClient, op: Op) {
       break;
     }
     case "poll": {
-      const { poll, options, votes: allVotes } = pollRows(item as never, me);
-      // other account-holders' votes are theirs to change (QA-03): never send or remove them
-      const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
-      const waiting = new Set(heldPeople().map((o) => o.id));
+      const { poll, options, votes: myVotes } = pollRows(item as never, me);
       // What this change touched; the rest stays as somebody else may have made it meanwhile (WCW-251).
-      const ch = op.change, voters = ch && new Set(ch.voters.map((id) => outId(me, poll.space_id, id)));
-      const isMine = (id: string) => !theirs.has(id) && (!voters || voters.has(id));
+      const ch = op.change;
       if (!op.edit) {
         const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
         // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
@@ -1019,72 +1022,42 @@ async function apply(c: SupabaseClient, op: Op) {
         if (x.plan) check(await open().eq("event_id", x.plan));
       }
       const ids = options.map((o) => o.id).filter((id) => !ch || there.includes(id) || up.some((o) => o.id === id));
-      if (!ids.length || voters?.size === 0) break;
-      const votes = allVotes.filter((v) => isMine(v.member_id) && !waiting.has(v.member_id) && ids.includes(v.option_id));
-      const existing = check(await c.from("poll_votes").select("option_id, member_id").in("option_id", ids)).data as { option_id: string; member_id: string }[];
-      const want = new Set(votes.map((v) => `${v.option_id}|${v.member_id}`));
-      for (const v of existing ?? []) {
-        if (isMine(v.member_id) && !want.has(`${v.option_id}|${v.member_id}`)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", v.member_id));
-      }
-      const send = (v: typeof votes) => c.from("poll_votes").upsert(v, { ignoreDuplicates: true });
-      // One person at a time, me first: somebody who has an account by now, or has left, doesn't cost the others their votes (WCW-251).
+      // Everybody votes on their own phone: only my votes are sent, or taken back (WCW-256).
+      if (!ids.length || (ch && !ch.voters.includes(LOCAL_ME))) break;
+      const votes = myVotes.filter((v) => ids.includes(v.option_id)), want = new Set(votes.map((v) => v.option_id));
       const my = outId(me, poll.space_id, LOCAL_ME);
-      let refused: Sent | undefined;
-      for (const who of [...new Set(votes.map((v) => v.member_id))].sort((a, b) => Number(b === my) - Number(a === my))) {
-        const picks = votes.filter((v) => v.member_id === who), r = await send(picks);
-        if (r.error && !isWithoutParent(r) && classify(r.error, r.status) === "permanent") { refused ??= r; continue; }
-        if (!isWithoutParent(r)) { check(r); continue; }
-        // An answer went this very moment, or the whole poll: the other votes still count.
-        const still = await answers(), left = picks.filter((v) => still.includes(v.option_id));
-        if (left.length === picks.length) check(r);
-        if (left.length) check(await send(left));
-      }
-      if (refused) check(refused);
+      const existing = check(await c.from("poll_votes").select("option_id").in("option_id", ids).eq("member_id", my)).data as { option_id: string }[];
+      for (const v of existing ?? []) if (!want.has(v.option_id)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", my));
+      if (!votes.length) break;
+      const send = (v: typeof votes) => c.from("poll_votes").upsert(v, { ignoreDuplicates: true });
+      const r = await send(votes);
+      if (!isWithoutParent(r)) { check(r); break; }
+      // An answer went this very moment, or the whole poll: the other votes still count.
+      const still = await answers(), left = votes.filter((v) => still.includes(v.option_id));
+      if (left.length === votes.length) check(r);
+      if (left.length) check(await send(left));
       break;
     }
   }
 }
 
 /**
- * Who's in answers for one plan (WCW-052): send mine and those of people without an
- * account, remove the ones taken back; other account-holders' answers are theirs (QA-03).
+ * My answer to one plan (WCW-052), given or taken back; the others give theirs on their own phones (WCW-256).
  * Skipped while the database doesn't have the table yet, so plans keep syncing.
  */
-async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: ReturnType<typeof getState>) {
-  const theirs = othersWithAccount(s.spaces.find((x) => x.id === e.spaceId)), waiting = new Set(heldPeople().map((o) => o.id));
-  const rows = responseRows(e, me).filter((r) => !theirs.has(r.member_id) && !waiting.has(r.member_id));
-  const existing = await c.from("event_responses").select("member_id").eq("event_id", e.id);
-  if (existing.error && missingTable(existing.error, "event_responses")) return;
-  check(existing);
-  const want = new Set(rows.map((r) => r.member_id));
-  for (const x of (existing.data ?? []) as { member_id: string }[]) {
-    if (!theirs.has(x.member_id) && !want.has(x.member_id)) check(await c.from("event_responses").delete().eq("event_id", e.id).eq("member_id", x.member_id));
-  }
-  if (rows.length) check(await c.from("event_responses").upsert(rows));
-}
-
-/**
- * What somebody said in plans and votes while they were on this device only: it stayed here when those went up,
- * and goes up with them (WCW-245). A plan or a vote that still waits itself brings it along.
- */
-async function bringAnswers(c: SupabaseClient, memberId: string, me: MeMap, s: State) {
-  // (a changed poll brings only the votes that changed)
-  const isUp = (kind: ItemKind) => (x: { id: string }) => ![...queue, ...held].some((q) => q.kind === kind && q.id === x.id && !q.change);
-  const theirs = (x: { member_id: string }) => x.member_id === memberId;
-  const send = async (table: string, rows: object[]) => {
-    for (const row of rows) {
-      const r: Sent = await c.from(table).upsert([row], { ignoreDuplicates: true });
-      if (!isWithoutParent(r) && !missingTable(r.error, table)) check(r);
-    }
-  };
-  await send("event_responses", s.events.filter(isUp("event")).flatMap((e) => responseRows(e, me)).filter(theirs));
-  await send("poll_votes", s.polls.filter(isUp("poll")).flatMap((p) => pollRows(p, me).votes).filter(theirs));
+async function syncResponse(c: SupabaseClient, e: CalEvent, me: MeMap) {
+  const row = responseRow(e, me);
+  const r: Sent = row
+    ? await c.from("event_responses").upsert([row])
+    : await c.from("event_responses").delete().eq("event_id", e.id).eq("member_id", outId(me, e.spaceId, LOCAL_ME));
+  if (r.error && missingTable(r.error, "event_responses")) return;
+  check(r);
 }
 
 /** Who's in answers, or null while the table doesn't exist yet. */
 async function responsesOrNull(c: SupabaseClient, scope: Scope): Promise<ResponseRow[] | null> {
   try {
-    return await all<ResponseRow>(c, "event_responses", "space_id, event_id, member_id, answer", undefined, "event_id", scope);
+    return await all<ResponseRow>(c, "event_responses", "space_id, event_id, member_id, answer, created_by", undefined, "event_id", scope);
   } catch (e) {
     if (e instanceof SyncError && /event_responses|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;
@@ -1209,7 +1182,7 @@ async function pull(c: SupabaseClient) {
   const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks] = await Promise.all([
     c.from("profiles").select("id, display_name, currency, avatar").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
-    all(c, "space_members", "id, space_id, user_id, display_name, role, avatar", undefined, "id", here),
+    all(c, "space_members", "id, space_id, user_id, display_name, role, avatar, by_link", undefined, "id", here),
     all(c, "events", "*", undefined, "id", here),
     all(c, "availability", "*", recent, "id", here),
     all(c, "tasks", "*", undefined, "id", here),
@@ -1217,7 +1190,7 @@ async function pull(c: SupabaseClient) {
     all(c, "notes", "*", undefined, "id", here),
     all(c, "polls", "*", undefined, "id", here),
     all(c, "poll_options", "*", undefined, "id", here),
-    all(c, "poll_votes", "space_id, option_id, member_id", undefined, "option_id", here),
+    all(c, "poll_votes", "space_id, option_id, member_id, created_by", undefined, "option_id", here),
     all(c, "expenses", "*", undefined, "id", here),
     all(c, "expense_shares", "space_id, expense_id, member_id, amount_minor", undefined, "expense_id", here),
     all(c, "settlements", "*", undefined, "id", here),
@@ -1308,12 +1281,28 @@ async function pull(c: SupabaseClient) {
 
 /* ---------------- invitations ---------------- */
 
-export class InviteError extends Error {}
+export class InviteError extends Error {
+  /** "dead": only a new link helps. "inside": it is for somebody else in a space they are in. "signin": signing in helps. */
+  constructor(message: string, readonly kind?: "dead" | "inside" | "signin") { super(message); }
+}
 
-/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. */
+/** Without a connection there is nothing to say but that: a plain Error, for which every screen has its own sentence. */
+const inviteFailure = (e: { message: string; code?: string }, status?: number): Error =>
+  classify(e, status) === "network" ? new Error(e.message) : new InviteError(inviteProblem(e.message), isDeadLink(e.message) ? "dead" : undefined);
+
+/** Whether somebody is signed in, also when the app has only just opened and is still renewing the session: a tap on Today's card is faster. */
+async function hasSession(c: SupabaseClient): Promise<boolean> {
+  if (sessionUid) return true;
+  const { data, error } = await c.auth.getSession();
+  if (data.session) await onSession(data.session);
+  else if (error?.name === "AuthRetryableFetchError") throw error; // no connection, not signed out
+  return !!sessionUid;
+}
+
+/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. Its address carries the sender's language, for the preview in the chat (WCW-257). */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
+  if (!c || !(await hasSession(c))) throw new InviteError(tr("Sign in to invite people."), "signin");
   await syncNow();
   if (isHere(spaceId) && !hasRoom()) throw new InviteError(spaceCapText());
   if (!userId || isHere(spaceId) || queue.some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
@@ -1321,19 +1310,20 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   if (heldPeople().some((o) => o.id === memberId)) throw new InviteError(`${noSeatText(spaceId)}.`);
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError(tr("This space is no longer available."));
-  const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
-  if (error) throw new InviteError(error.message);
-  return `${window.location.origin}/app/join#t=${encodeURIComponent(data as string)}`;
+  const { data, error, status } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
+  if (error) throw inviteFailure(error, status);
+  return `${window.location.origin}/app/join${langPath(activeLang())}#t=${encodeURIComponent(data as string)}`;
 }
 
-/** Joins the space for an invite token. Returns the space id. */
-export async function claimInvite(token: string): Promise<string> {
+/** Joins the space for an invite token. `link`: the names it carries. Returns the space id. */
+export async function claimInvite(token: string, link?: InviteNames): Promise<string> {
   const c = await cloud()?.catch(() => null);
   if (!c || !sessionUid) throw new InviteError(tr("Sign in first."));
   await syncNow(); // uploads the name you just entered
   if (!userId) throw new InviteError(tr("Your account isn’t connected yet. Try again when you’re online."));
-  const { data, error } = await c.rpc("claim_invitation", { p_token: token });
-  if (error) throw new InviteError(error.message);
+  if (link && alreadyIn(getState().spaces, spaceLabel, getState().profile.name, link)) throw new InviteError("", "inside");
+  const { data, error, status } = await c.rpc("claim_invitation", { p_token: token });
+  if (error) throw inviteFailure(error, status);
   await syncNow();
   return data as string;
 }

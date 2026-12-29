@@ -1,0 +1,44 @@
+/* A button that waits and then says it's done (DoneButton.tsx, T-060 item B; the ring and the words
+   WCW-255). The ring closes, fills inward and draws its tick in the 0.6 s the button is held;
+   the words change in MorphText.tsx. Nothing moves the button itself. */
+.done-wrap { display: contents; }
+.done-wrap > .astryx-button { min-inline-size: min(var(--done-w, 0px), 100%); }
+
+.done-mark { display: inline-grid; place-items: center; }
+.done-mark > * { grid-area: 1 / 1; }
+.done-mark > .done-icon { display: inline-grid; }
+.done-mark svg { display: block; overflow: visible; }
+.dm-track, .dm-arc { fill: none; stroke: currentColor; stroke-width: 4.8; }
+.dm-track { opacity: .25; }
+.dm-arc { stroke-dasharray: .28 1; transform-origin: 12px 12px; }
+.dm-tick { fill: none; stroke: #000; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.4; stroke-dashoffset: 1.2; }
+.done-mark[data-state="busy"] .dm-arc { animation: dm-round 800ms linear infinite; }
+.done-mark[data-state="done"] .dm-arc { stroke-dasharray: 1.01 1; stroke-width: 20; }
+.done-mark[data-state="done"] .dm-tick { stroke-dashoffset: 0; }
+/* Only one of the two is there: the icon before, the ring from then on. */
+.done-mark[data-state="idle"] > svg:last-child, .done-mark:not([data-state="idle"]) > .done-icon { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .done-mark > * { transition: opacity 160ms ease-out, transform 200ms var(--ease-out), filter 160ms ease-out; }
+  .done-mark[data-state="idle"] > svg:last-child, .done-mark:not([data-state="idle"]) > .done-icon { transform: scale(.6); filter: blur(3px); }
+  .done-mark:not(:has(.done-icon)) { animation: dm-in 160ms ease-out; }
+  .done-mark[data-state="done"] .dm-arc { transition: stroke-dasharray 180ms var(--ease-out), stroke-width 220ms ease-out 100ms; }
+  .done-mark[data-state="done"] .dm-tick { transition: stroke-dashoffset 220ms var(--ease-out) 220ms; }
+  /* Back to its icon ("Copied" to "Copy link"): the tick stays a tick until it is out of sight, else it looks like loading. */
+  .done-mark[data-state="idle"] .dm-arc { transition: stroke-dasharray 0s 160ms, stroke-width 0s 160ms; }
+  .done-mark[data-state="idle"] .dm-tick { transition: stroke-dashoffset 0s 160ms; }
+}
+/* Less motion: the ring stands still, the rest is there at once. No slow breathing either: the app cuts every
+   animation to 1 ms there, and one that goes on for ever would flicker. */
+@media (prefers-reduced-motion: reduce) { .done-mark[data-state="busy"] .dm-arc { animation: none; } }
+html[data-motion="reduced"] .done-mark[data-state="busy"] .dm-arc { animation: none; }
+html[data-motion="reduced"] :is(.done-mark, .done-mark *) { transition: none !important; } /* the waits too, not only the lengths */
+html[data-motion="reduced"] .done-mark { animation: none; }
+html[data-motion="reduced"] .done-mark > * { transform: none; filter: none; }
+
+@keyframes dm-round { to { transform: rotate(1turn); } }
+@keyframes dm-in { from { opacity: 0; transform: scale(.6); filter: blur(3px); } }
+
+/* The picture of one set of words turning into another, over the button's own label. */
+.morph-over { position: absolute; inset: 0; pointer-events: none; color: inherit; }
+.morph-over > i { position: absolute; font-style: inherit; white-space: pre; will-change: transform, opacity; }

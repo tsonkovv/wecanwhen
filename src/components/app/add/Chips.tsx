@@ -14,6 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
@@ -167,7 +168,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
 /**
  * How many (WCW-069, after the founder's "quantity selectors" reel): a −/+ stepper
  * for one more or less, and quick amounts for the usual pack sizes. The number
- * ticks in as it changes; each step is a light select tick.
+ * rolls as it changes; each step is a light select tick.
  */
 export function QtyPicker({ value, onChange, label = tr("How many") }: { value: number; onChange: (n: number) => void; label?: string }) {
   const step = (n: number) => { if (n < 1 || n > QTY_MAX || n === value) return; haptic("select"); onChange(n); };
@@ -178,7 +179,7 @@ export function QtyPicker({ value, onChange, label = tr("How many") }: { value: 
         <HStack gap={2} vAlign="center" role="group" aria-label={label}>
           <IconButton size="lg" variant="secondary" label={tr("One less")} icon={<Icon icon={glyph("minus")} />} isDisabled={value <= 1} onClick={() => step(value - 1)} />
           <Text weight="semibold" hasTabularNumbers aria-live="polite" className="qty-count">
-            <span key={value} className="qty-tick">{value}</span>
+            <RollingNumber value={String(value)} />
           </Text>
           <IconButton size="lg" variant="secondary" label={tr("One more")} icon={<Icon icon={glyph("plus")} />} isDisabled={value >= QTY_MAX} onClick={() => step(value + 1)} />
           {QTY_PRESETS.map((n) => (

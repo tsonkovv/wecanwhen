@@ -47,7 +47,7 @@ export function Nav() {
   const path = pathname.replace(/\/+$/, "") || "/app";
   // The tab a screen lives under stays lit on it, so you always see where you are (WCW-220:
   // Notifications, Tips, Help, Give Pro, Paint, Import and Meals lit nothing).
-  const lit = ON_NO_TAB.includes(path) ? null : homeOf(path);
+  const lit = ON_NO_TAB.some((q) => path === q || path.startsWith(`${q}/`)) ? null : homeOf(path);
   const tab = ({ href, label, tour, Icon }: (typeof items)[number]) => {
     const on = href === lit;
     return (
