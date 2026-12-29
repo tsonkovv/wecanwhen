@@ -3,7 +3,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { DoneButton } from "@/components/ui/DoneButton";
-import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { inAppBrowser, openInBrowserHref, type InApp } from "@/lib/inAppBrowser";
 import { tr, useI18n } from "@/lib/i18n";
@@ -68,10 +67,11 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
           title={ios ? tr("Open this in Safari first") : tr("Open this in your browser first")}
           description={copied === "failed" ? `${description} ${tr("Copying is blocked here: use the ••• menu or the address bar.")}` : description}
         />
-        <HStack gap={2}>
+        {/* One under the other: side by side "Link copied" doesn't fit a small phone (WCW-255). */}
+        <VStack gap={2} hAlign="stretch">
           {hasOpen && <Button variant="secondary" width="100%" label={tr("Open in browser")} onClick={open} />}
           <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Link copied")} isDone={copied === "yes"} onClick={copy} />
-        </HStack>
+        </VStack>
       </VStack>
     </div>
   );

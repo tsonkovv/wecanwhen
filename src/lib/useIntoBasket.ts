@@ -14,12 +14,14 @@ import { prefersReducedMotion } from "./prefs";
 import { onLeave, type Row } from "./ticking";
 
 const FLIGHT_MS = 480;
+/** How long a row may still be fading where it was, at most. */
+const GONE_MS = 600;
 /** Several ticked in a row leave together: each a moment after the one before, the first few only. */
 const APART_MS = 90, MOST = 4;
 /** The tab bar's place at the bottom of a phone: what is under it isn't seen. */
 const BAR = 92;
 
-type Lifted = { id: string; name: string; words: HTMLElement; box: DOMRect; font: string; colour: string };
+type Lifted = { id: string; name: string; words: HTMLElement; box: DOMRect; font: string; colour: string; lines: number };
 
 /** A row's name. While it moves over the row is there twice, fading above and new below: the last one. */
 const nameOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`main [data-hold-key="${CSS.escape(id)}"] .strike`)].at(-1);
@@ -31,18 +33,22 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
   const [flying, setFlying] = useState(0);
 
   useEffect(() => onLeave((rows) => {
-    if (prefersReducedMotion()) return;
+    // Nothing flies over a sheet that was opened in the meantime.
+    if (prefersReducedMotion() || document.querySelector("dialog:modal")) return;
     lifted.current = rows.filter((r) => !r.sitsDone).flatMap((r) => {
       const words = nameOf(r.row.id), box = words?.getBoundingClientRect();
       if (!words || !seen(box)) return [];
-      const { font, color } = getComputedStyle(words);
-      return { id: r.row.id, name: words.textContent ?? "", words, box, font, colour: color };
-    });
+      const { font, color, lineHeight } = getComputedStyle(words);
+      return { id: r.row.id, name: words.textContent ?? "", words, box, font, colour: color, lines: Math.round(box.height / parseFloat(lineHeight)) || 1 };
+    }).slice(0, MOST);
+    // Already up as the list changes, so the figure stands until the first one lands.
+    const up = lifted.current.length;
+    setFlying((n) => n + up);
   }), []);
 
   useLayoutEffect(() => {
     if (!lifted.current.length) return;
-    const off = lifted.current.filter((x) => inside.some((r) => r.id === x.id)).slice(0, MOST);
+    const off = lifted.current.filter((x) => inside.some((r) => r.id === x.id)), all = lifted.current.length;
     lifted.current = [];
     // The heading's last figure is the count; the words before it change with the language.
     const count = [...basket.current?.querySelectorAll<HTMLElement>(".roll-figure") ?? []].at(-1);
@@ -53,7 +59,7 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
       const slip = document.createElement("div");
       slip.className = "slip";
       slip.setAttribute("aria-hidden", "true");
-      slip.style.cssText = `font:${x.font};color:${x.colour};max-width:${x.box.width + 26}px;animation-delay:${i * APART_MS}ms`;
+      slip.style.cssText = `font:${x.font};color:${x.colour};${x.lines > 1 ? `width:${x.box.width + 26}px;white-space:normal` : `max-width:${x.box.width + 26}px`};animation-delay:${i * APART_MS}ms`;
       const words = document.createElement("span");
       words.className = "strike";
       words.dataset.on = "true";
@@ -65,10 +71,9 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
       if (mine) to.style.visibility = "hidden";
       return [{ slip, to, old: x.words, scale: mine ? 1 : 0.3, from: x.box, wide: slip.offsetWidth, high: slip.offsetHeight, wait: i * APART_MS, round: off.length > 1 ? 0.4 + (0.8 * i) / (off.length - 1) : 1 }];
     });
-    if (!flights.length) return;
-    const all = flights.length;
-    let up = all;
-    setFlying((n) => n + all);
+    let up = flights.length;
+    if (up < all) setFlying((n) => n - (all - up));
+    if (!up) return;
     let start = 0;
     // Frame by frame, because the place it goes to is still on its way too: the list closes up above it.
     const fly = (now: number) => {
@@ -77,7 +82,10 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
         if (!f.slip.isConnected) continue;
         const t = Math.max(0, now - start - f.wait) / FLIGHT_MS, box = f.to.getBoundingClientRect();
         if (t >= 1 || !f.to.isConnected) {
-          f.to.style.visibility = f.old.style.visibility = "";
+          f.to.style.visibility = "";
+          // A slow phone is still fading the row it left: its name comes back only if the row does (Undo).
+          if (f.to.isConnected && f.old.isConnected) window.setTimeout(() => { f.old.style.visibility = ""; }, GONE_MS);
+          else f.old.style.visibility = "";
           f.slip.remove();
           up -= 1;
           setFlying((n) => n - 1);

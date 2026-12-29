@@ -60,6 +60,9 @@ export function genie(img: HTMLImageElement | null | undefined, to: HTMLElement 
   canvas.setAttribute("aria-hidden", "true");
   canvas.width = Math.round(window.innerWidth * sharp);
   canvas.height = Math.round(window.innerHeight * sharp);
+  // Shown at the size it is drawn for: with a browser's bars in view, 100vh is taller than the window.
+  canvas.style.width = `${window.innerWidth}px`;
+  canvas.style.height = `${window.innerHeight}px`;
   const pen = canvas.getContext("2d");
   if (!pen) return;
   // The photo once at the size it was seen: cheaper to cut strips from, and smoother when it gets small.

@@ -3,7 +3,10 @@
 // Watched from inside the page as it happens, never by counting drawn frames.
 //   BASE_URL=http://localhost:3000 node e2e/feel.cjs
 const { chromium, devices } = require('playwright');
+const fs = require('fs'), path = require('path');
 const { quiet } = require('./quiet-guide.cjs');
+const DICT = { en: {} };
+for (const l of ['cs', 'pl', 'uk', 'bg']) DICT[l] = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${l}.json`), 'utf8'));
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
@@ -23,7 +26,7 @@ async function start(b, { prefs, ...extra } = {}) {
     const names = (name) => [...document.querySelectorAll('main .strike')].filter((e) => e.textContent === name && getComputedStyle(e).visibility === 'visible').length;
     new MutationObserver((all) => {
       for (const m of all) {
-        for (const e of m.addedNodes) if (e.classList?.contains('slip')) queueMicrotask(() => window.__flights.push({ name: e.textContent, says: e.getAttribute('aria-hidden') !== 'true', standing: names(e.textContent) }));
+        for (const e of m.addedNodes) if (e.classList?.contains('slip')) queueMicrotask(() => window.__flights.push({ name: e.textContent, says: e.getAttribute('aria-hidden') !== 'true', standing: names(e.textContent), high: e.offsetHeight, tall: Math.max(...[...document.querySelectorAll('main .strike')].filter((x) => x.textContent === e.textContent).map((x) => x.getBoundingClientRect().height)), turning: !!document.querySelector('main h2 .roll-col[data-turns]') }));
         for (const e of m.removedNodes) if (e.classList?.contains('slip')) { const f = window.__flights.find((x) => x.name === e.textContent && !x.landed); f.landed = true; f.after = names(f.name); }
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
@@ -63,6 +66,7 @@ async function basket(p, small) {
   await p.waitForFunction(() => window.__flights.length === 2, null, { timeout: 4000 });
   await settled(p);
   const two = await flights(p);
+  ok(!two[0].turning, 'the count stands still until something lands');
   ok(two.every((f) => f.landed && f.after === 1), `${two.map((f) => f.name).join(' and ')} follow one after the other`);
   await heading(p, 3).waitFor({ timeout: 2000 });
   ok(await open(p).count() === before - 3, 'and the count over the basket is right');
@@ -76,6 +80,25 @@ async function basket(p, small) {
   await p.waitForTimeout(1600);
   await flights(p);
   ok(await p.locator('.slip').count() === 0 && await p.locator('main .strike', { hasText: name }).filter({ visible: true }).count() === 1 && await heading(p, 3).count() === 1, `“${name}” taken back out in mid-air is on the list again, with its name`);
+}
+
+/** A name of several lines flies as it is read; under a sheet that was opened meanwhile nothing flies. */
+async function longName(p) {
+  await list(p);
+  const long = 'Gluten-free bread rolls for the barbecue on Saturday evening';
+  await p.getByRole('textbox', { name: 'Add shopping items' }).fill(long);
+  await p.keyboard.press('Enter');
+  const box = p.getByRole('tabpanel').getByRole('checkbox', { name: new RegExp(long) });
+  await box.evaluate((e) => e.closest('[data-hold-key]').scrollIntoView({ block: 'center' })); await p.waitForTimeout(600);
+  await box.tap();
+  await p.waitForFunction(() => window.__flights.length === 1, null, { timeout: 4000 });
+  await settled(p);
+  const [f] = await flights(p);
+  ok(f.tall > 40 && Math.abs(f.high - 12 - f.tall) <= 6, `a long name keeps its lines on the way (${Math.round(f.tall)} px high)`);
+  const plus = p.locator('.nav').getByRole('button', { name: 'Add' }), title = p.getByRole('heading', { name: 'Add something' });
+  await plus.click(); await title.waitFor(); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await title.waitFor({ state: 'hidden' }); await p.waitForTimeout(700);
+  await open(p).first().tap(); await plus.click(); await title.waitFor(); await p.waitForTimeout(1200);
+  ok((await flights(p)).length === 0, 'nothing flies over a sheet that was opened right after');
 }
 
 async function unseen(p) {
@@ -107,6 +130,40 @@ async function calm(p, how) {
   ok((await p.evaluate(() => window.__slides)).length === 0, `${how}: the pill is there at once`);
 }
 
+/** Safari before 17.4 drops generated text with an alternative: the plain form must stand beside it, else whole headings are blank. */
+async function plainDigits(p) {
+  const kinds = await p.evaluate(() => {
+    const found = { plain: [], alt: [] };
+    const read = (rules, inside) => { for (const r of rules) { if (r.cssRules && r.conditionText) read(r.cssRules, inside || /content/.test(r.conditionText)); if (/\.roll-(c|col)::?(before|after)/.test(r.selectorText ?? '') && r.style?.content) found[inside ? 'alt' : 'plain'].push(r.selectorText); } };
+    for (const s of document.styleSheets) { try { read(s.cssRules, false); } catch { /* not ours */ } }
+    return { plain: found.plain.join().split(',').filter(Boolean).length, alt: found.alt.join().split(',').filter(Boolean).length };
+  });
+  ok(kinds.plain === 3 && kinds.alt === 3, 'rolling digits are drawn in an older Safari too ' + JSON.stringify(kinds));
+}
+
+/** Android offers two buttons in an app's own browser: whole words in every language, before and after. */
+async function twoButtons(b, lang) {
+  const t = (k) => DICT[lang][k] ?? k;
+  const p = await (await quiet(b, { ...devices['Pixel 7'], viewport: { width: 320, height: 640 }, userAgent: devices['Pixel 7'].userAgent + ' Instagram 412.0.0.29.80 Android' })).newPage();
+  await p.addInitScript((language) => {
+    if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language }));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } });
+  }, lang);
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: t('Just exploring? Try it with demo data') }).click(); await p.waitForSelector('.nav');
+  await p.goto(B + '/app/install');
+  const cut = (loc) => loc.evaluate((e) => [e, ...e.querySelectorAll('*')].some((x) => x.textContent && x.clientWidth && x.scrollWidth > x.clientWidth + 1));
+  const copy = p.getByRole('button', { name: t('Copy link'), exact: true });
+  await copy.waitFor();
+  const first = await cut(copy) || await cut(p.getByRole('button', { name: t('Open in browser'), exact: true }));
+  await copy.tap();
+  const says = p.getByRole('button', { name: t('Link copied'), exact: true });
+  await says.waitFor({ timeout: 2000 });
+  await p.waitForFunction(() => !document.querySelector('.morph-over'), null, { timeout: 2000 });
+  ok(!first && !(await cut(says)), `${lang}: both buttons in an app's browser fit at 320 px, before and after copying`);
+  await p.context().close();
+}
+
 async function copied(p) {
   await p.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } }); });
   await p.goto(B + '/app/install');
@@ -125,12 +182,18 @@ async function copied(p) {
   const all = [];
   const run = async (extra, go) => { const { p, errors } = await start(b, extra); all.push(errors); await go(p); await p.context().close(); };
   await Promise.all([
-    run({ viewport: { width: 390, height: 844 } }, async (p) => { await basket(p); await pill(p); }),
+    run({ viewport: { width: 390, height: 844 } }, async (p) => { await basket(p); await pill(p); await plainDigits(p); }),
     run({ viewport: { width: 320, height: 568 }, colorScheme: 'dark' }, (p) => basket(p, true)),
   ]);
-  await run({ viewport: { width: 320, height: 568 } }, unseen);
-  await run({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, (p) => calm(p, 'less motion on the phone'));
-  await run({ viewport: { width: 390, height: 844 }, prefs: { motion: 'reduced' } }, (p) => calm(p, 'less motion in Settings'));
+  await Promise.all([
+    run({ viewport: { width: 320, height: 568 } }, unseen),
+    run({ viewport: { width: 320, height: 640 } }, longName),
+  ]);
+  await Promise.all([
+    run({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, (p) => calm(p, 'less motion on the phone')),
+    run({ viewport: { width: 390, height: 844 }, prefs: { motion: 'reduced' } }, (p) => calm(p, 'less motion in Settings')),
+  ]);
+  for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await twoButtons(b, lang);
   await run({ viewport: { width: 320, height: 640 }, userAgent: devices['iPhone 13'].userAgent + ' Instagram 412.0.0.29.80' }, copied);
   ok(all.flat().length === 0, 'no page errors: ' + JSON.stringify(all.flat()));
   await b.close();

@@ -110,6 +110,7 @@ function Ballot({ token }: { token: string }) {
   const showNames = !poll.hidden;
   const label = (o: GuestPoll["options"][number]) => (o.start !== undefined ? `${fmtDayShort(o.start)} · ${fmtTime(o.start)}` : o.label);
   const toggle = (id: string, on: boolean) => {
+    if (busy || said) return; // on its way with what was ticked; the boxes stay as they are and keep the focus
     haptic(on ? "tap" : "soft");
     setMine({ ...mine, picked: on ? [...new Set([...mine.picked, id])] : mine.picked.filter((x) => x !== id) });
     setErr("");
@@ -159,7 +160,7 @@ function Ballot({ token }: { token: string }) {
         ) : (
           <p className="ft-muted">{closes ? tr("Tick every answer that works for you. Voting closes {day}.", { day: closes }) : tr("Tick every answer that works for you.")}</p>
         )}
-        <fieldset className="gv-options" disabled={!canVote || busy || said}>
+        <fieldset className="gv-options" disabled={!canVote} aria-disabled={busy || said || undefined}>
           <legend className="sr-only">{tr("Answers")}</legend>
           {poll.options.map((o) => {
             const win = !!poll.decided && poll.decided === o.label;

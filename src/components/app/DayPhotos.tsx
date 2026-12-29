@@ -64,9 +64,12 @@ function lovesText(hearted: boolean, others: string[]): string {
 function opened() {
   const viewer = document.querySelector<HTMLDialogElement>("dialog.astryx-lightbox[open]");
   const photo = viewer?.querySelector<HTMLImageElement>("[data-current] img");
-  const print = photo && [...document.images].filter((i) => i.src === photo.src && !viewer?.contains(i)).find((i) => {
+  // Opened from Earlier, it belongs to the small one in that sheet, not to the same photo on the page under it.
+  const sheet = [...document.querySelectorAll("dialog[open]")].filter((d) => d !== viewer).at(-1) ?? null;
+  const room = sheet?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const print = photo && [...document.images].filter((i) => i.src === photo.src && i.closest("dialog[open]") === sheet).find((i) => {
     const r = i.getBoundingClientRect();
-    return r.width && r.bottom > 0 && r.top < window.innerHeight;
+    return r.width && r.bottom > Math.max(0, room.top) && r.top < Math.min(window.innerHeight, room.bottom);
   });
   return { viewer, photo, print };
 }

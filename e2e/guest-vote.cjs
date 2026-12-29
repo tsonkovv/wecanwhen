@@ -162,6 +162,25 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     ok(width <= 320, `the page fits a 320 px phone (scroll width ${width})`);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'vote-open.png') });
 
+    // Turned sideways, or translated by the browser (it wraps every text in elements of its own): the button stands still and the page lives (WCW-255).
+    const other = await ctx.newPage();
+    other.on('pageerror', (e) => errors.push('translated: ' + e.message));
+    await other.goto(page.url());
+    await other.getByRole('checkbox', { name: /Hills hike/ }).check();
+    await other.evaluate(() => { window.__slid = 0; new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((e) => { if (e.className === 'morph-over') window.__slid++; }))).observe(document.body, { childList: true, subtree: true }); });
+    await other.setViewportSize({ width: 660, height: 320 });
+    await other.getByRole('checkbox', { name: /Hills hike/ }).uncheck();
+    ok((await other.evaluate(() => window.__slid)) === 0, 'after turning the phone the words on the button stay where they are');
+    await other.evaluate(() => {
+      const walk = document.createTreeWalker(document.querySelector('form'), NodeFilter.SHOW_TEXT), all = [];
+      while (walk.nextNode()) all.push(walk.currentNode);
+      for (const t of all) { const a = document.createElement('font'), b = document.createElement('font'); t.replaceWith(a); a.append(b); b.append(t); }
+    });
+    await other.getByRole('checkbox', { name: /Hills hike/ }).check();
+    await other.locator('.ft-field input').fill('Sam');
+    ok(await other.getByRole('checkbox', { name: /Hills hike/ }).isChecked() && await other.locator('button[type=submit]').isVisible(), 'a page translated by the browser can still be voted on');
+    await other.close();
+
     await page.getByRole('button', { name: 'Vote', exact: true }).click();
     ok(await page.getByRole('alert').filter({ hasText: 'Type your name' }).isVisible(), 'a name is asked for');
     await page.getByLabel('Your name').fill('Jamie');
@@ -170,12 +189,21 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     await page.getByRole('checkbox', { name: /Hills hike/ }).check();
     await page.getByRole('button', { name: 'Vote', exact: true }).click();
     await until(async () => (await page.getByRole('alert').filter({ hasText: 'already voted under that name' }).count()) === 1 || (await page.getByRole('alert').filter({ hasText: 'Add your surname' }).count()) === 1, 'an account-holder’s name is refused with a way out');
+    // Sent with Enter from an answer: the answers stay as they are and keep the focus, also when the vote is refused (WCW-255).
+    const hills = page.getByRole('checkbox', { name: /Hills hike/ });
+    await hills.focus();
+    await page.evaluate(() => { window.__lost = 0; document.addEventListener('focusout', () => { window.__lost++; }); });
+    const again = page.waitForResponse((r) => /guest_poll_vote/.test(r.url()));
+    await page.keyboard.press('Enter');
+    await again;
+    await page.locator('.gv-error').waitFor();
+    ok(await hills.evaluate((e) => document.activeElement === e && window.__lost === 0 && e.checked), 'a refused vote leaves the focus on the answer');
     await page.getByLabel('Your name').fill('  Sam   K ');
     await page.getByRole('button', { name: 'Vote', exact: true }).click();
     await page.getByRole('button', { name: 'Voted', exact: true }).waitFor({ timeout: 4000 });
     await page.getByRole('button', { name: 'Voted', exact: true }).click(); // an impatient second tap
     await page.getByText('Thanks, Sam K. Your vote is in.').waitFor();
-    ok(sent === 2, 'the button says Voted first, and a second tap on it sends nothing');
+    ok(sent === 3, 'the button says Voted first, and a second tap on it sends nothing');
     ok(votes.length === 1 && votes[0].p_name === 'Sam K' && votes[0].p_options.join() === O2, 'the vote is saved under the cleaned name');
     ok(await page.getByRole('heading', { name: 'Plan the next one yourself' }).isVisible(), 'after voting, a way to plan their own (the loop)');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'vote-done.png'), fullPage: true });

@@ -13,13 +13,15 @@ import { EASE_OUT } from "@/lib/spring";
 const SLIDE_MS = 280, GO_MS = 120, COME_MS = 200;
 
 type Letter = { x: number; y: number; high: number };
-type Words = { text: string; at: Letter[] };
+/** `wide`: the button. `cut`: from where to where a label that doesn't fit is seen; the rest of it has no place. */
+type Words = { text: string; at: Letter[]; wide: number; cut?: [number, number] };
 
-/** Where each letter stands in its button, without the dip of the finger on it. */
+/** Where each letter stands in its button, without the dip of the finger on it. No letters: the words simply change. */
 function read(host: HTMLElement, button: HTMLElement): Words {
-  const node = host.firstChild, text = host.textContent ?? "";
-  if (!node) return { text, at: [] };
-  const box = button.getBoundingClientRect(), dip = box.width / button.offsetWidth || 1;
+  const node = host.firstChild, text = host.textContent ?? "", wide = button.offsetWidth;
+  // A browser that translates the page puts its own elements around the words.
+  if (!(node instanceof Text) || node.data !== text) return { text, wide, at: [] };
+  const box = button.getBoundingClientRect(), dip = box.width / wide || 1;
   const range = document.createRange();
   let i = 0;
   const at = [...text].map((c) => {
@@ -28,7 +30,11 @@ function read(host: HTMLElement, button: HTMLElement): Words {
     const r = range.getBoundingClientRect();
     return { x: (r.left - box.left) / dip, y: (r.top - box.top) / dip, high: r.height / dip };
   });
-  return { text, at };
+  let label: HTMLElement | null = host;
+  while (label && label !== button && label.scrollWidth <= label.clientWidth + 1) label = label.parentElement;
+  if (!label || label === button) return { text, wide, at };
+  const seen = label.getBoundingClientRect();
+  return { text, wide, at, cut: [(seen.left - box.left) / dip, (seen.right - box.left) / dip] };
 }
 
 export function MorphText({ text }: { text: string }) {
@@ -40,13 +46,19 @@ export function MorphText({ text }: { text: string }) {
     if (!el || !button) return;
     const before = was.current, now = read(el, button);
     was.current = now;
-    const moved = before && (before.text !== now.text || before.at.some((l, i) => Math.abs(l.x - now.at[i]!.x) > 1));
-    if (!before || !moved || !before.at.length || prefersReducedMotion() || typeof el.animate !== "function") return;
+    if (!before?.at.length || !now.at.length) return;
+    // The same words in a button of another width: the phone was turned, nothing happened to them.
+    const moved = before.text !== now.text || (before.wide === now.wide && before.at.some((l, i) => Math.abs(l.x - now.at[i]!.x) > 1));
+    if (!moved || prefersReducedMotion() || typeof el.animate !== "function") return;
     stop.current?.();
     const over = document.createElement("span");
     over.className = "morph-over";
     over.setAttribute("aria-hidden", "true");
     over.style.font = getComputedStyle(el).font;
+    if (before.cut || now.cut) {
+      const [from, to] = [before.cut, now.cut].reduce<[number, number]>((all, c) => (c ? [Math.min(all[0], c[0]), Math.max(all[1], c[1])] : all), [Infinity, 0]);
+      over.style.clipPath = `inset(-1em ${now.wide - to}px -1em ${from}px)`;
+    }
     const put = (words: Words, from: number, length: number) => {
       const i = document.createElement("i"), l = words.at[from]!;
       i.textContent = [...words.text].slice(from, from + length).join("");

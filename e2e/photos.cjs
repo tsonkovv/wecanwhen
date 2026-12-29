@@ -274,6 +274,19 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await until(async () => (await roll.locator('img').count()) >= 1, 'earlier days list yesterday-but-one');
   ok(true, 'earlier days show older photos');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-earlier.png') });
+  // Last week's photo is on the page and in this sheet: it goes back into the one that was tapped (WCW-255).
+  const again = await wk.locator('img').first().getAttribute('src');
+  await page.evaluate(() => {
+    window.__into = [];
+    new MutationObserver((all) => all.forEach((m) => { for (const e of m.addedNodes) if (e.className === 'genie') window.__into.push({ inSheet: [...document.images].filter((i) => i.style.visibility === 'hidden').map((i) => !!i.closest('dialog[open]')), size: [e.offsetWidth - innerWidth, e.offsetHeight - innerHeight] }); })).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  await roll.locator(`img[src="${again}"]`).first().click();
+  await page.locator('dialog.astryx-lightbox[open]').waitFor();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await until(async () => (await page.evaluate(() => window.__into.length)) === 1, 'closed, it is on its way back');
+  ok((await page.evaluate(() => JSON.stringify(window.__into[0]))) === '{"inSheet":[true],"size":[0,0]}', 'opened from Earlier it goes back into the small one in the sheet, drawn at the size of the window');
+  await until(async () => (await page.locator('.genie').count()) === 0, 'and is there');
   await page.keyboard.press('Escape');
   await until(async () => (await roll.count()) === 0, 'earlier sheet closes');
 
