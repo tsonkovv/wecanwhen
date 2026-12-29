@@ -456,7 +456,7 @@ function WeekPicker({ days, free, ended, onChange }: { days: string[]; free: boo
 }
 
 /**
- * WCW-204 rota templates: pick your rota and the day this block of it started, and the week
+ * WCW-204 rota templates: pick your rota and the day the whole pattern last started, and the week
  * fills in (sleep-aware: no mornings after nights). Fills the grid only; every block stays
  * tappable afterwards, and nothing about the rota is kept or sent.
  */
@@ -486,7 +486,7 @@ function RotaFill({ days, onFill }: { days: string[]; onFill: (free: boolean[]) 
       <p className="ft-muted">{tr(r.hint)}</p>
       {starts.length > 0 && (
         <label className="ft-field">
-          <span>{tr("First day of your current block")}</span>
+          <span>{tr("Day this pattern last started")}</span>
           <select value={startOk} onChange={(e) => setStart(e.target.value)}>
             {starts.map((d) => <option key={d} value={d}>{fmtDateLong(d)}</option>)}
           </select>

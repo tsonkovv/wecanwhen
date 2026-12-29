@@ -81,6 +81,8 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   };
   await openRota();
   ok(await p.locator('.rota-day').count() === 7, 'a one-week preview of the rota is shown');
+  // It asked for "the first working day of your current block" and counted from the pattern's first day (WCW-258).
+  ok(await p.getByText('The day this whole pattern last started.').isVisible(), 'the first day it asks for is the one it counts from');
   await p.screenshot({ path: `${SHOTS}/app-find-time-shifts.png` });
   await p.getByRole('button', { name: 'Fill and keep going' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.paint-day.is-other, .paint-day.is-painted').length > 0);
