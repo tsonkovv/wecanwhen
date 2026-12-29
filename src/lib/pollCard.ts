@@ -10,11 +10,12 @@
  * reads as the day it became. Sized to the poll: a short poll is a square mini
  * card, a long one grows to 4:5, never more. Holds only what the poll holds.
  */
-import { backdrop, ellipsize, face, highlighter, PALETTE, seeded, signature, slip, stamp, stroke } from "./cardPaper";
+import { backdrop, cardFile, ellipsize, face, highlighter, PALETTE, seeded, signature, slip, stamp, tally } from "./cardPaper";
 import { fmtTime } from "./dates";
 import { formatLocale, tr } from "./i18n";
-import { tallyGroups, type PollResult } from "./domain/pollResult";
-import { pickedLine, shownName, verdictLine, type CardPerson } from "./pollCardText";
+import type { PollResult } from "./domain/pollResult";
+import { drawPlanPage } from "./planCard";
+import { pickedLine, verdictLine, type CardPerson } from "./pollCardText";
 import { fontOf, wrap } from "./togetherCard";
 
 export interface PollCardPerson extends CardPerson { avatar?: string }
@@ -35,38 +36,6 @@ export interface PollCardInput {
   me: string;
   dark: boolean;
   initialsOnly: boolean;
-}
-
-/** Tally marks ending at `right`; returns the width they took. Groups of five: four down, one across. */
-function tally(ctx: CanvasRenderingContext2D, right: number, mid: number, count: number, color: string, rnd: () => number, font: string): number {
-  const groups = tallyGroups(count);
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineCap = "round";
-  if (!groups) {
-    ctx.font = font;
-    ctx.textAlign = "right";
-    const t = `× ${count}`;
-    ctx.fillText(t, right, mid + 12);
-    const w = ctx.measureText(t).width;
-    ctx.restore();
-    return w;
-  }
-  const gap = 15, groupGap = 26, h = 44;
-  const widths = groups.map((n) => Math.min(n, 4) * gap - gap + 10);
-  const total = widths.reduce((a, b) => a + b, 0) + groupGap * (groups.length - 1);
-  let x = right - total;
-  ctx.lineWidth = 5;
-  for (let g = 0; g < groups.length; g++) {
-    const n = groups[g];
-    const x0 = x;
-    for (let i = 0; i < Math.min(n, 4); i++) stroke(ctx, x0 + 5 + i * gap, mid - h / 2, x0 + 5 + i * gap + (rnd() - 0.5) * 4, mid + h / 2, rnd);
-    if (n === 5) stroke(ctx, x0 - 6, mid + h / 2 - 6, x0 + widths[g] + 6, mid - h / 2 + 8, rnd);
-    x += widths[g] + groupGap;
-  }
-  ctx.restore();
-  return total;
 }
 
 /** The winner, as it reads on the card: a date poll's time becomes its day; anything else is the answer. */
@@ -229,185 +198,6 @@ async function drawBallot(p: PollCardInput, bare = false): Promise<HTMLCanvasEle
 }
 
 /**
- * A plan's card: a tear-off calendar page (month band with binder rings, the day's
- * number, the weekday), the plan and its time beside it, then the faces and names
- * of who's going, and the times it beat as tally marks. Stamped "It's a plan".
- */
-async function drawPlanPage(p: PollCardInput, plan: PollCardPlan, bare = false): Promise<HTMLCanvasElement> {
-  const W = 1080;
-  const pal = p.dark ? PALETTE.dark : PALETTE.light;
-  const r = p.result;
-  const display = fontOf("--font-display");
-  const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`), document.fonts.load(`700 36px ${ui}`)]);
-  } catch {}
-  const rnd = seeded(r.question + r.winner.id + "plan");
-  const lang = formatLocale();
-  const start = new Date(r.start!);
-  const people = plan.going.slice(0, 5);
-  const extra = plan.going.length - people.length;
-  const faces = await Promise.all(people.map((x, i) => face(x, i)));
-  const others = r.rows.filter((x) => !x.isWinner).slice(0, 3);
-
-  const cardX = 72, cardW = W - 144, pad = 64;
-  const left = cardX + pad, inner = cardW - pad * 2;
-  const calW = 280, calH = 320;
-  const textX = left + calW + 48, textW = left + inner - textX;
-  const scratch = document.createElement("canvas").getContext("2d")!;
-  let tsize = 64;
-  let tlines: string[] = [];
-  for (; tsize >= 44; tsize -= 4) {
-    scratch.font = `800 ${tsize}px ${display}`;
-    tlines = wrap(scratch, plan.title, textW);
-    if (tlines.length <= 3 && tlines.every((l) => scratch.measureText(l).width <= textW)) break;
-  }
-  if (tlines.length > 3) { tlines = tlines.slice(0, 3); tlines[2] = ellipsize(scratch, `${tlines[2]}…`, textW); }
-  tlines = tlines.map((l) => ellipsize(scratch, l, textW));
-
-  const top = 150;
-  const whoH = people.length ? 62 + 206 : 0; // rule to heading, faces, names
-  const rowH = 62;
-  const content = top + calH + 60 + whoH + (others.length ? 40 + others.length * rowH : 0) + 56;
-  const cardH = content;
-  const H = Math.min(1350, Math.max(1080, cardH + 72 + 150));
-  const cardY = Math.round((H - 110 - cardH) / 2) + 10;
-
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext("2d")!;
-  if (!bare) backdrop(ctx, pal, W, H);
-  slip(ctx, pal, p.dark, W, cardX, cardY, cardW, cardH);
-
-  ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
-  ctx.fillStyle = pal.muted;
-  ctx.font = `600 32px ${ui}`;
-  ctx.fillText(ellipsize(ctx, p.space, inner - 340), left, cardY + 96);
-
-  // The calendar page.
-  const cx = left, cy = cardY + top;
-  ctx.save();
-  ctx.shadowColor = p.dark ? "rgba(0,0,0,0.4)" : "rgba(46,22,73,0.14)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = p.dark ? "#FBF7FF" : "#FFFFFF";
-  ctx.beginPath(); ctx.roundRect(cx, cy, calW, calH, 28); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = p.dark ? "transparent" : "#E4DAE8";
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(cx, cy, calW, calH, 28); ctx.stroke();
-  ctx.save();
-  ctx.beginPath(); ctx.roundRect(cx, cy, calW, calH, 28); ctx.clip();
-  ctx.fillStyle = PALETTE.light.stamp;
-  ctx.fillRect(cx, cy, calW, 84);
-  ctx.restore();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = `800 38px ${ui}`;
-  ctx.textAlign = "center";
-  ctx.fillText(new Intl.DateTimeFormat(lang, { month: "short" }).format(start).replace(".", "").toLocaleUpperCase(lang), cx + calW / 2, cy + 60);
-  // binder rings
-  for (const rx of [cx + 70, cx + calW - 70]) {
-    ctx.fillStyle = pal.paper;
-    ctx.beginPath(); ctx.arc(rx, cy + 18, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = p.dark ? "#C2B6D6" : "#6D6380";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(rx, cy + 22); ctx.lineTo(rx, cy - 22); ctx.stroke();
-  }
-  ctx.fillStyle = "#2E1649";
-  ctx.font = `800 156px ${display}`;
-  ctx.fillText(String(start.getDate()), cx + calW / 2, cy + 248);
-  ctx.fillStyle = "#6D6380";
-  ctx.font = `700 34px ${ui}`;
-  const wd = new Intl.DateTimeFormat(lang, { weekday: "long" }).format(start);
-  ctx.fillText(ellipsize(ctx, wd.charAt(0).toLocaleUpperCase(lang) + wd.slice(1), calW - 40), cx + calW / 2, cy + 296);
-
-  // The plan, its time under the highlighter, how the vote went.
-  ctx.textAlign = "left";
-  let ty = cy + 8;
-  ctx.fillStyle = pal.ink;
-  ctx.font = `800 ${tsize}px ${display}`;
-  for (const l of tlines) { ty += Math.round(tsize * 1.08); ctx.fillText(l, textX, ty); }
-  const time = r.end !== undefined ? `${fmtTime(r.start!)}–${fmtTime(r.end)}` : fmtTime(r.start!);
-  ctx.font = `700 40px ${ui}`;
-  const tw = Math.min(ctx.measureText(time).width, textW);
-  ty += 34;
-  highlighter(ctx, textX, ty - 4, tw, 62, pal.lime, rnd);
-  ctx.fillStyle = pal.onLime;
-  ctx.fillText(ellipsize(ctx, time, textW), textX, ty + 42);
-  ty += 56 + 58;
-  ctx.fillStyle = pal.accent;
-  ctx.font = `700 32px ${ui}`;
-  for (const l of wrap(ctx, verdictLine(r), textW).slice(0, 2)) { ctx.fillText(l, textX, ty); ty += 40; }
-
-  let y = cy + calH + 60;
-  // Who's going: faces with names under them.
-  if (people.length) {
-    ctx.strokeStyle = pal.rule;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([2, 14]);
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + inner, y); ctx.stroke();
-    ctx.setLineDash([]);
-    y += 62;
-    ctx.fillStyle = pal.muted;
-    ctx.font = `700 28px ${ui}`;
-    ctx.fillText((plan.answered ? tr("Who’s going") : tr("Who picked it")).toLocaleUpperCase(lang), left, y);
-    const slots = people.length + (extra > 0 ? 1 : 0);
-    const step = Math.min(160, inner / Math.max(slots, 1));
-    const fr = 50;
-    const fy = y + 30 + fr;
-    for (let i = 0; i < people.length; i++) {
-      const fx = left + step * i + step / 2;
-      faces[i](ctx, fx, fy, fr, pal.paper, `800 34px ${ui}`);
-      ctx.fillStyle = pal.ink;
-      ctx.font = `600 28px ${ui}`;
-      ctx.textAlign = "center";
-      const nm = people[i].id === p.me ? tr("You") : shownName(people[i].name, p.initialsOnly);
-      ctx.fillText(ellipsize(ctx, nm, step - 12), fx, fy + fr + 46);
-    }
-    if (extra > 0) {
-      const fx = left + step * people.length + step / 2;
-      ctx.fillStyle = pal.rule;
-      ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = pal.ink;
-      ctx.font = `800 34px ${ui}`;
-      ctx.textAlign = "center";
-      ctx.fillText(`+${extra}`, fx, fy + 12);
-    }
-    ctx.textAlign = "left";
-    y += 206;
-  }
-
-  // The times it beat, kept as tally marks.
-  if (others.length) {
-    y += 40;
-    ctx.fillStyle = pal.muted;
-    ctx.font = `700 28px ${ui}`;
-    ctx.fillText(tr("Also in the running").toLocaleUpperCase(lang), left, y);
-    y += 8;
-    const rows = [r.winner, ...others];
-    for (const row of rows.slice(1)) {
-      const mid = y + rowH / 2;
-      const used = tally(ctx, left + inner, mid, row.count, pal.muted, rnd, `700 30px ${ui}`);
-      ctx.textAlign = "left";
-      ctx.fillStyle = pal.muted;
-      ctx.font = `500 32px ${ui}`;
-      ctx.fillText(ellipsize(ctx, row.label, inner - used - 36), left, mid + 11);
-      y += rowH;
-    }
-  }
-
-  stamp(ctx, left + inner - 140, cardY + 82, tr("It’s a plan").toLocaleUpperCase(lang), `800 40px ${display}`, pal.stamp, pal.paper, rnd);
-  ctx.restore();
-
-  if (!bare) signature(ctx, pal, ui, W, H - 62, tr("decided on wecanwhen.app"));
-  return c;
-}
-
-/**
  * Story size (9:16) for Instagram and WhatsApp status: a big line in the app's
  * display face, the same card under it, the signature at the foot; centred as one.
  */
@@ -438,16 +228,18 @@ function toStory(card: HTMLCanvasElement, p: PollCardInput, line: string): HTMLC
 
 export async function drawPollCard(p: PollCardInput): Promise<HTMLCanvasElement> {
   const story = p.shape === "story";
-  const card = p.plan && p.result.start !== undefined ? await drawPlanPage(p, p.plan, story) : await drawBallot(p, story);
+  const { result: r, plan } = p;
+  const card = plan && r.start !== undefined
+    ? await drawPlanPage({ ...p, seed: r.question + r.winner.id + "plan", title: plan.title, start: r.start, end: r.end, line: verdictLine(r), people: plan.going, answered: plan.answered,
+        others: r.rows.filter((x) => !x.isWinner).slice(0, 3), stamp: tr("It’s a plan"), foot: tr("decided on wecanwhen.app") }, story)
+    : await drawBallot(p, story);
   if (p.shape !== "story") return card;
   return toStory(card, p, p.plan ? tr("It’s a plan.") : tr("We decided."));
 }
 
 /** PNG of the card. */
 export async function pollCardFile(p: PollCardInput): Promise<File> {
-  const c = await drawPollCard(p);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
-  return new File([blob], p.shape === "story" ? "wecanwhen-decided-story.png" : "wecanwhen-decided.png", { type: "image/png" });
+  return cardFile(await drawPollCard(p), p.plan?.title ?? p.result.question);
 }
 
 
@@ -550,9 +342,7 @@ export async function drawAskCard(p: AskCardInput): Promise<HTMLCanvasElement> {
 
 /** PNG of the open poll's card. */
 export async function askCardFile(p: AskCardInput): Promise<File> {
-  const c = await drawAskCard(p);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
-  return new File([blob], "wecanwhen-vote.png", { type: "image/png" });
+  return cardFile(await drawAskCard(p), p.question);
 }
 
 /** A month together as numbers (roadmap C1). No names: only the month and counts. */
@@ -620,7 +410,5 @@ export async function drawRecapCard(p: RecapCardInput): Promise<HTMLCanvasElemen
 
 /** PNG of the monthly recap card. */
 export async function recapCardFile(p: RecapCardInput): Promise<File> {
-  const c = await drawRecapCard(p);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
-  return new File([blob], "wecanwhen-month.png", { type: "image/png" });
+  return cardFile(await drawRecapCard(p), p.title);
 }

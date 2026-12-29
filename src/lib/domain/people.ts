@@ -38,11 +38,15 @@ export const hasSomebody = (spaces: readonly SpaceLike[], canJoin: boolean): boo
   spaces.some((x) => x.kind !== "personal" && othersHere(x, canJoin).size > 0);
 
 /**
- * Whether days, votes and answers of this person can be filled in here: mine, and those of names
- * without an account. The server refuses the rest (WCW-D43), and what it refuses would show on this
- * phone alone: free time together that isn't there.
+ * Whether this person's days can be filled in here: mine, and those of names without an account, whose rota you may
+ * know. The server refuses the rest (WCW-D43), and what it refuses would show on this phone alone: free time together
+ * that isn't there. Days only: an answer or a vote is that person's word, so it is never given for them (WCW-256).
  */
 export const mayActFor = (space: { members: readonly PersonLike[] } | undefined, memberId: string): boolean => !othersWithAccount(space).has(memberId);
+
+/** Who can answer a plan on a phone of their own: me, and everybody who has joined. */
+export const canAnswer = (space: { members: readonly PersonLike[] } | undefined, memberId: string, canJoin: boolean): boolean =>
+  memberId === ME || othersHere(space, canJoin).has(memberId);
 
 /** You have marked some time yourself, free or busy. */
 export const hasMarkedTime = (availability: readonly { memberId: string }[], me: string) => availability.some((a) => a.memberId === me);

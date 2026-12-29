@@ -26,6 +26,7 @@ import { useSyncStatus } from "@/lib/cloud/sync";
 import { spaceCurrency, splitBetween } from "@/lib/domain/costs";
 import { formatMoney, parseAmountMinor, splitEqually } from "@/lib/domain/money";
 import { loadSkippedCosts, skipCost } from "@/lib/costsSeen";
+import { notJoined } from "@/lib/people";
 import { haptic } from "@/lib/prefs";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { actions, ME, spaceById, type CalEvent, type Space, type State } from "@/lib/store";
@@ -44,9 +45,9 @@ export function TurnHint({ s, sp, among }: { s: State; sp: Space; /** Only these
   );
 }
 
-/** Who shares what a plan cost: the people going, else whoever a cost is split between here. Going counts also for somebody who is on this device only. */
+/** Who shares what a plan cost: the people going, else whoever a cost is split between here. */
 export const planSplit = (plan: CalEvent, sp: Space | undefined, onlyHere: readonly string[]) =>
-  wereThere(plan.rsvp, splitBetween(sp?.members ?? [], ME, onlyHere.filter((id) => plan.rsvp?.[id] !== "going")));
+  wereThere(plan.rsvp, splitBetween(sp?.members ?? [], ME, onlyHere), sp ? notJoined(sp).map((m) => m.id) : []);
 
 export function PlanCostForm({ s, plan, onDone, onMore }: { s: State; plan: CalEvent; onDone: (a: Added) => void; onMore: (amount: string) => void }) {
   const [amount, setAmount] = useState("");

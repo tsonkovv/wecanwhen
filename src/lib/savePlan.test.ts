@@ -56,7 +56,7 @@ describe("a plan over busy hours", () => {
 describe("a plan at another time", () => {
   const answered = () => {
     const id = addPlan(plan("19:00", "21:00"));
-    for (const [m, a] of [["me", "going"], [sam, "going"], [kim, "maybe"]] as const) actions.answerEvent(id, m, a);
+    actions.put("events", { ...saved(id), rsvp: { me: "going", [sam]: "going", [kim]: "maybe" } });
     return id;
   };
   it("keeps only the answer of the person who moved it, and Undo brings the others back", () => {
@@ -69,8 +69,7 @@ describe("a plan at another time", () => {
   });
   it("asks whoever couldn't come at the old time again, me too", () => {
     const id = addPlan(plan("19:00", "21:00"));
-    actions.answerEvent(id, "me", "no");
-    actions.answerEvent(id, sam, "no");
+    actions.put("events", { ...saved(id), rsvp: { me: "no", [sam]: "no" } });
     busy(sam, "15:00", "17:00");
     const before = saved(id), late = { start: at("16:00"), end: at("18:00") };
     expect([answersAt(before, before), answersAt(before, late)]).toEqual([before.rsvp, undefined]);

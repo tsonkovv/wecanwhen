@@ -47,6 +47,10 @@ describe("the split nobody types", () => {
     expect(wereThere({ s: "no" }, [A, R, S])).toEqual([A, R]);
     expect(wereThere(undefined, [A, R])).toEqual([A, R]);
     expect(wereThere({ a: "no", r: "no" }, [A, R])).toEqual([A, R]);
+    // Sam is a name nobody has joined as: Sam can't say Going, so no answer leaves Sam in. Rae could have answered (WCW-256).
+    expect(wereThere({ a: "going" }, [A, R, S], [S])).toEqual([A, S]);
+    expect(wereThere({ a: "going", s: "no" }, [A, R, S], [S])).toEqual([A]);
+    expect(wereThere({ a: "no" }, [A, R, S], [S])).toEqual([R, S]);
   });
   it("a treat never moves the balance", () => {
     const b = balances("CZK", [treat(A, "2026-12-01")], []);

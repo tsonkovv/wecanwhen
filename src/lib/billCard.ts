@@ -7,7 +7,7 @@
  * left off. Drawn on this device (canvas -> PNG), nothing is uploaded.
  */
 import { billAmount, billLine, nameOn, shorterNames, shownParts, type BillPeople } from "./billText";
-import { backdrop, DOT_OF, ellipsize, face, PALETTE, seeded, signature, slip, stroke } from "./cardPaper";
+import { backdrop, cardFile, DOT_OF, ellipsize, face, PALETTE, seeded, signature, slip, stroke } from "./cardPaper";
 import { atLocal, fmtDayShort, todayISO } from "./dates";
 import type { Bill } from "./domain/bill";
 import { tr } from "./i18n";
@@ -204,7 +204,5 @@ const ownName = (p: BillCardInput) => nameOn(p.people, p.bill.paidBy!, p.initial
 
 /** PNG of the receipt. */
 export async function billCardFile(p: BillCardInput): Promise<File> {
-  const c = await drawBillCard(p);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
-  return new File([blob], "wecanwhen-receipt.png", { type: "image/png" });
+  return cardFile(await drawBillCard(p), p.bill.title);
 }

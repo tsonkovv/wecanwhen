@@ -37,10 +37,13 @@ export function whoseTurn(costs: readonly CostLike[], memberIds: readonly string
 }
 
 // ---------- the split nobody types ----------
-/** Who was there, from the plan's own answers: the people going, else everyone who didn't say no. */
-export function wereThere(rsvp: Record<string, Answer> | undefined, memberIds: readonly string[]): string[] {
-  const going = memberIds.filter((id) => rsvp?.[id] === "going");
-  if (going.length) return going;
+/**
+ * Who was there, from the plan's own answers: the people going, else everyone who didn't say no.
+ * `cannotSay`: names nobody has joined as yet. No answer from them says nothing, so they stay in (WCW-256).
+ */
+export function wereThere(rsvp: Record<string, Answer> | undefined, memberIds: readonly string[], cannotSay: readonly string[] = []): string[] {
+  const isGoing = (id: string) => rsvp?.[id] === "going";
+  if (memberIds.some(isGoing)) return memberIds.filter((id) => isGoing(id) || (!rsvp?.[id] && cannotSay.includes(id)));
   const notOut = memberIds.filter((id) => rsvp?.[id] !== "no");
   return notOut.length ? notOut : [...memberIds];
 }

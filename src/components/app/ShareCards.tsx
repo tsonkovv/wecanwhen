@@ -1,0 +1,36 @@
+"use client";
+/**
+ * Where a split bill opens as a receipt (WCW-228) and a plan as its invitation (WCW-256), to share. It stands in the
+ * app's layout, so the message after adding a cost or moving a plan can open them too. Their code loads the first time
+ * it is wanted; with no connection by then it says so, and the next tap tries again.
+ */
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { showToast } from "@/components/ui/toast";
+import { tr } from "@/lib/i18n";
+import { connectCards, type CardOf } from "@/lib/shareCards";
+
+export interface CardSheetProps<Of extends CardOf> { of: Of; isOpen: boolean; onClose: () => void }
+
+const sheetFor = (of: CardOf): Promise<ComponentType<CardSheetProps<never>>> =>
+  "planId" in of ? import("./PlanCardSheet").then((m) => m.PlanCardSheet) : import("./costs/ReceiptSheet").then((m) => m.ReceiptSheet);
+
+export function ShareCards() {
+  const [card, setCard] = useState<{ of: CardOf; Sheet: ComponentType<CardSheetProps<never>> } | null>(null);
+  const [isOpen, setOpen] = useState(false);
+  const after = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    connectCards((of, then) => {
+      sheetFor(of).then(
+        (Sheet) => { after.current = then; setCard({ of, Sheet }); setOpen(true); },
+        () => { showToast({ body: tr("Couldn’t make the picture on this device.") }); then?.(); },
+      );
+    });
+    return () => connectCards(null);
+  }, []);
+  const close = () => {
+    setOpen(false);
+    after.current?.();
+    after.current = undefined;
+  };
+  return card && <card.Sheet key={JSON.stringify(card.of)} of={card.of as never} isOpen={isOpen} onClose={close} />;
+}

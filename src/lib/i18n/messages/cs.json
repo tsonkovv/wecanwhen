@@ -1103,7 +1103,6 @@
   "Delete poll": "Smazat anketu",
   "Poll deleted": "Anketa smazána",
   "Ask a question": "Zeptat se",
-  "Voting as": "Hlasuje",
   "No polls yet": "Zatím žádné ankety",
   "Ask anything, or pick dates from Find time: date polls turn into plans.": "Zeptej se na cokoli nebo vyber termíny v Najít čas: z ankety o datu se stane plán.",
   "More for “{title}”": "Další pro „{title}“",
@@ -1756,9 +1755,6 @@
   "Can’t": "Nemůžu",
   "It’s a plan.": "Platí.",
   "planned on wecanwhen.app": "naplánováno na wecanwhen.app",
-  "Pencilled in. Who’s coming?": "Předběžně v plánu. Kdo jde?",
-  "{name} is in.": "Jde: {name}.",
-  "{names} are in.": "Jdou: {names}.",
   "It’s a plan: {title}, {when}. {link}": "Platí: {title}, {when}. {link}",
   "{n} errors": {
     "one": "{n} chyba",
@@ -1777,18 +1773,6 @@
     "few": "Zbývají {n} dny Pro.",
     "many": "Zbývá {n} dne Pro.",
     "other": "Zbývá {n} dní Pro."
-  },
-  "You and {n} others are in.": {
-    "one": "Jdeš ty a dalších {n}.",
-    "few": "Jdeš ty a dalších {n}.",
-    "many": "Jdeš ty a dalších {n}.",
-    "other": "Jdeš ty a dalších {n}."
-  },
-  "{n} people are in.": {
-    "one": "Jde {n} člověk.",
-    "few": "Jdou {n} lidé.",
-    "many": "Jde {n} lidí.",
-    "other": "Jde {n} lidí."
   },
   "Thursday crew": "Čtvrteční parta",
   "2 oat milk": "2 ovesné mléko",
@@ -3873,5 +3857,13 @@
   "“{title}” is in the calendar. {name} sees it once they join.": "„{title}“ je v kalendáři. {name} to uvidí po připojení.",
   "“{title}” is in the calendar. The others see it once they join.": "„{title}“ je v kalendáři. Ostatní to uvidí po připojení.",
   "{new} instead of {old}": "Místo „{old}“ teď „{new}“",
-  "Keep both": "Nechat obojí"
+  "Keep both": "Nechat obojí",
+  "Are you coming?": "Jdeš?",
+  "Invitation": "Pozvánka",
+  "Card: {title}, {when}": "Karta: {title}, {when}",
+  "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Vytvořeno v tomto telefonu. Jen to, co je v plánu: co, kdy a kdo jde.",
+  "Invite {name}": "Pozvat: {name}",
+  "Only you see this so far. {name} can answer once they join.": "Zatím to vidíš jen ty. {name} bude moct odpovědět po připojení.",
+  "Only you see this so far. The others can answer once they join.": "Zatím to vidíš jen ty. Ostatní budou moct odpovědět po připojení.",
+  "{title}, {when}. Are you coming? {link}": "{title}, {when}. Jdeš? {link}"
 }

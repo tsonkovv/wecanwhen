@@ -210,5 +210,10 @@ export const greeting = (name = "") => {
 export const stampParts = (ms: number) => ({
   weekday: new Intl.DateTimeFormat(L(), { weekday: "short" }).format(ms),
   day: new Intl.DateTimeFormat(L(), { day: "numeric" }).format(ms),
-  month: new Intl.DateTimeFormat(L(), { month: "short" }).format(ms).replace(/\.$/, ""),
+  month: monthWord(ms),
 });
+/** "Dec". Bulgarian has only numbers for short months ("01"), which on a calendar page is no month: there it is "яну" (WCW-256). */
+function monthWord(ms: number) {
+  const as = (month: "short" | "long") => new Intl.DateTimeFormat(L(), { month }).format(ms).replace(/\.$/, "");
+  return /\d/.test(as("short")) ? as("long").slice(0, 3) : as("short");
+}

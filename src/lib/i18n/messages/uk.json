@@ -1103,7 +1103,6 @@
   "Delete poll": "Видалити опитування",
   "Poll deleted": "Опитування видалено",
   "Ask a question": "Поставити питання",
-  "Voting as": "Голосує",
   "No polls yet": "Поки немає опитувань",
   "Ask anything, or pick dates from Find time: date polls turn into plans.": "Питай про будь-що або обери дати в Знайти час: опитування про дату стає планом.",
   "More for “{title}”": "Більше для «{title}»",
@@ -1756,9 +1755,6 @@
   "Can’t": "Не можу",
   "It’s a plan.": "Домовились.",
   "planned on wecanwhen.app": "заплановано на wecanwhen.app",
-  "Pencilled in. Who’s coming?": "Попередньо в планах. Хто йде?",
-  "{name} is in.": "Йде: {name}.",
-  "{names} are in.": "Йдуть: {names}.",
   "It’s a plan: {title}, {when}. {link}": "Домовились: {title}, {when}. {link}",
   "{n} errors": {
     "one": "{n} помилка",
@@ -1777,18 +1773,6 @@
     "few": "Лишилося {n} дні Pro.",
     "many": "Лишилося {n} днів Pro.",
     "other": "Лишилося {n} дня Pro."
-  },
-  "You and {n} others are in.": {
-    "one": "Йдеш ти і ще {n}.",
-    "few": "Йдеш ти і ще {n}.",
-    "many": "Йдеш ти і ще {n}.",
-    "other": "Йдеш ти і ще {n}."
-  },
-  "{n} people are in.": {
-    "one": "Йде {n} людина.",
-    "few": "Йдуть {n} людини.",
-    "many": "Йде {n} людей.",
-    "other": "Йде {n} людини."
   },
   "Thursday crew": "Четвергова компанія",
   "2 oat milk": "2 вівсяне молоко",
@@ -3873,5 +3857,13 @@
   "“{title}” is in the calendar. {name} sees it once they join.": "«{title}» у календарі. {name} побачить після приєднання.",
   "“{title}” is in the calendar. The others see it once they join.": "«{title}» у календарі. Інші побачать після приєднання.",
   "{new} instead of {old}": "Замість «{old}» тепер «{new}»",
-  "Keep both": "Лишити обидва"
+  "Keep both": "Лишити обидва",
+  "Are you coming?": "Ти йдеш?",
+  "Invitation": "Запрошення",
+  "Card: {title}, {when}": "Картка: {title}, {when}",
+  "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Зроблено на цьому телефоні. Лише те, що є в плані: що, коли й хто йде.",
+  "Invite {name}": "Запросити: {name}",
+  "Only you see this so far. {name} can answer once they join.": "Поки що це бачиш лише ти. {name} зможе відповісти після приєднання.",
+  "Only you see this so far. The others can answer once they join.": "Поки що це бачиш лише ти. Інші зможуть відповісти після приєднання.",
+  "{title}, {when}. Are you coming? {link}": "{title}, {when}. Ти йдеш? {link}"
 }

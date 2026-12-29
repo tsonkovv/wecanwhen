@@ -7,7 +7,7 @@
  * translated per space using the `me` map (spaceId -> my member row id).
  */
 import { cleanAvatar } from "../domain/avatars";
-import { guestVoteId, isGuestVote } from "../guestPoll";
+import { guestVoteId } from "../guestPoll";
 import { cleanCategories, cleanGoals, type BudgetCategory, type SpendGoal } from "../domain/budget";
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
@@ -48,8 +48,8 @@ export interface NoteRow { id: string; space_id: string; body: string; created_a
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string; hide_votes?: boolean }
 export interface PollOptionRow { id: string; space_id: string; poll_id: string; label: string; starts_at: string | null; ends_at: string | null; position: number }
 /** Who's in (WCW-052). Needs migration 20261215020000_event_responses.sql. */
-export interface ResponseRow { space_id: string; event_id: string; member_id: string; answer: Answer }
-export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
+export interface ResponseRow { space_id: string; event_id: string; member_id: string; answer: Answer; /** The account that gave it; the database fills it in. */ created_by?: string | null }
+export interface PollVoteRow { space_id: string; option_id: string; member_id: string; /** The account that gave it; none for a vote from the poll's link. */ created_by?: string | null }
 /** A vote from the poll's link (WCW-153), by someone without an account. Read-only here. */
 export interface GuestVoteRow { space_id: string; option_id: string; guest_key: string; name: string }
 export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string; /** WCW-217; absent on a database without it. */ treat?: boolean; event_id?: string | null; /** WCW-227, migration 20261224220500_budget_goals.sql. */ category?: string | null }
@@ -139,9 +139,13 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
       };
     });
 
+  // An answer is that person's own (WCW-256). Until then somebody with an account could give it for a name nobody had joined
+  // as; what a person without one said themselves, by a poll's link or before their account was deleted, names no account.
+  const joined = new Set(r.members.filter((m) => m.user_id).map((m) => m.id));
+  const isTheirOwn = (x: { member_id: string; created_by?: string | null }) => joined.has(x.member_id) || !x.created_by;
   const rsvpByEvent = new Map<string, Record<string, Answer>>();
   for (const x of r.responses ?? []) {
-    if (!isAnswer(x.answer)) continue;
+    if (!isAnswer(x.answer) || !isTheirOwn(x)) continue;
     rsvpByEvent.set(x.event_id, { ...(rsvpByEvent.get(x.event_id) ?? {}), [i(x.space_id, x.member_id)]: x.answer });
   }
   const events: CalEvent[] = r.events.map((e) => ({
@@ -180,7 +184,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
   const notes: Note[] = r.notes.map((n) => ({ id: n.id, spaceId: n.space_id, text: n.body, createdAt: ms(n.created_at) })).sort((a, b) => b.createdAt - a.createdAt);
 
   const votesByOption = new Map<string, string[]>();
-  for (const v of r.pollVotes) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
+  for (const v of r.pollVotes) if (isTheirOwn(v)) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
   for (const g of r.guestVotes ?? []) votesByOption.set(g.option_id, [...(votesByOption.get(g.option_id) ?? []), guestVoteId(g.guest_key, g.name)]);
   const optionsByPoll = new Map<string, PollOptionRow[]>();
   for (const o of r.pollOptions) optionsByPoll.set(o.poll_id, [...(optionsByPoll.get(o.poll_id) ?? []), o]);
@@ -253,8 +257,9 @@ export const eventRow = (e: CalEvent): EventRow => ({
   note: e.note ?? null, from_poll_id: e.fromPollId ?? null,
 });
 
-export const responseRows = (e: CalEvent, me: MeMap): ResponseRow[] =>
-  Object.entries(e.rsvp ?? {}).map(([memberId, answer]) => ({ space_id: e.spaceId, event_id: e.id, member_id: outId(me, e.spaceId, memberId), answer }));
+/** My answer to a plan, or null without one. */
+export const responseRow = (e: CalEvent, me: MeMap): ResponseRow | null =>
+  e.rsvp?.[LOCAL_ME] ? { space_id: e.spaceId, event_id: e.id, member_id: outId(me, e.spaceId, LOCAL_ME), answer: e.rsvp[LOCAL_ME] } : null;
 
 export const availabilityRow = (a: AvailabilityEntry, me: MeMap): AvailabilityRow => ({
   id: a.id, space_id: a.spaceId, member_id: outId(me, a.spaceId, a.memberId), starts_at: iso(a.start), ends_at: iso(a.end), status: a.status,
@@ -305,8 +310,8 @@ export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOpti
     options: p.options.map((o, position) => ({
       id: o.id, space_id: p.spaceId, poll_id: p.id, label: o.label.slice(0, 80), starts_at: o.start ? iso(o.start) : null, ends_at: o.start && o.end ? iso(o.end) : null, position,
     })),
-    // votes from the poll's link live in their own table and are never sent from here (WCW-153)
-    votes: p.options.flatMap((o) => o.votes.filter((v) => !isGuestVote(v)).map((v) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, v) }))),
+    // Mine alone: everybody votes on their own phone, or from the poll's link (WCW-256).
+    votes: p.options.filter((o) => o.votes.includes(LOCAL_ME)).map((o) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, LOCAL_ME) })),
   };
 }
 

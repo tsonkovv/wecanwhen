@@ -516,8 +516,11 @@
 }
 
 @layer app {
-  /* Who's in (WCW-052): the chosen answer is ticked and bold (ToggleButton's pressed look). */
-  .whosin-name { min-inline-size: 64px; }
+  /* Who's in (WCW-052): "Invite" beside somebody who hasn't joined keeps its word whole, and so does what stands beside it:
+     where both don't fit on a small phone, the button goes below (WCW-256). */
+  .whosin-row .astryx-button { flex-shrink: 0; margin-inline-start: auto; }
+  .whosin-row .whosin-who { min-inline-size: min-content; }
+  .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
 }
 
 @layer app {

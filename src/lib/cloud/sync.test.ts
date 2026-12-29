@@ -96,6 +96,23 @@ describe("rows -> local", () => {
     expect(data.polls[0].options[0].votes).toEqual(["me", JAMIE]);
     expect(data.expenses[0]).toMatchObject({ paidBy: JAMIE, totalMinor: 1001, shares: [{ memberId: "me", amountMinor: 501 }, { memberId: JAMIE, amountMinor: 500 }] });
   });
+
+  it("an answer or a vote somebody gave for a name nobody has joined as doesn't count: only what people say themselves (WCW-256)", () => {
+    const [BEN, ANN, E] = ["m3", "m4", "e9"].map((x) => `00000000-0000-0000-0000-0000000000${x}`), day = { starts_at: "2026-12-14T18:00:00Z", ends_at: "2026-12-14T20:00:00Z" };
+    const vote = (option_id: string, member_id: string, created_by?: string | null) => ({ space_id: S, option_id, member_id, created_by });
+    const { data } = rowsToLocal(rows({
+      members: [...rows().members, { id: BEN, space_id: S, user_id: "u2", display_name: "Ben", role: "member" }, { id: ANN, space_id: S, user_id: null, display_name: "Ann", role: "member" }],
+      events: [{ id: E, space_id: S, title: "Cinema", ...day, all_day: false, note: null, from_poll_id: null }],
+      // Ben has an account and answered himself; for Jamie and Ann an older version of the app let him tap.
+      responses: [BEN, JAMIE, ANN].map((member_id) => ({ space_id: S, event_id: E, member_id, answer: "going" as const, created_by: "u2" })),
+      polls: [{ id: "p", space_id: S, question: "Dinner?", closes_on: null, confirmed_option_id: null, event_id: null, created_at: "2026-12-01T00:00:00Z" }],
+      pollOptions: ["Fri", "Sat"].map((label, position) => ({ id: label, space_id: S, poll_id: "p", label, starts_at: null, ends_at: null, position })),
+      // Jamie's vote for Sat came from the poll's link: that one is Jamie's own.
+      pollVotes: [vote("Fri", BEN, "u2"), vote("Fri", JAMIE, "u2"), vote("Sat", JAMIE, null), vote("Sat", ANN, U)],
+    }), U);
+    expect(data.events[0].rsvp).toEqual({ [BEN]: "going" });
+    expect(data.polls[0].options.map((o) => o.votes)).toEqual([[BEN], [JAMIE]]);
+  });
 });
 
 describe("local -> rows", () => {
@@ -109,7 +126,7 @@ describe("local -> rows", () => {
     expect(args.p_paid_by).toBe(MY);
     expect(args.p_shares).toEqual([{ member_id: MY, amount_minor: 2 }, { member_id: JAMIE, amount_minor: 1 }]);
     const { votes, options } = pollRows({ id: "p", spaceId: S, question: "?", createdAt: 0, options: [{ id: "o", label: "Fri", votes: ["me", JAMIE] }, { id: "o2", label: "Sat", votes: [] }] }, me);
-    expect(votes.map((v) => v.member_id)).toEqual([MY, JAMIE]);
+    expect(votes.map((v) => v.member_id)).toEqual([MY]); // Jamie votes on their own phone (WCW-256)
     expect(options.map((o) => o.position)).toEqual([0, 1]);
   });
 
@@ -687,7 +704,7 @@ describe("sync engine (WCW-036)", () => {
     const start = Date.parse("2026-12-19T18:00:00Z");
     const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + 3_600_000 }, { label: "Sat" }]);
     const optionId = store.getState().polls[0].options[0].id;
-    store.actions.toggleVote(pollId, optionId, "me");
+    store.actions.toggleVote(pollId, optionId);
     store.actions.confirmPoll(pollId, optionId);
     await sync.syncNow();
     const eventId = store.getState().polls[0].eventId;
@@ -713,7 +730,7 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     const [pizza, ramen] = store.getState().polls[0].options;
     online(false);
-    store.actions.toggleVote(pollId, ramen.id, "me");
+    store.actions.toggleVote(pollId, ramen.id);
     db.tables.polls = db.rows("polls").map((p) => ({ ...p, confirmed_option_id: pizza.id })); // somebody closed it meanwhile
     await backOnline();
     expect(outbox()).toEqual([]);
@@ -739,7 +756,7 @@ describe("sync engine (WCW-036)", () => {
     const start = Date.parse("2026-12-18T18:00:00Z"), day = 86_400_000, hour = 3_600_000;
     const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + hour }, { label: "Sat", start: start + day, end: start + day + hour }]);
     const [fri, sat] = store.getState().polls[0].options;
-    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
     store.actions.confirmPoll(pollId, fri.id);
     await sync.syncNow();
     return { pollId, fri, sat };
@@ -815,7 +832,7 @@ describe("sync engine (WCW-036)", () => {
     db.rows("events").push({ ...db.rows("events")[0], id: X, starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
     db.rows("polls")[0].event_id = null;
     await sync.syncNow();
-    store.actions.answerEvent(X, "me", "going");
+    store.actions.answerEvent(X, "going");
     await sync.syncNow();
     expect(db.rows("polls")[0].event_id).toBeNull();
   });
@@ -856,7 +873,7 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     const [fri, sat] = store.getState().polls[0].options;
     online(false);
-    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
     if (opened) store.actions.confirmPoll(pollId, sat.id);
     const was = store.getState();
     db.rows("polls")[0].confirmed_option_id = sat.id;
@@ -955,8 +972,8 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     const [fri, sat, sun] = store.getState().polls[0].options;
     online(false);
-    store.actions.toggleVote(pollId, fri.id, "me");
-    store.actions.toggleVote(pollId, sat.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
+    store.actions.toggleVote(pollId, sat.id);
     // meanwhile somebody rewords the poll, takes the date away and Saturday out
     Object.assign(db.rows("polls")[0], { question: "Dinner at ours?", closes_on: null });
     db.tables.poll_options = db.rows("poll_options").filter((o) => o.id !== sat.id).map((o) => (o.id === sun.id ? { ...o, label: "Sunday lunch" } : o));
@@ -967,7 +984,7 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().polls[0]).toMatchObject({ question: "Dinner at ours?", options: [{ label: "Fri", votes: ["me"] }, { label: "Sunday lunch", votes: [] }] });
   });
 
-  /** Jamie has no account: anybody may vote for them. "Dinner?" is up, and this phone is offline. */
+  /** Jamie has no account, but may vote from the poll's link. "Dinner?" is up, and this phone is offline. */
   async function dinnerWithJamie() {
     db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: null, display_name: "Jamie", role: "member" });
     await boot(linked());
@@ -984,41 +1001,20 @@ describe("sync engine (WCW-036)", () => {
     return { pollId, fri, sat, sun, reworded, now };
   }
 
-  it("a late vote leaves alone what somebody else just voted for a person without an account (WCW-251)", async () => {
+  it("a late vote leaves alone what a person without an account just voted from the link (WCW-251)", async () => {
     const { pollId, fri, sat, now } = await dinnerWithJamie();
-    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
     db.rows("poll_votes").push({ space_id: S, option_id: sat.id, member_id: JAMIE });
     await backOnline();
     expect(now()).toEqual(["Dinner?", "2026-12-20", "Fri(me)", "Sat(Jamie)", "Sun()"]);
-    store.actions.toggleVote(pollId, sat.id, JAMIE); // and taken back here it goes
+    store.actions.toggleVote(pollId, fri.id); // taken back, mine goes and theirs stays
     await sync.syncNow();
-    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
-  });
-
-  it("my vote counts, also when the person I voted for has an account by now (WCW-251)", async () => {
-    const { pollId, fri, sat } = await dinnerWithJamie();
-    store.actions.toggleVote(pollId, sat.id, JAMIE);
-    store.actions.toggleVote(pollId, fri.id, "me");
-    db.hook = (c) => (c.table === "poll_votes" && c.action === "upsert" && (c.payload as Row[]).some((v) => v.member_id === JAMIE) ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
-    online(true);
-    await sync.syncNow();
-    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
-  });
-
-  it("one vote that isn't allowed any more doesn't cost the next person theirs (WCW-251)", async () => {
-    db.rows("space_members").push({ id: X, space_id: S, user_id: null, display_name: "Ann", role: "member" });
-    const { pollId, fri, sat, now } = await dinnerWithJamie();
-    store.actions.toggleVote(pollId, fri.id, JAMIE);
-    store.actions.toggleVote(pollId, sat.id, X);
-    db.hook = (c) => (c.table === "poll_votes" && c.action === "upsert" && (c.payload as Row[]).some((v) => v.member_id === JAMIE) ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
-    expect((await backOnline()).error).toBeTruthy(); // the refused one is said, as with every change
-    expect(db.rows("poll_votes")).toMatchObject([{ option_id: sat.id, member_id: X }]);
-    expect(now().slice(2)).toEqual(["Fri()", `Sat(${X})`, "Sun()"]);
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: sat.id, member_id: JAMIE }]);
   });
 
   it("a late suggestion adds its answer and nothing else (WCW-251)", async () => {
     const { pollId, reworded, now } = await dinnerWithJamie();
-    store.actions.suggestPollOption(pollId, "Mon", "me");
+    store.actions.suggestPollOption(pollId, "Mon");
     reworded();
     await backOnline();
     expect(now()).toEqual(["Dinner at ours?", undefined, "Fri()", "Sun()", "Mon(me)"]);
@@ -1044,7 +1040,7 @@ describe("sync engine (WCW-036)", () => {
 
   it("a vote alone touches the poll's own row too: the weekly numbers tell from it that a space is in use (WCW-251)", async () => {
     const { pollId, fri } = await dinnerWithJamie();
-    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
     db.calls = [];
     await backOnline();
     expect(db.calls.filter((c) => c.table === "polls" && c.action === "update").map((c) => c.payload)).toEqual([{ space_id: S }]);
@@ -1056,8 +1052,8 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     const [fri, sat] = store.getState().polls[0].options;
     online(false);
-    store.actions.toggleVote(pollId, fri.id, "me");
-    store.actions.toggleVote(pollId, sat.id, "me");
+    store.actions.toggleVote(pollId, fri.id);
+    store.actions.toggleVote(pollId, sat.id);
     db.hook = (c) => { if (c.table === "poll_votes" && c.action === "upsert") db.tables.poll_options = db.rows("poll_options").filter((o) => o.id !== sat.id); };
     expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
     expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
@@ -1114,13 +1110,13 @@ describe("sync engine (WCW-036)", () => {
     const start = Date.parse("2026-12-19T18:00:00Z");
     await boot(linked());
     const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
-    store.actions.answerEvent(E, "me", "going");
+    store.actions.answerEvent(E, "going");
     await sync.syncNow();
     expect(db.rows("event_responses")).toEqual([{ space_id: S, event_id: E, member_id: MY, answer: "going" }]);
-    store.actions.answerEvent(E, "me", "no");
+    store.actions.answerEvent(E, "no");
     await sync.syncNow();
     expect(db.rows("event_responses")).toMatchObject([{ member_id: MY, answer: "no" }]);
-    store.actions.answerEvent(E, "me", null);
+    store.actions.answerEvent(E, null);
     await sync.syncNow();
     expect(db.rows("event_responses")).toEqual([]);
     expect(outbox()).toEqual([]);
@@ -1132,7 +1128,7 @@ describe("sync engine (WCW-036)", () => {
     db.hook = (c) => (c.table === "event_responses" ? missing : undefined);
     await boot(linked());
     const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
-    store.actions.answerEvent(E, "me", "going");
+    store.actions.answerEvent(E, "going");
     await sync.syncNow();
     expect(outbox()).toEqual([]);
     expect(db.rows("events").map((e) => e.id)).toEqual([E]);
@@ -1720,8 +1716,8 @@ describe("sync engine (WCW-036)", () => {
     ["something on the list", "shopping", "shopping_items", { title: "Milk", done: false }, () => store.actions.toggleShopping(X)],
     ["a note", "notes", "notes", { body: "Passports" }, () => store.actions.editNote(X, "Passports are in the drawer")],
     ["a poll", "polls", "polls", { question: "Pizza?" }, () => store.actions.editPoll(X, "Pasta?", store.getState().polls[0].options.map((o) => ({ from: o.id, label: o.label })))],
-    ["a vote", "polls", "polls", { question: "Pizza?" }, () => store.actions.toggleVote(X, "o1", "me")],
-    ["an answer to a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.answerEvent(X, "me", "going")],
+    ["a vote", "polls", "polls", { question: "Pizza?" }, () => store.actions.toggleVote(X, "o1")],
+    ["an answer to a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.answerEvent(X, "going")],
     ["a planned dinner", "meals", "meals", mealRow({ id: X, spaceId: S, eventId: HIS_VERSION, date: "2026-12-20", title: "Goulash", portions: [{ memberId: "me", n: 1 }], ingredients: [], listed: 0, createdAt: 0 }, { [S]: MY }), () => store.actions.editMeal(X, { kcal: 600 })],
     ["a dish of our own", "mealTemplates", "meal_templates", mealTemplateRow({ id: X, spaceId: S, title: "Soup", ingredients: [], serves: 2, createdAt: 0 }), () => { store.actions.saveMealTemplate({ ...store.getState().mealTemplates[0], title: "Fish soup" }); }],
     ["a cost", "expenses", "expenses", dinner(), () => { store.actions.sortExpense(X, "groceries"); store.actions.thankFor(X, true); }],
@@ -1796,7 +1792,7 @@ describe("sync engine (WCW-036)", () => {
     db.tables.poll_options = [{ id: "o1", poll_id: X, space_id: S, label: "Fri", position: 0 }, { id: "o2", poll_id: X, space_id: S, label: "Sat", position: 1 }];
     await boot(linked({ tasks: [] }));
     db.hook = (c) => (c.table === "poll_options" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
-    store.actions.toggleVote(X, "o1", "me");
+    store.actions.toggleVote(X, "o1");
     await sync.syncNow();
     expect([outbox().map((o) => o.id), db.rows("poll_votes")]).toEqual([[X], []]);
     db.hook = null;
@@ -2041,42 +2037,21 @@ describe("sync engine (WCW-036)", () => {
     expect([kept(), db.rows("settlements").length, db.rows("tasks").length, db.rows("availability").length]).toEqual([[1, 1, 1], 1, 1, 1]);
   });
 
-  it("my own answer to a plan and my vote still get there, and theirs stay on this device until they go up", async () => {
-    const open = await bootWithInvites(3);
-    const eva = store.actions.addMember(S, "Eva")!;
+  it("my own answer to a plan and my vote still get there while somebody waits for a seat", async () => {
+    await bootWithInvites(3);
+    store.actions.addMember(S, "Eva");
     await vi.advanceTimersByTimeAsync(1000);
     const plan = store.actions.addEvent({ spaceId: S, title: "Cinema", start: at, end: at + 3_600_000, allDay: false });
     const poll = store.actions.addPoll(S, "Which day?", [{ label: "Sat" }, { label: "Sun" }]);
-    const sat = store.getState().polls[0].options[0].id;
-    for (const who of ["me", eva]) { store.actions.answerEvent(plan, who, "going"); store.actions.toggleVote(poll, sat, who); }
+    store.actions.answerEvent(plan, "going");
+    store.actions.toggleVote(poll, store.getState().polls[0].options[0].id);
     await vi.advanceTimersByTimeAsync(1000);
     expect(status().error).not.toMatch(/foreign key/);
     expect([db.rows("event_responses").map((x) => x.member_id), db.rows("poll_votes").map((x) => x.member_id)]).toEqual([[MY], [MY]]);
-    const said = () => { const s = store.getState(); return [Object.keys(s.events[0].rsvp ?? {}), s.polls[0].options[0].votes]; };
-    expect(said()).toEqual([["me", eva], ["me", eva]]);
     db.rows("events")[0].title = "Theatre"; // what somebody else changes still arrives
     await sync.syncNow();
-    expect([store.getState().events[0].title, said()]).toEqual(["Theatre", [["me", eva], ["me", eva]]]);
-    open.invites = 0;
-    await backOnline();
-    expect([db.rows("event_responses").map((x) => x.member_id), db.rows("poll_votes").map((x) => x.member_id)]).toEqual([[MY, eva], [MY, eva]]);
-    expect(said()).toEqual([["me", eva], ["me", eva]]);
-  });
-
-  it("theirs go up with them also when I change my own vote in the same moment (WCW-251)", async () => {
-    const open = await bootWithInvites(3);
-    const eva = store.actions.addMember(S, "Eva")!;
-    await vi.advanceTimersByTimeAsync(1000);
-    const poll = store.actions.addPoll(S, "Which day?", [{ label: "Sat" }, { label: "Sun" }]);
-    const [sat, sun] = store.getState().polls[0].options;
-    for (const who of ["me", eva]) store.actions.toggleVote(poll, sat.id, who);
-    await vi.advanceTimersByTimeAsync(1000);
-    online(false);
-    store.actions.toggleVote(poll, sun.id, "me");
-    open.invites = 0;
-    await backOnline();
-    expect(store.getState().polls[0].options.map((o) => [...o.votes].sort())).toEqual([[eva, "me"].sort(), ["me"]]);
-    expect(db.rows("poll_votes")).toHaveLength(3);
+    const s = store.getState();
+    expect([s.events[0].title, s.events[0].rsvp, s.polls[0].options[0].votes]).toEqual(["Theatre", { me: "going" }, ["me"]]);
   });
 
   it("a bill that names somebody removed on another phone meanwhile isn't lost either", async () => {

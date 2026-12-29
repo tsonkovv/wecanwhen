@@ -123,13 +123,14 @@ const state = (joined, more = {}) => ({
   for (const joined of [false, true]) {
     await seed(state(joined, { polls: [poll], events: [plan] }), '/app/space?id=c&tab=polls');
     await p.getByText('Where to?').first().waitFor();
-    ok((await p.getByText('Voting as').count() > 0) === !joined, joined ? 'a poll: no voting for somebody who has joined' : 'a poll: a name that hasn’t joined can still be voted for');
+    ok(!(await p.getByText('Voting as').count()), `a poll: nobody votes for somebody else, ${joined ? 'joined' : 'or for a name'} (WCW-256)`);
     const d = new Date(plan.start), pad = (n) => String(n).padStart(2, '0');
     await p.goto(`${B}/app/calendar?date=${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, { waitUntil: 'networkidle' });
     await p.getByText('Dinner').first().click();
     await p.getByRole('list', { name: 'Who’s in' }).waitFor();
     const his = p.getByRole('listitem').filter({ hasText: 'Tomas' });
-    ok(await his.getByRole('button').count() === (joined ? 0 : 3) && (!joined || await his.getByText('Maybe').isVisible()), joined ? 'Who’s in: his answer to read, not to change' : 'Who’s in: a name that hasn’t joined is answered for here');
+    ok(!(await his.getByRole('button').count()) && await his.getByText('Maybe').isVisible(), `Who’s in: his answer to read, not to change, ${joined ? 'joined' : 'a name only'} (WCW-256)`);
+    ok(await p.getByRole('button', { name: /: (Going|Maybe|Can’t)$/ }).count() === 3, 'and three buttons, for mine');
   }
   await p.waitForTimeout(500);
   await shot('whos-in');

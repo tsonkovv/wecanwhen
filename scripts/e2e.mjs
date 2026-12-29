@@ -30,7 +30,8 @@
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
- *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days, votes and answers of somebody with an account are theirs (320 px in five languages)
+ *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days of somebody with an account are theirs, and votes and answers are always one's own (WCW-256) (320 px in five languages)
+ *      e2e/own-answers.cjs  WCW-256, in scripts/e2e-cloud.mjs: with accounts on, nobody is answered for; the plan's card
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages

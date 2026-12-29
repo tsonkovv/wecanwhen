@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, atLocal, todayISO } from "./dates";
-import { hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersHere, othersWithAccount, timesMissing } from "./people";
+import { canAnswer, hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersHere, othersWithAccount, timesMissing } from "./people";
 import { emptyState, ME, type CalEvent, type Space, type State } from "./store";
 
 const TOMAS = "00000000-0000-4000-8000-0000000000a1";
@@ -32,6 +32,9 @@ describe("who is really here (WCW-252)", () => {
     expect(mayActFor(couple(false), TOMAS)).toBe(true);
     expect(mayActFor(couple(true), TOMAS)).toBe(false);
     expect(mayActFor({ members: [{ id: ME, name: "Alex", account: true }] }, ME)).toBe(true);
+  });
+  it("who can answer: me and whoever joined; without accounts in the build, everybody there is", () => {
+    expect([canAnswer(couple(false), ME, true), canAnswer(couple(false), TOMAS, true), canAnswer(couple(true), TOMAS, true), canAnswer(couple(false), TOMAS, false)]).toEqual([true, false, true, true]);
   });
   it("marked time is mine only", () => {
     expect(hasMarkedTime([], ME)).toBe(false);
@@ -124,26 +127,22 @@ describe("the store writes nothing in the name of somebody who has joined (WCW-2
     expect(getState().availability.filter((a) => a.memberId === TOMAS)).toEqual(before);
     expect(getState().availability.filter((a) => a.memberId === ME)).toHaveLength(1);
   });
-  it("their vote and their answer", async () => {
-    const { actions, getState, ActionError } = await open(true);
-    actions.toggleVote("q", "a", TOMAS);
-    actions.toggleVote("q", "b", TOMAS);
-    expect(() => actions.suggestPollOption("q", "Sushi", TOMAS)).toThrow(ActionError);
-    expect(getState().polls[0].options.map((o) => o.votes)).toEqual([[], [TOMAS]]);
-    actions.answerEvent("e-c", TOMAS, "going");
-    expect(getState().events[0].rsvp).toBeUndefined();
-    actions.toggleVote("q", "a", ME);
-    actions.answerEvent("e-c", ME, "going");
-    expect(getState().polls[0].options[0].votes).toEqual([ME]);
-    expect(getState().events[0].rsvp).toEqual({ [ME]: "going" });
+  it("a vote and an answer are mine alone, whoever else is in the space (WCW-256)", async () => {
+    for (const joined of [true, false]) {
+      vi.resetModules();
+      const { actions, getState } = await open(joined);
+      actions.toggleVote("q", "a");
+      actions.toggleVote("q", "b");
+      actions.toggleVote("q", "b");
+      actions.answerEvent("e-c", "going");
+      expect(actions.suggestPollOption("q", "Sushi")).toBe(true);
+      expect(getState().polls[0].options.map((o) => o.votes)).toEqual([[ME], [TOMAS], [ME]]);
+      expect(getState().events[0].rsvp).toEqual({ [ME]: "going" });
+    }
   });
-  it("somebody who is only a name is still filled in here", async () => {
+  it("the days of somebody who is only a name are still filled in here", async () => {
     const { actions, getState } = await open(false);
     actions.addAvailability(morning);
-    actions.toggleVote("q", "a", TOMAS);
-    actions.answerEvent("e-c", TOMAS, "maybe");
     expect(getState().availability).toHaveLength(2);
-    expect(getState().polls[0].options[0].votes).toEqual([TOMAS]);
-    expect(getState().events[0].rsvp).toEqual({ [TOMAS]: "maybe" });
   });
 });

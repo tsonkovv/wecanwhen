@@ -31,9 +31,9 @@ import { noteClash, useSeen } from "@/lib/clashSeen";
 import { changePlan } from "@/lib/savePlan";
 import { useStamps } from "@/lib/stamps";
 import { countStep } from "@/lib/togetherCount";
-import { actions, getState, type Space, type State } from "@/lib/store";
+import { actions, type Space, type State } from "@/lib/store";
 import { busyText } from "@/components/app/add/BookedNote";
-import { sharePlan } from "@/components/app/SharePlanButton";
+import { openPlanCard } from "@/lib/shareCards";
 import { spaceLabel } from "@/lib/spaceName";
 import { msg, tr } from "@/lib/i18n";
 
@@ -140,7 +140,7 @@ function useCard({ s, now, onFindTime }: { s: State; now: number; onFindTime?: b
     countStep("plan_rescued");
     haptic("success");
     // The others said yes to the old time: "Share" is how they hear of the new one.
-    undoToast(tr("Moved “{plan}” to {when}", { plan: after.title, when: at(after.start) }), undo, { label: tr("Share"), said: tr("Share the plan"), onClick: () => { const now = getState().events.find((e) => e.id === after.id); if (now) void sharePlan(now); } });
+    undoToast(tr("Moved “{plan}” to {when}", { plan: after.title, when: at(after.start) }), undo, { label: tr("Share"), said: tr("Share the plan"), onClick: () => openPlanCard(after.id) });
   };
   return (
     <Card padding={4} elevation="low" data-testid="rescue-prompt">

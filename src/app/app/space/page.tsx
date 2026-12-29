@@ -24,7 +24,6 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
@@ -64,7 +63,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
 import { billOf } from "@/lib/domain/bill";
 import { newestFirst, standing } from "@/lib/domain/costs";
-import { openReceipt } from "@/lib/receipt";
+import { openReceipt } from "@/lib/shareCards";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
@@ -75,7 +74,7 @@ import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { mayActFor, othersHere } from "@/lib/people";
+import { othersHere } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -337,10 +336,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const add = useAdd();
   const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
-  // Yours, and those of names who haven't joined: who has, votes on their own phone (WCW-252).
-  const voters = sp.members.filter((m) => mayActFor(sp, m.id));
-  const [votingAs, setVoter] = useState(ME);
-  const voter = voters.some((m) => m.id === votingAs) ? votingAs : ME; // they may join while this is open
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   // Closing a poll is asked once when it would surprise somebody: votes still to come, or a plan at that time already (WCW-248).
@@ -386,12 +381,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
     <>
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
       <QuickAdd label={tr("Ask a question")} placeholder={tr("Where should we eat?")} onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
-      {voters.length > 1 && polls.length > 0 && (
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Text color="secondary" aria-hidden>{tr("Voting as")}</Text>
-          <Selector label={tr("Voting as")} isLabelHidden value={voter} onChange={(v) => v && setVoter(v)} options={voters.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
-        </HStack>
-      )}
       {polls.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} actions={<Button variant="secondary" label={tr("Try it: where should we eat?")} onClick={() => add("poll", { spaceId: sp.id, inSpace: true, title: tr("Where should we eat on Friday?") })} />} /></Card>
       )}
@@ -432,7 +421,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 />
               )}
               {p.options.map((o) => {
-                const mine = o.votes.includes(voter);
+                const mine = o.votes.includes(ME);
                 const win = p.confirmedOptionId === o.id;
                 return (
                   <VStack key={o.id} gap={2}>
@@ -453,7 +442,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               label={o.label}
                               description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ") : undefined}
                               value={mine}
-                              onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
+                              onChange={(on) => { if (on !== mine) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id); } }}
                             />
                           )}
                           {total > 0 && <Text weight="semibold" hasTabularNumbers><RollingNumber value={String(o.votes.length)} /></Text>}
@@ -465,7 +454,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
-              {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
+              {!decided && <SuggestAnswer p={p} />}
               {/* One action row under the whole list (WCW-069): Close poll, then Nudge. Nothing to do, no row. */}
               {(leaders.length > 0 || nudging || (!decided && !st.closed)) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
@@ -530,7 +519,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
  * Anyone can add an answer to an open poll (WCW-145): another place, another idea, or on a
  * date poll another time. Whoever adds it votes for it, so their name shows on it.
  */
-function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
+function SuggestAnswer({ p }: { p: Poll }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -553,7 +542,7 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
     }
     if (!label.trim()) return setErr(tr("Type an answer."));
     try {
-      const added = actions.suggestPollOption(p.id, label, voter, time);
+      const added = actions.suggestPollOption(p.id, label, time);
       const after = getState().polls.find((x) => x.id === p.id) ?? before;
       momentFeel("poll");
       const dismiss = toast({

@@ -495,8 +495,9 @@ function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at
 }
 
 /**
- * The days, votes and answers of somebody who has joined are theirs alone, as on the server (WCW-D43).
- * Written here they stayed on this phone and showed time together that isn't there, so no screen can (WCW-252).
+ * The days of somebody who has joined are theirs alone, as on the server (WCW-D43). Written here they stayed on
+ * this phone and showed time together that isn't there, so no screen can (WCW-252). Answers and votes are only ever
+ * mine (WCW-256): the actions for them take no name.
  */
 const mayWrite = (x: { spaceId: string; memberId: string }) => mayActFor(spaceById(get(), x.spaceId), x.memberId);
 /** Of these entries, the ones somebody else has to change on their own phone. */
@@ -652,14 +653,14 @@ export const actions = {
   deleteEvent(id: string) {
     update((s) => ({ events: s.events.filter((x) => x.id !== id) }));
   },
-  /** Who's in (WCW-052): sets one person's answer; the same answer again, or null, clears it. */
-  answerEvent(id: string, memberId: string, a: Answer | null) {
+  /** Who's in (WCW-052): sets my answer; the same answer again, or null, clears it. Everybody else gives theirs on their own phone (WCW-256). */
+  answerEvent(id: string, a: Answer | null) {
     update((s) => ({
       events: s.events.map((x) => {
-        if (x.id !== id || !mayWrite({ spaceId: x.spaceId, memberId })) return x;
+        if (x.id !== id) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
-        const rsvp = answerRsvp(x.rsvp, memberId, a);
+        const rsvp = answerRsvp(x.rsvp, ME, a);
         return rsvp ? { ...rest, rsvp } : rest;
       }),
     }));
@@ -912,15 +913,16 @@ export const actions = {
     update((s) => ({ polls: [p, ...s.polls] }));
     return p.id;
   },
-  toggleVote(pollId: string, optionId: string, memberId: string) {
+  /** My vote for one answer, on or off. */
+  toggleVote(pollId: string, optionId: string) {
     update((s) => ({
       polls: s.polls.map((p) =>
-        p.id !== pollId || p.confirmedOptionId || !mayWrite({ spaceId: p.spaceId, memberId })
+        p.id !== pollId || p.confirmedOptionId
           ? p
           : {
               ...p,
               options: p.options.map((o) =>
-                o.id !== optionId ? o : { ...o, votes: o.votes.includes(memberId) ? o.votes.filter((v) => v !== memberId) : [...o.votes, memberId] },
+                o.id !== optionId ? o : { ...o, votes: o.votes.includes(ME) ? o.votes.filter((v) => v !== ME) : [...o.votes, ME] },
               ),
             },
       ),
@@ -983,11 +985,10 @@ export const actions = {
    * Anyone in the space adds an answer, or another time, to an open poll (WCW-145) and
    * votes for it. Returns whether it was new; an answer already there gets the vote instead.
    */
-  suggestPollOption(pollId: string, label: string, voter: string, time?: { start: number; end: number }) {
+  suggestPollOption(pollId: string, label: string, time?: { start: number; end: number }) {
     const p = get().polls.find((x) => x.id === pollId);
     if (!p) throw new ActionError(tr("This poll is gone."));
-    if (!mayWrite({ spaceId: p.spaceId, memberId: voter })) throw new ActionError(tr("Couldn’t add that."));
-    const r = suggestOption(p, label, voter, uid, time);
+    const r = suggestOption(p, label, ME, uid, time);
     if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
     return r.added;
