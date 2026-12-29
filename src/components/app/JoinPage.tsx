@@ -36,7 +36,8 @@ export function JoinPage() {
   const s = useAppState();
   const { ready, session } = useAccount();
   const { tr, trNode } = useI18n();
-  const [token, setToken] = useState<string | null>(null);
+  // undefined: the link isn't read yet, so nothing can be said about it.
+  const [token, setToken] = useState<string | null>();
   const [names, setNames] = useState({ space: "", by: "", to: "" });
   // The name given on a free-time link isn't asked for again (WCW-252).
   const [name, setName] = useState(nameHere);
@@ -89,7 +90,7 @@ export function JoinPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the account is ready, not on every keystroke
   }, [linked, token, name === ""]);
 
-  if (!s || joined) return <Skeleton height={160} />;
+  if (!s || joined || token === undefined) return <Skeleton height={160} />;
   const inside = linked ? alreadyIn(s.spaces, spaceLabel, s.profile.name, names) : undefined;
 
   async function join() {
