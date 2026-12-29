@@ -129,7 +129,7 @@ async function device(b, session, errors) {
   await until(async () => (await A.p.evaluate(() => window.__sent?.url ?? '')).includes('/app/join#t='), 'invite sent');
   const { url: link, text } = await A.p.evaluate(() => window.__sent);
   await A.p.getByText('Invite sent', { exact: true }).waitFor();
-  ok(/^Robin, .* invited you to “Couple” on WeCanWhen\.$/.test(text), 'owner sent a one-time invite link (token in URL fragment), and Robin’s row says so');
+  ok(/^Robin, I’m inviting you to our space “Couple” on WeCanWhen\.$/.test(text), 'owner sent a one-time invite link (token in URL fragment), and Robin’s row says so');
   const S = await device(b, sam.session, errors);
   await S.p.goto(link.replace(/^https?:\/\/[^/]+/, B), { waitUntil: 'networkidle' });
   await until(async () => (await S.p.locator('button:has-text("Join space")').count()) > 0, 'join page ready');
