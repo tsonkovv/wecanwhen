@@ -13,8 +13,12 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
+import { alreadyIn, type InviteNames } from "../domain/inviteLink";
 import { othersWithAccount } from "../domain/people";
-import { tr, trn } from "../i18n";
+import { activeLang, langPath, tr, trn } from "../i18n";
+import { inviteProblem, isDeadLink } from "../inviteProblem";
+import { forgetInvitesSent } from "../invitesSent";
+import { forgetJoinedLinks } from "../joinedLinks";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
@@ -551,6 +555,8 @@ async function stop() {
     forgetSettled();
     forgetBuys();
     forgetSeen();
+    forgetInvitesSent();
+    forgetJoinedLinks();
   }
   setStatus({ phase: "off" });
 }
@@ -570,6 +576,8 @@ export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStor
   forgetSettled();
   forgetBuys();
   forgetSeen();
+  forgetInvitesSent();
+  forgetJoinedLinks();
   return true;
 }
 
@@ -1273,12 +1281,28 @@ async function pull(c: SupabaseClient) {
 
 /* ---------------- invitations ---------------- */
 
-export class InviteError extends Error {}
+export class InviteError extends Error {
+  /** "dead": only a new link helps. "inside": it is for somebody else in a space they are in. "signin": signing in helps. */
+  constructor(message: string, readonly kind?: "dead" | "inside" | "signin") { super(message); }
+}
 
-/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. */
+/** Without a connection there is nothing to say but that: a plain Error, for which every screen has its own sentence. */
+const inviteFailure = (e: { message: string; code?: string }, status?: number): Error =>
+  classify(e, status) === "network" ? new Error(e.message) : new InviteError(inviteProblem(e.message), isDeadLink(e.message) ? "dead" : undefined);
+
+/** Whether somebody is signed in, also when the app has only just opened and is still renewing the session: a tap on Today's card is faster. */
+async function hasSession(c: SupabaseClient): Promise<boolean> {
+  if (sessionUid) return true;
+  const { data, error } = await c.auth.getSession();
+  if (data.session) await onSession(data.session);
+  else if (error?.name === "AuthRetryableFetchError") throw error; // no connection, not signed out
+  return !!sessionUid;
+}
+
+/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. Its address carries the sender's language, for the preview in the chat (WCW-257). */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
+  if (!c || !(await hasSession(c))) throw new InviteError(tr("Sign in to invite people."), "signin");
   await syncNow();
   if (isHere(spaceId) && !hasRoom()) throw new InviteError(spaceCapText());
   if (!userId || isHere(spaceId) || queue.some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
@@ -1286,19 +1310,20 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   if (heldPeople().some((o) => o.id === memberId)) throw new InviteError(`${noSeatText(spaceId)}.`);
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError(tr("This space is no longer available."));
-  const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
-  if (error) throw new InviteError(error.message);
-  return `${window.location.origin}/app/join#t=${encodeURIComponent(data as string)}`;
+  const { data, error, status } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
+  if (error) throw inviteFailure(error, status);
+  return `${window.location.origin}/app/join${langPath(activeLang())}#t=${encodeURIComponent(data as string)}`;
 }
 
-/** Joins the space for an invite token. Returns the space id. */
-export async function claimInvite(token: string): Promise<string> {
+/** Joins the space for an invite token. `link`: the names it carries. Returns the space id. */
+export async function claimInvite(token: string, link?: InviteNames): Promise<string> {
   const c = await cloud()?.catch(() => null);
   if (!c || !sessionUid) throw new InviteError(tr("Sign in first."));
   await syncNow(); // uploads the name you just entered
   if (!userId) throw new InviteError(tr("Your account isn’t connected yet. Try again when you’re online."));
-  const { data, error } = await c.rpc("claim_invitation", { p_token: token });
-  if (error) throw new InviteError(error.message);
+  if (link && alreadyIn(getState().spaces, spaceLabel, getState().profile.name, link)) throw new InviteError("", "inside");
+  const { data, error, status } = await c.rpc("claim_invitation", { p_token: token });
+  if (error) throw inviteFailure(error, status);
   await syncNow();
   return data as string;
 }

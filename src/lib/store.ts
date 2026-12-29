@@ -8,6 +8,8 @@
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
+import { forgetInvitesSent } from "./invitesSent";
+import { forgetJoinedLinks } from "./joinedLinks";
 import { DATA_KEY } from "./hasPlanner";
 import { forgetLog } from "./logDays";
 import { useSyncExternalStore } from "react";
@@ -1274,6 +1276,8 @@ export const actions = {
     replaceState(emptyState());
     forgetBuys();
     forgetSeen();
+    forgetInvitesSent();
+    forgetJoinedLinks();
     forgetLog();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },

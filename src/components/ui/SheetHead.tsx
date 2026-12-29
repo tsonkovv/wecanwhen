@@ -14,7 +14,7 @@ export function SheetHead({ title, onClose, children }: { title: ReactNode; onCl
   return (
     <VStack gap={0.5}>
       <HStack gap={2} vAlign="center" hAlign="between">
-        <Heading level={2}>{title}</Heading>
+        <Heading level={2} className="sheet-title">{title}</Heading>
         <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); onClose(); }} />
       </HStack>
       {children}

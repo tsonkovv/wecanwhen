@@ -12,6 +12,8 @@ describe("friendLinkTarget", () => {
   });
   it("opens invite links on the join page", () => {
     expect(friendLinkTarget("https://www.wecanwhen.app/app/join#t=tok%2Fx", O)).toBe("/app/join#t=tok%2Fx");
+    for (const l of ["cs", "pl", "uk", "bg"]) expect(friendLinkTarget(`https://wecanwhen.app/app/join/${l}#t=tok&n=Home`, O)).toBe("/app/join#t=tok");
+    expect(friendLinkTarget("https://wecanwhen.app/app/join/de#t=tok", O)).toBeNull();
   });
   it("takes the link out of a pasted message", () => {
     expect(friendLinkTarget("https://wecanwhen.app/t#zz when are you free?", O)).toBe("/t#zz");

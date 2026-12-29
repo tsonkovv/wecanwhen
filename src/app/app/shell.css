@@ -516,11 +516,21 @@
 }
 
 @layer app {
+  /* A sheet named after somebody: a long name breaks, and the X stays on the screen (WCW-257). */
+  .sheet-title { min-inline-size: 0; overflow-wrap: anywhere; }
+
   /* Who's in (WCW-052): "Invite" beside somebody who hasn't joined keeps its word whole, and so does what stands beside it:
      where both don't fit on a small phone, the button goes below (WCW-256). */
   .whosin-row .astryx-button { flex-shrink: 0; margin-inline-start: auto; }
-  .whosin-row .whosin-who { min-inline-size: min-content; }
   .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
+}
+@layer app-overrides {
+  /* The same in a space's list of people (WCW-257): the name and "Invite sent" whole, the button below them if it must. */
+  .people-list .astryx-list-item { flex-wrap: wrap; }
+  /* Its longest word wide, and no wider than the row: an email address typed as a name breaks. */
+  .people-list .astryx-list-item > span:nth-child(2), .whosin-row .whosin-who { flex: 1 1 auto; inline-size: min-content; min-inline-size: 0; max-inline-size: calc(100% - 44px); }
+  .people-list .astryx-list-item > span:nth-child(2) * { overflow-wrap: break-word; word-break: normal; }
+  .people-list .astryx-list-item > span:nth-child(3) { margin-inline-start: auto; }
 }
 
 @layer app {

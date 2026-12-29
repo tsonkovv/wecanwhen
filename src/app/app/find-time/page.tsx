@@ -47,6 +47,7 @@ import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
 import { RescuePrompt } from "@/components/today/Countdown";
 import { ActionError, actions, memberName, useAppState, ME, type AvailabilityEntry, type State } from "@/lib/store";
+import { openInvite } from "@/lib/shareCards";
 import { celebrate } from "@/lib/celebrate";
 import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
 import { pressable } from "@/lib/press";
@@ -509,7 +510,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                   <HStack gap={1}>
                     <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deleteEvent(id); dismiss(); }} />
                     {alone
-                      ? <Button label={tr("Invite")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/space?id=${space.id}&tab=people`); }} />
+                      ? <Button label={tr("Invite")} variant="ghost" size="md" onClick={() => { dismiss(); if (s.cloud && space.owner === ME && away.length === 1) openInvite(space.id, away[0].id); else router.push(`/app/space?id=${space.id}&tab=people`); }} />
                       : <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/calendar?date=${isoFromMs(start)}`); }} />}
                   </HStack>
                 ),

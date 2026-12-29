@@ -1,8 +1,9 @@
 "use client";
 /**
- * Where a split bill opens as a receipt (WCW-228) and a plan as its invitation (WCW-256), to share. It stands in the
- * app's layout, so the message after adding a cost or moving a plan can open them too. Their code loads the first time
- * it is wanted; with no connection by then it says so, and the next tap tries again.
+ * Where a split bill opens as a receipt (WCW-228), a plan as its invitation (WCW-256) and an invite to a space
+ * (WCW-257), to share. It stands in the app's layout, so the message after adding a cost or moving a plan can open
+ * them too. Their code loads the first time it is wanted; with no connection by then it says so, and the next tap
+ * tries again.
  */
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { showToast } from "@/components/ui/toast";
@@ -12,7 +13,9 @@ import { connectCards, type CardOf } from "@/lib/shareCards";
 export interface CardSheetProps<Of extends CardOf> { of: Of; isOpen: boolean; onClose: () => void }
 
 const sheetFor = (of: CardOf): Promise<ComponentType<CardSheetProps<never>>> =>
-  "planId" in of ? import("./PlanCardSheet").then((m) => m.PlanCardSheet) : import("./costs/ReceiptSheet").then((m) => m.ReceiptSheet);
+  "planId" in of ? import("./PlanCardSheet").then((m) => m.PlanCardSheet)
+    : "memberId" in of ? import("./InviteSheet").then((m) => m.InviteSheet)
+    : import("./costs/ReceiptSheet").then((m) => m.ReceiptSheet);
 
 export function ShareCards() {
   const [card, setCard] = useState<{ of: CardOf; Sheet: ComponentType<CardSheetProps<never>> } | null>(null);
@@ -22,7 +25,7 @@ export function ShareCards() {
     connectCards((of, then) => {
       sheetFor(of).then(
         (Sheet) => { after.current = then; setCard({ of, Sheet }); setOpen(true); },
-        () => { showToast({ body: tr("Couldn’t make the picture on this device.") }); then?.(); },
+        () => { showToast({ body: "memberId" in of ? tr("Couldn’t create an invite link. Check your connection.") : tr("Couldn’t make the picture on this device.") }); then?.(); },
       );
     });
     return () => connectCards(null);
