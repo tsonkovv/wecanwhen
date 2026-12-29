@@ -25,8 +25,9 @@ function measure(font: string, size: number): [number, number, number] {
  *
  * The plain figure is in the DOM once, visually hidden, so screen readers,
  * copy and tests read it whole ("€61 a day", not "€ 6 1"). What you see is
- * an aria-hidden face drawn only from CSS generated content (empty alt
- * text): each digit is a column over a 0-9 strip moved by transform only.
+ * an aria-hidden face: words as they are (a browser's own translation finds
+ * them), and the figure drawn only from CSS generated content (empty alt
+ * text), each digit a column over a 0-9 strip moved by transform only.
  * The column shows only the band from the digit's top to its baseline, so a
  * digit rolling in or out never shows over the cap height or under the line. Columns are keyed by their place
  * counted from the right, so the units stay the units when the figure grows.
@@ -81,7 +82,7 @@ export function RollingNumber({ value, className }: { value: string; className?:
   const parts: React.ReactNode[] = [];
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (!pieces[i]) continue;
-    if (i % 2 === 0) { parts.unshift(<span key={i} className="roll-c" data-c={pieces[i]} />); continue; }
+    if (i % 2 === 0) { parts.unshift(<span key={i}>{pieces[i]}</span>); continue; }
     const figure: React.ReactNode[] = [];
     for (const run of (pieces[i].match(/\d|\D+/g) ?? []).reverse()) {
       figure.unshift(

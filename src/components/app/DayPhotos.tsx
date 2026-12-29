@@ -110,7 +110,7 @@ export function DayPhotos({ s }: { s: State }) {
   /** Photos in the open viewer (today's strip or one earlier day) and which one shows. */
   const [viewer, setViewer] = useState<{ ids: string[]; index: number } | null>(null);
   const isOpen = !!viewer;
-  useEffect(() => { if (isOpen) outOfPrint(); }, [isOpen]);
+  useEffect(() => { if (isOpen) try { outOfPrint(); } catch { /* a browser that can't animate a part of it: the photo is simply there */ } }, [isOpen]);
   const [rollOpen, setRollOpen] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -268,7 +268,7 @@ export function DayPhotos({ s }: { s: State }) {
 
       <Lightbox
         isOpen={!!viewer && viewList.length > 0}
-        onOpenChange={(o) => { if (o) return; backToPrint(); setViewer(null); }}
+        onOpenChange={(o) => { if (o) return; try { backToPrint(); } catch { /* it closes without the way back */ } setViewer(null); }}
         hasZoom
         media={viewList.map((p) => ({
           src: st.urls[p.id] ?? "",

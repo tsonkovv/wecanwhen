@@ -1,5 +1,5 @@
-/* Rolling digits (RollingNumber.tsx, WCW-113). The face is generated content
-   only (empty alt text), so the plain figure beside it is read once. Each
+/* Rolling digits (RollingNumber.tsx, WCW-113). The figure is generated content
+   only (empty alt text), so the plain one beside it is read once. Each
    column is sized by its own digit in transparent ink, so width and baseline
    never move.
    The 0-9 strip steps one em per digit, centred on the line like the digit it
@@ -10,6 +10,7 @@
    Safari before 17.4 doesn't know the alt text and would drop the whole line,
    so the plain form stands first; the face is aria-hidden for it. */
 .roll { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+.roll-face { user-select: none; -webkit-user-select: none; } /* copied once, from the plain figure */
 .roll-figure { white-space: pre; }
 .roll-c::before { content: attr(data-c); }
 .roll-col {

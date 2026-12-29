@@ -134,14 +134,19 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
         { id: O2, label: 'Hills hike', start: null, end: null, votes: votes.filter((v) => v.p_options.includes(O2)).length, names: [] },
       ],
     });
-    let turnedOff = false, sent = 0, asked = 0;
+    let turnedOff = false, sent = 0, asked = 0, next = null;
     await ctx.route(`${SB}/**`, async (route) => {
       const r = route.request();
       if (r.method() === 'OPTIONS') return preflight(route);
       const p = new URL(r.url()).pathname;
       const body = JSON.parse(r.postData() || '{}');
       if (p === '/rest/v1/rpc/guest_poll') asked = Date.now();
-      if (p === '/rest/v1/rpc/guest_poll') return json(route, turnedOff || body.p_token !== TOKEN ? null : poll());
+      if (p === '/rest/v1/rpc/guest_poll') {
+        const now = turnedOff || body.p_token !== TOKEN ? null : poll(), { late = 0, fails = false } = next ?? {};
+        next = null;
+        if (late) await new Promise((r) => setTimeout(r, late));
+        return (fails ? json(route, { message: 'no answer' }, 500) : json(route, now)).catch(() => undefined); // the page may have dropped it
+      }
       if (p === '/rest/v1/rpc/guest_poll_vote') {
         sent++;
         ok(r.headers()['authorization'] === undefined && !r.headers()['cookie'], 'a vote is sent with no sign-in and no cookies');
@@ -218,6 +223,23 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     await page.getByRole('button', { name: 'Save my vote' }).click();
     await page.getByText('Thanks, Sam K. Your vote is in.').waitFor();
     ok(votes.length === 1 && votes[0].p_options.length === 2, 'changing the vote replaces it (same browser key)');
+    // The count of one vote comes after the vote was changed again, or doesn't come at all: the newest one stays (WCW-255).
+    const lake = page.locator('.gv-count').first();
+    const change = async (count) => {
+      await page.getByRole('button', { name: 'Change my vote' }).click();
+      await page.getByRole('checkbox', { name: /Lake cabin/ }).click();
+      next = count;
+      await page.getByRole('button', { name: 'Save my vote' }).click();
+      await page.getByText('Thanks, Sam K. Your vote is in.').waitFor();
+    };
+    await until(async () => (await lake.innerText()) === '3', 'both answers count');
+    await change({ late: 3000 }); // without Lake cabin
+    await change(null); // and with it again
+    await page.waitForTimeout(3000);
+    ok(await lake.innerText() === '3', 'a count that comes late doesn’t take the place of a newer one');
+    await change({ fails: true });
+    await page.waitForTimeout(300);
+    ok(await page.getByText('Thanks, Sam K. Your vote is in.').isVisible() && await lake.isVisible(), 'a count that doesn’t come leaves the poll and the thanks');
 
     turnedOff = true;
     await page.reload();

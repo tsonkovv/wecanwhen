@@ -90,7 +90,8 @@ function Ballot({ token }: { token: string }) {
     let gone = false;
     call("guest_poll", { p_token: token })
       .then((r) => { if (!gone) setPoll(parseGuestPoll(r)); })
-      .catch(() => { if (!gone) setPoll("error"); });
+      // A count that doesn't come after a vote: what is on the screen stays, the vote is in.
+      .catch(() => { if (!gone) setPoll((p) => (p && typeof p === "object" ? p : "error")); });
     return () => { gone = true; };
   }, [token, round]);
 
@@ -129,14 +130,11 @@ function Ballot({ token }: { token: string }) {
       saveMine(token, next);
       setMine((m) => ({ ...m, name: next.name }));
       setSaid(true);
-      // Fetched while the button says so: the count goes up beside the thanks.
-      const counted = call("guest_poll", { p_token: token }).then(parseGuestPoll);
-      counted.catch(() => undefined);
+      load(); // the new count, while the button says so
       await holdDone();
       setMine(next);
       setEditing(false);
       setSaid(false);
-      counted.then(setPoll, () => setPoll("error"));
     } catch (e) {
       const m = (e as Error).message;
       setErr(/already/i.test(m) ? tr("Someone already voted under that name. Add your surname or an initial.")

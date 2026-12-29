@@ -2,7 +2,7 @@
    WCW-255). The ring closes, fills inward and draws its tick in the 0.6 s the button is held;
    the words change in MorphText.tsx. Nothing moves the button itself. */
 .done-wrap { display: contents; }
-.done-wrap > .astryx-button { min-inline-size: var(--done-w, 0); }
+.done-wrap > .astryx-button { min-inline-size: min(var(--done-w, 0px), 100%); }
 
 .done-mark { display: inline-grid; place-items: center; }
 .done-mark > * { grid-area: 1 / 1; }
@@ -25,15 +25,15 @@
   .done-mark[data-state="done"] .dm-arc { transition: stroke-dasharray 180ms var(--ease-out), stroke-width 220ms ease-out 100ms; }
   .done-mark[data-state="done"] .dm-tick { transition: stroke-dashoffset 220ms var(--ease-out) 220ms; }
 }
-/* Reduced motion: the ring doesn't turn, it breathes; the rest is there at once. */
-@media (prefers-reduced-motion: reduce) { .done-mark[data-state="busy"] .dm-arc { animation: dm-wait 1.6s ease-in-out infinite alternate; } }
-html[data-motion="reduced"] .done-mark[data-state="busy"] .dm-arc { animation: dm-wait 1.6s ease-in-out infinite alternate; }
+/* Less motion: the ring stands still, the rest is there at once. No slow breathing either: the app cuts every
+   animation to 1 ms there, and one that goes on for ever would flicker. */
+@media (prefers-reduced-motion: reduce) { .done-mark[data-state="busy"] .dm-arc { animation: none; } }
+html[data-motion="reduced"] .done-mark[data-state="busy"] .dm-arc { animation: none; }
 html[data-motion="reduced"] :is(.done-mark, .done-mark *) { transition: none; }
 html[data-motion="reduced"] .done-mark { animation: none; }
 html[data-motion="reduced"] .done-mark > * { transform: none; filter: none; }
 
 @keyframes dm-round { to { transform: rotate(1turn); } }
-@keyframes dm-wait { from { opacity: .35; } }
 @keyframes dm-in { from { opacity: 0; transform: scale(.6); filter: blur(3px); } }
 
 /* The picture of one set of words turning into another, over the button's own label. */

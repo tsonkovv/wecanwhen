@@ -95,6 +95,7 @@ async function counting(p) {
   for (let i = 0; i < 3; i++) { await open(p).first().tap(); await p.waitForTimeout(60); }
   await heading(p, 3).waitFor({ timeout: 6000 });
   const seen = await p.evaluate(() => window.__counts);
+  ok(await p.locator('main h2 .roll-face').last().innerText() === 'In the basket · ', 'the words beside the figure are text, so a browser can translate them');
   ok(seen[0].n === 1 && !seen[0].rolls && seen.every((c, i) => !i || c.n > seen[i - 1].n) && seen.at(-1).n === 3, 'three into an empty basket: the count starts at 1 and only goes up ' + JSON.stringify(seen.map((c) => c.n)));
 }
 

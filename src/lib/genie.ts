@@ -51,6 +51,8 @@ export function grow(img: HTMLImageElement | null | undefined, from: HTMLImageEl
 /** `to`: the small picture it belongs to. `behind`: the colour the viewer had behind the photo. */
 export function genie(img: HTMLImageElement | null | undefined, to: HTMLElement | null | undefined, behind: string): void {
   if (!img?.naturalWidth || !to?.isConnected || prefersReducedMotion()) return;
+  // Without popovers (Safari 16, onTop.ts) it would pass unseen behind the sheet the print is in.
+  if (to.closest("dialog[open]") && typeof to.showPopover !== "function") return;
   const a = pictureIn(img), b = to.getBoundingClientRect();
   if (!a.width || !b.width || b.bottom < 40 || b.top > window.innerHeight - 40 || b.right < 20 || b.left > window.innerWidth - 20) return;
 
