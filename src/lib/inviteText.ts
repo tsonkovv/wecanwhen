@@ -8,7 +8,10 @@ import { tr } from "./i18n";
 const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
 
 /** The message that goes with the link in the share sheet. It goes out under the sender's own name, so it says "I" (WCW-257). */
-export const inviteMessage = (o: { who: string; space: string }): string => tr("{who}, I’m inviting you to our space “{space}” on WeCanWhen.", { who: clean(o.who), space: clean(o.space) });
+export function inviteMessage(o: { who?: string; space: string }): string {
+  const who = clean(o.who), space = clean(o.space);
+  return who ? tr("{who}, I’m inviting you to our space “{space}” on WeCanWhen.", { who, space }) : tr("I’m inviting you to our space “{space}” on WeCanWhen.", { space });
+}
 
 /** What the invitation itself says (WCW-257): the same card where it is sent and on the page it opens. */
 export function invitationWords(o: { space?: string; by?: string; to?: string }): { from?: string; title: string; to?: string; note: string } {

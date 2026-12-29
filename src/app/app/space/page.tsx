@@ -75,7 +75,7 @@ import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { notJoined, othersHere } from "@/lib/people";
+import { FORMER_MEMBER, notJoined, othersHere } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -867,6 +867,8 @@ function People({ sp }: { sp: Space }) {
   // does adding somebody. It used to be four, and the link that came of it didn't say whose it was.
   const canInvite = linked && !leaving;
   const waiting = notJoined(sp);
+  // Their account is deleted: nobody waits for them, but their place and what they shared can be taken up again.
+  const gone = (m: { name: string }) => m.name === FORMER_MEMBER;
   const sent = useInvitesSent();
   const add = (v: string) => {
     try {
@@ -898,10 +900,10 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : !cloudEnabled || !waiting.includes(m) ? tr("Member") : canInvite && sent[m.id] ? tr("Invite sent") : tr("Not joined yet")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : gone(m) && !m.account ? (sent[m.id] ? tr("Invite sent") : undefined) : !cloudEnabled || !waiting.includes(m) ? tr("Member") : canInvite && sent[m.id] ? tr("Invite sent") : tr("Not joined yet")}
               endContent={
                 <HStack gap={1}>
-                  {canInvite && waiting.includes(m) && <InviteButton spaceId={sp.id} person={m} isMain={waiting.length === 1} />}
+                  {canInvite && (waiting.includes(m) || (gone(m) && !m.account)) && <InviteButton spaceId={sp.id} person={m} isMain={waiting.length === 1 && !gone(m)} />}
                   {mayRemove(m.id) && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }

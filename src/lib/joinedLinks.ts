@@ -19,3 +19,7 @@ export function noteJoinedLink(token: string, spaceId: string) {
 }
 /** The space a link led to, if it was joined with here. */
 export const joinedWith = (token: string): string | undefined => read().find(([t]) => t === token)?.[1];
+/** With the account's data, when it leaves this phone. */
+export function forgetJoinedLinks() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+}

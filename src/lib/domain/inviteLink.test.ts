@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ownInvite, readInviteHash, withInviteNames } from "./inviteLink";
+import { alreadyIn, readInviteHash, withInviteNames } from "./inviteLink";
 
 const base = "https://wecanwhen.app/app/join#t=abc%2B123";
 
@@ -32,14 +32,19 @@ describe("invite link names (WCW-102)", () => {
   });
 });
 
-describe("the link its sender opens (WCW-257)", () => {
-  const home = { id: "h", owner: "me", name: "Home", members: [{ id: "me", name: "Emma", account: true }, { id: "j", name: "Jamie" }] };
+describe("a link for somebody else in a space this phone is in (WCW-257)", () => {
+  const home = { id: "h", owner: "me", name: "Home", members: [{ id: "me", name: "me", account: true }, { id: "j", name: "Jamie" }] };
   const label = (sp: { name: string }) => sp.name;
-  it("is known by the space and the name it is for, while nobody has joined with it", () => {
-    expect(ownInvite([home], label, { space: "Home", to: "Jamie" })?.id).toBe("h");
-    expect(ownInvite([{ ...home, members: [home.members[0], { id: "j", name: "Jamie", account: true }] }], label, { space: "Home", to: "Jamie" })).toBeUndefined();
-    expect(ownInvite([{ ...home, owner: "x" }], label, { space: "Home", to: "Jamie" })).toBeUndefined();
-    expect(ownInvite([home], label, { space: "Home", to: "Noor" })).toBeUndefined();
-    expect(ownInvite([home], label, { space: "Home", to: "" })).toBeUndefined(); // a link from before says no name
+  const link = { space: "Home", by: "Emma", to: "Jamie" };
+  it("is known by its names, while nobody has joined with it", () => {
+    expect(alreadyIn([home], label, "Emma", link)?.id).toBe("h");
+    expect(alreadyIn([{ ...home, members: [home.members[0], { id: "j", name: "Jamie", account: true }] }], label, "Emma", link)).toBeUndefined();
+    expect(alreadyIn([home], label, "Emma", { ...link, to: "Noor" })).toBeUndefined();
+    expect(alreadyIn([home], label, "Emma", { ...link, to: "" })).toBeUndefined(); // a link from before says no name
+  });
+  it("also for somebody else in it, and never for a space of the same name", () => {
+    const theirs = { id: "t", owner: "e", name: "Home", members: [{ id: "me", name: "me", account: true }, { id: "e", name: "Emma", account: true }, { id: "j", name: "Jamie" }] };
+    expect(alreadyIn([theirs], label, "Sam", link)?.id).toBe("t");
+    expect(alreadyIn([home], label, "Sam", link)).toBeUndefined(); // Sam's own Home, with a Jamie in it
   });
 });

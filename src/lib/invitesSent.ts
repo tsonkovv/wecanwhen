@@ -21,6 +21,12 @@ export function noteInviteSent(memberId: string) {
   listeners.forEach((f) => f());
 }
 
+/** With the account's data, when it leaves this phone. */
+export function forgetInvitesSent() {
+  try { localStorage.removeItem(KEY); } catch {}
+  listeners.forEach((f) => f());
+}
+
 const subscribe = (f: () => void) => {
   listeners.add(f);
   window.addEventListener("storage", f);

@@ -26,7 +26,8 @@ export function withInviteNames(url: string, names: { space?: string | null; by?
   return `${url.slice(0, hash)}#${p.toString()}`;
 }
 
-export type InviteHash = { token: string | null; space: string; by: string; to: string };
+export type InviteNames = { space: string; by: string; to: string };
+export type InviteHash = InviteNames & { token: string | null };
 
 /** Reads `#t=…&n=…&by=…&to=…`. Names are trimmed and capped; a missing one is "". */
 export function readInviteHash(hash: string): InviteHash {
@@ -35,8 +36,11 @@ export function readInviteHash(hash: string): InviteHash {
 }
 
 /**
- * The space of a link that was sent from here, when its sender opens it to see what it looks like. It works once, so
- * joining with it would leave nothing for the one it is for. The link says only names, so names are compared.
+ * The space of a link that is for somebody else in it: its sender looks at what went out, or another one of them taps
+ * it in the group's chat. It works once, so joining with it would leave nothing for the one it is for. The link says
+ * only names, so names are compared, the sender's too.
  */
-export const ownInvite = <S extends { owner: string; members: readonly PersonLike[] }>(spaces: readonly S[], label: (sp: S) => string, link: { space: string; to: string }): S | undefined =>
-  link.space && link.to ? spaces.find((sp) => sp.owner === "me" && clean(label(sp)) === link.space && notJoined(sp).some((m) => clean(m.name) === link.to)) : undefined;
+export const alreadyIn = <S extends { owner: string; members: readonly PersonLike[] }>(spaces: readonly S[], label: (sp: S) => string, myName: string, link: InviteNames): S | undefined =>
+  link.space && link.to
+    ? spaces.find((sp) => clean(label(sp)) === link.space && clean(sp.owner === "me" ? myName : sp.members.find((m) => m.id === sp.owner)?.name) === link.by && notJoined(sp).some((m) => clean(m.name) === link.to))
+    : undefined;

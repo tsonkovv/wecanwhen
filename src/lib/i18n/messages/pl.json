@@ -3865,8 +3865,9 @@
   "You’re invited to plan together": "Masz zaproszenie do wspólnego planowania",
   "Next, you send them an invite.": "Zaraz potem wyślesz zaproszenie.",
   "Send again to {name}": "Wyślij ponownie: {name}",
-  "This invitation is from you": "To zaproszenie jest od ciebie",
   "The link works only once. Leave it for the person it’s for.": "Link działa tylko raz. Zostaw go osobie, dla której jest.",
   "This link no longer works": "Ten link już nie działa",
-  "You’re invited": "Masz zaproszenie"
+  "You’re invited": "Masz zaproszenie",
+  "I’m inviting you to our space “{space}” on WeCanWhen.": "Zapraszam cię do naszej przestrzeni „{space}” w WeCanWhen.",
+  "You’re already in this space": "Jesteś już w tej przestrzeni"
 }

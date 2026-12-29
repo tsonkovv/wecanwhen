@@ -71,8 +71,9 @@
   }
 
   /* The time, under a highlighter stroke drawn per card. */
-  .ic-when { position: relative; align-self: flex-start; margin: 4px 0 2px -4px; padding: 1px 4px; isolation: isolate; color: var(--on-pastel, #2E1649); }
-  .ic-mark { position: absolute; inset: -1px -6px -3px; width: calc(100% + 12px); height: calc(100% + 4px); z-index: -1; }
+  .ic-when { position: relative; align-self: flex-start; max-width: calc(100% + 4px); overflow-wrap: anywhere; margin: 4px 0 2px -4px; padding: 1px 4px; isolation: isolate; color: var(--on-pastel, #2E1649); }
+  /* Under two lines the stroke's wobble grows with it: a little taller, so no letter sticks out. */
+  .ic-mark { --ic-more: max(0px, (100% - 28px) * 0.16); position: absolute; top: calc(-1px - var(--ic-more)); left: -6px; width: calc(100% + 12px); height: calc(100% + 4px + 2 * var(--ic-more)); z-index: -1; }
   .ic-mark path { fill: #E6F29A; }
   /* Ink on a lime pen stroke stays dark in dark mode too, like the share card. */
   .ic-when .ic-when-text { color: #2E1649; }

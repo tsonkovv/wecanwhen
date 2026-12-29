@@ -22,6 +22,7 @@ import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { useI18n } from "@/lib/i18n";
 import { inviteMessage } from "@/lib/inviteText";
+import { FORMER_MEMBER } from "@/lib/people";
 import { noteInviteSent } from "@/lib/invitesSent";
 import { haptic } from "@/lib/prefs";
 import type { InviteOf } from "@/lib/shareCards";
@@ -29,13 +30,18 @@ import { spaceLabel } from "@/lib/spaceName";
 import { spaceById, useAppState } from "@/lib/store";
 import { SpaceInvitation } from "./SpaceInvitation";
 
-/** Opened again within the hour it is the same link, not one more that works. */
+/**
+ * Opened and closed without sending, it is the same link the next time, not one more that works. Once it went out it is
+ * gone from here: somebody else may have used it up in the chat, and then sending it again would help nobody.
+ */
 const made = new Map<string, { at: number; link: Promise<string> }>();
-function linkFor(account: string, { spaceId, memberId }: InviteOf): Promise<string> {
-  const key = `${account}|${spaceId}|${memberId}`;
-  const had = made.get(key);
+const keyOf = (account: string, { spaceId, memberId }: InviteOf) => `${account}|${spaceId}|${memberId}`;
+const WAIT_MS = 15_000;
+function linkFor(account: string, of: InviteOf): Promise<string> {
+  const key = keyOf(account, of), had = made.get(key);
   if (had && Date.now() - had.at < 3_600_000) return had.link;
-  const link = createInviteLink(spaceId, memberId);
+  // A request that gets no answer at all mustn't leave the button turning for good.
+  const link = Promise.race([createInviteLink(of.spaceId, of.memberId), new Promise<never>((_, no) => window.setTimeout(() => no(new Error("no answer")), WAIT_MS))]);
   made.set(key, { at: Date.now(), link });
   link.catch(() => made.delete(key));
   return link;
@@ -50,20 +56,22 @@ export function InviteSheet({ of, isOpen, onClose }: CardSheetProps<InviteOf>) {
   const isOver = !who || !!who.account || !s?.cloud;
   useEffect(() => { if (isOpen && isOver) onClose(); }, [isOpen, isOver, onClose]);
   useEffect(() => { if (isOpen) dismissToasts(); }, [isOpen]);
-  const name = who?.name ?? "";
+  // Somebody whose account is gone can be asked back, but nobody is called "Former member".
+  const name = !who || who.name === FORMER_MEMBER ? "" : who.name;
+  const title = name ? tr("Invite {name}", { name }) : tr("Invite");
   return (
-    <BottomSheet isOpen={isOpen && !isOver} onOpenChange={(open) => { if (!open) { haptic("soft"); onClose(); } }} label={tr("Invite {name}", { name })} height="hug" padding={4}>
-      {isOpen && !isOver && <Invite of={of} account={s.cloud!.userId} who={name} space={sp ? spaceLabel(sp) : ""} by={s.profile.name} onClose={onClose} />}
+    <BottomSheet isOpen={isOpen && !isOver} onOpenChange={(open) => { if (!open) { haptic("soft"); onClose(); } }} label={title} height="hug" padding={4}>
+      {isOpen && !isOver && <Invite of={of} title={title} account={s.cloud!.userId} who={name} space={sp ? spaceLabel(sp) : ""} by={s.profile.name} onClose={onClose} />}
     </BottomSheet>
   );
 }
 
-function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; account: string; who: string; space: string; by: string; onClose: () => void }) {
+function Invite({ of, title, account, who, space, by, onClose }: { of: InviteOf; title: string; account: string; who: string; space: string; by: string; onClose: () => void }) {
   const { tr } = useI18n();
   const toast = useToast();
   const { spaceId, memberId } = of;
   const [link, setLink] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState<{ text: string; needsSignIn?: boolean } | null>(null);
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -76,7 +84,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
     let gone = false;
     linkFor(account, { spaceId, memberId }).then(
       (url) => { if (!gone) setLink(url); },
-      (x) => { if (!gone) setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection.")); },
+      (x) => { if (!gone) setErr(x instanceof InviteError ? { text: x.message, needsSignIn: x.kind === "signin" } : { text: tr("Couldn’t create an invite link. Check your connection.") }); },
     );
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tr` only words the error
@@ -96,8 +104,9 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
     try {
       await navigator.share({ title: tr("Invitation to “{space}”", { space }), text: inviteMessage({ who, space }), url });
       haptic("success");
+      made.delete(keyOf(account, of));
       noteInviteSent(memberId);
-      toast({ body: tr("Invite sent. You’ll see when {name} joins.", { name: who }) });
+      toast({ body: who ? tr("Invite sent. You’ll see when {name} joins.", { name: who }) : tr("Invite sent") });
       onClose();
     } catch (e) {
       // Changed their mind: it stays open. A browser that refuses to share copies from here on.
@@ -111,6 +120,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
     haptic("tap");
     try {
       await navigator.clipboard.writeText(url);
+      made.delete(keyOf(account, of));
       setCopied(true);
       setWasCopied(true);
     } catch {
@@ -120,12 +130,14 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
   };
   return (
     <VStack gap={4}>
-      <SheetHead title={tr("Invite {name}", { name: who })} onClose={onClose} />
+      <SheetHead title={title} onClose={onClose} />
       <SpaceInvitation space={space} by={by} to={who} place="sheet" />
       {err ? (
         <VStack gap={3}>
-          <Banner status="error" title={err} />
-          <Button variant="primary" size="lg" width="100%" label={tr("Try again")} onClick={() => { setErr(""); setTries((n) => n + 1); }} />
+          <Banner status="error" title={err.text} />
+          {err.needsSignIn
+            ? <Button variant="primary" size="lg" width="100%" label={tr("Sign in")} href="/app/you" onClick={onClose} />
+            : <Button variant="primary" size="lg" width="100%" label={tr("Try again")} onClick={() => { setErr(null); setTries((n) => n + 1); }} />}
         </VStack>
       ) : (
         <VStack gap={2}>

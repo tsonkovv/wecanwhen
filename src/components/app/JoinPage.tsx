@@ -16,7 +16,7 @@ import { useAccount } from "@/lib/cloud/auth";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { claimInvite, InviteError } from "@/lib/cloud/sync";
 import { actions, useAppState } from "@/lib/store";
-import { ownInvite, readInviteHash } from "@/lib/domain/inviteLink";
+import { alreadyIn, readInviteHash } from "@/lib/domain/inviteLink";
 import { useI18n } from "@/lib/i18n";
 import { noteJoined } from "@/components/app/JoinMoments";
 import { nameHere } from "@/lib/nameHere";
@@ -90,7 +90,7 @@ export function JoinPage() {
   }, [linked, token, name === ""]);
 
   if (!s || joined) return <Skeleton height={160} />;
-  const own = linked ? ownInvite(s.spaces, spaceLabel, names) : undefined;
+  const inside = linked ? alreadyIn(s.spaces, spaceLabel, s.profile.name, names) : undefined;
 
   async function join() {
     if (!token || busy || !name.trim()) return;
@@ -134,9 +134,9 @@ export function JoinPage() {
   return (
     <VStack gap={5}>
       {token && <SpaceInvitation space={names.space} by={names.by} to={names.to} place="page" />}
-      {own ? (
+      {inside ? (
         <Card variant="muted">
-          <EmptyState isCompact headingLevel={2} title={tr("This invitation is from you")} description={tr("The link works only once. Leave it for the person it’s for.")} actions={<Button variant="secondary" label={tr("Open the space")} href={`/app/space?id=${encodeURIComponent(own.id)}`} />} />
+          <EmptyState isCompact headingLevel={2} title={tr("You’re already in this space")} description={tr("The link works only once. Leave it for the person it’s for.")} actions={<Button variant="secondary" label={tr("Open the space")} href={`/app/space?id=${encodeURIComponent(inside.id)}`} />} />
         </Card>
       ) : isDead ? (
         <Card variant="muted">

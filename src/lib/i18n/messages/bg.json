@@ -3559,8 +3559,9 @@
   "You’re invited to plan together": "Имаш покана да планирате заедно",
   "Next, you send them an invite.": "Веднага след това изпращаш покана.",
   "Send again to {name}": "Изпрати отново на {name}",
-  "This invitation is from you": "Тази покана е от теб",
   "The link works only once. Leave it for the person it’s for.": "Линкът работи само веднъж. Остави го на човека, за когото е.",
   "This link no longer works": "Този линк вече не работи",
-  "You’re invited": "Имаш покана"
+  "You’re invited": "Имаш покана",
+  "I’m inviting you to our space “{space}” on WeCanWhen.": "Каня те в нашето пространство „{space}“ в WeCanWhen.",
+  "You’re already in this space": "Вече си в това пространство"
 }

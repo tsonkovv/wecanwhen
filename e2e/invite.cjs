@@ -24,9 +24,9 @@ const day = `/app/calendar?date=${soon.getFullYear()}-${pad(soon.getMonth() + 1)
 
 const errors = [];
 /** Alex's phone, signed in, with a space called Couple. `share`: what the phone's share sheet does. */
-async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 'takes', signedIn = true, ...opts } = {}) {
+async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 'takes', signedIn = true, expired = false, ...opts } = {}) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', timezoneId: 'Europe/Prague', ...opts });
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const exp = Math.floor(Date.now() / 1000) + (expired ? -60 : 3600);
   const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'alex@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T10:00:00Z' };
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
   await ctx.addInitScript(([session, lang, share]) => {
@@ -55,9 +55,16 @@ async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 't
     const r = route.request(), url = new URL(r.url()), p = url.pathname;
     if (url.origin !== SB || p.startsWith('/realtime/')) return route.abort();
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (p.endsWith('/auth/v1/token')) {
+      await new Promise((r) => setTimeout(r, 4000));
+      const till = Math.floor(Date.now() / 1000) + 3600;
+      return json(route, { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp: till, email: user.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: till, refresh_token: 'r2', user });
+    }
     if (p.startsWith('/auth/v1/')) return p.endsWith('/user') ? json(route, user) : json(route, {}, 404);
     const body = r.postData() ? JSON.parse(r.postData()) : null;
     if (p.endsWith('/rpc/create_invitation')) {
+      if (net.gone) return route.abort();
+      if (net.silent) return;
       if (net.fails) return json(route, { message: 'This space is archived. Unarchive it to invite people.' }, 400);
       if (!db.space_members.some((m) => m.id === body.p_member && !m.user_id)) return json(route, { message: 'nobody is invited without a name any more' }, 400);
       made.push(body.p_member);
@@ -75,6 +82,7 @@ async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 't
       const out = rows.filter(hit);
       return json(route, (r.headers().accept || '').includes('vnd.pgrst.object') ? out[0] ?? null : out);
     }
+    if (r.method() === 'POST' && net.refuses && table === 'space_members') return json(route, { code: 'P0001', message: 'This space is full' }, 400);
     if (r.method() === 'POST') { for (const row of [body].flat()) { const i = rows.findIndex((x) => x.id === row.id); if (i < 0) rows.push({ created_at: new Date().toISOString(), user_id: null, role: 'member', ...row }); else rows[i] = { ...rows[i], ...row }; } return json(route, null, 201); }
     const f = rows.filter(hit);
     if (r.method() === 'PATCH') f.forEach((x) => Object.assign(x, body));
@@ -136,7 +144,8 @@ async function send(b) {
   await again.click();
   await sheet(p).getByRole('button', { name: 'Copy link' }).click();
   await sheet(p).getByRole('button', { name: 'Copied' }).waitFor();
-  ok((await p.evaluate(() => window.__copied)).join() === d.url && made.length === 1, 'opened again: the same link, and Copy link copies just that');
+  const [next] = await p.evaluate(() => window.__copied);
+  ok(new URL(next).hash.startsWith('#t=tok-2&') && made.length === 2, 'sent again it is a new link: the first may have been used up by somebody else in the chat');
   await sheet(p).getByText('Copied. Paste it in your chat.').waitFor();
   await p.reload();
   await row(p, 'Robin').getByText('Invite sent', { exact: true }).waitFor();
@@ -144,6 +153,11 @@ async function send(b) {
   // Robin joins while the invitation is open once more: there is nothing left to send.
   await again.click();
   await sheet(p).waitFor();
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await sheet(p).waitFor({ state: 'detached' });
+  await again.click();
+  await p.waitForTimeout(500);
+  ok(made.length === 3, 'opened and closed without sending: no link more');
   db.space_members.find((m) => m.display_name === 'Robin').user_id = SAM;
   await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); });
   await sheet(p).waitFor({ state: 'detached' });
@@ -215,20 +229,107 @@ async function elsewhere(b) {
   await guest.ctx.close();
 }
 
+/** What can go wrong, on slow and broken connections. Each waits on its own phone. */
+async function trouble(b) {
+  await Promise.all([
+    (async () => { // the app has only just opened, and the session is being renewed: a tap is faster
+      const { ctx, p } = await phone(b, { expired: true });
+      await p.goto(B + '/app');
+      await p.getByTestId('invite-first').getByRole('button', { name: 'Invite', exact: true }).click();
+      await sheet(p).getByRole('button', { name: 'Send invite' }).click({ timeout: 15000 });
+      await sheet(p).waitFor({ state: 'detached' });
+      ok((await shared(p)).length === 1, 'tapped while the sign-in is still being renewed: it waits, and sends');
+      await ctx.close();
+    })(),
+    (async () => { // no connection
+      const { ctx, p, net } = await phone(b);
+      await p.goto(B + TAB);
+      net.gone = true;
+      await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+      await sheet(p).getByText('Couldn’t create an invite link. Check your connection.').first().waitFor();
+      net.gone = false;
+      await sheet(p).getByRole('button', { name: 'Try again' }).click();
+      await sheet(p).getByRole('button', { name: 'Send invite' }).click();
+      await sheet(p).waitFor({ state: 'detached' });
+      ok((await shared(p)).length === 1, 'no connection: it says so in plain words, and goes on after');
+      await ctx.close();
+    })(),
+    (async () => { // no answer at all
+      const { ctx, p, net } = await phone(b);
+      await p.goto(B + TAB);
+      net.silent = true;
+      await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+      await sheet(p).getByRole('button', { name: 'Try again' }).waitFor({ timeout: 20000 });
+      ok(true, 'no answer at all: after a while it offers to try again');
+      await ctx.close();
+    })(),
+    (async () => { // signed out, while something still waits to go up: the account's copy stays on the phone
+      const { ctx, p, net } = await phone(b);
+      await ctx.addInitScript(() => { if (localStorage.getItem('e2e-out')) localStorage.removeItem('wcw-auth'); });
+      net.refuses = true;
+      await p.goto(B + TAB);
+      await p.getByRole('textbox', { name: 'Add a person' }).fill('Noor');
+      await p.keyboard.press('Enter');
+      await sheet(p, 'Noor').waitFor();
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => localStorage.setItem('e2e-out', '1'));
+      await p.goto(B + TAB);
+      await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+      const go = sheet(p).getByRole('link', { name: 'Sign in' }).or(sheet(p).getByRole('button', { name: 'Sign in' }));
+      await go.click();
+      await p.waitForURL(/app\/you/);
+      ok(true, 'signed out: it leads to the sign-in');
+      await ctx.close();
+    })(),
+    (async () => { // somebody who deleted their account
+      const { ctx, p } = await phone(b, { people: ['Former member'] });
+      await p.goto(B + TAB);
+      await p.getByRole('button', { name: 'Invite Former member', exact: true }).click();
+      const s = p.getByRole('dialog', { name: 'Invite', exact: true });
+      await s.getByRole('button', { name: 'Send invite' }).click();
+      await s.waitFor({ state: 'detached' });
+      const [d] = await shared(p);
+      ok(d.text === 'I’m inviting you to our space “Couple” on WeCanWhen.' && !d.url.includes('to='), 'somebody whose account is gone can be asked back, without that name');
+      await ctx.close();
+    })(),
+    ...['light', 'dark'].map(async (colorScheme) => { // an email address typed as a name
+      const who = 'aleksandra.nowakowska@example.com', { ctx, p } = await phone(b, { people: [who], colorScheme, viewport: { width: 320, height: 568 } });
+      await p.goto(B + TAB);
+      const bad = [];
+      await p.getByRole('button', { name: `Invite ${who}`, exact: true }).waitFor();
+      bad.push(...await fits(p, p.locator('.people-list')));
+      await shot(p, `long-list-${colorScheme}`);
+      await p.getByRole('button', { name: `Invite ${who}`, exact: true }).click();
+      const s = sheet(p, who);
+      await s.getByText(`For ${who}`).waitFor();
+      await p.waitForTimeout(700);
+      bad.push(...await fits(p, s));
+      const x = await s.getByRole('button', { name: 'Close' }).boundingBox();
+      if (x.x + x.width > 320) bad.push('the X is off the screen');
+      await shot(p, `long-sheet-${colorScheme}`);
+      ok(!bad.length, `a very long name breaks and pushes nothing off a small phone, ${colorScheme} ${bad.join(' | ')}`);
+      await ctx.close();
+    }),
+  ]);
+}
+
 /** The link itself: opened by its sender, by whoever it is for, and once more after that. */
 async function link(b) {
-  // Alex looks at what went out. It works once, so it must not be used up by that.
+  // Alex looks at what went out. It works once, so it mustn't be used up by that.
   const mine = await phone(b);
   const at = B + '/app/join#t=tok-9&n=Couple&by=Alex&to=Robin';
   await mine.p.goto(at);
-  await mine.p.getByRole('heading', { name: 'This invitation is from you' }).waitFor();
+  await mine.p.getByRole('heading', { name: 'You’re already in this space' }).waitFor();
   ok(await mine.p.getByRole('button', { name: 'Join space' }).count() === 0 && !mine.claimed.length, 'its sender opens it: it says whose it is, and isn’t used up');
   await shot(mine.p, 'own');
   await mine.p.getByRole('link', { name: 'Open the space' }).or(mine.p.getByRole('button', { name: 'Open the space' })).click();
   await mine.p.waitForURL(/app\/space\?id=/);
   await mine.ctx.close();
   // Alex is the one invited here: to Sam's space, with an account already.
-  const guest = await phone(b, { owner: SAM, people: [] });
+  const guest = await phone(b, { owner: SAM });
+  await guest.p.goto(B + '/app/join#t=tok-8&n=Couple&by=Sam&to=Robin');
+  await guest.p.getByRole('heading', { name: 'You’re already in this space' }).waitFor();
+  await guest.p.goto(B + '/app');
   await guest.p.goto(B + '/app/join/cs#t=used&n=Trip&by=Sam&to=Alex');
   await guest.p.getByRole('button', { name: 'Join space' }).click();
   await guest.p.getByRole('heading', { name: 'This link no longer works' }).waitFor();
@@ -306,6 +407,7 @@ async function small(b, lang) {
   const b = await chromium.launch(WIDEST);
   // Each on a phone of its own, so they can run side by side.
   await Promise.all([previews(b), send(b), add(b), noShare(b), elsewhere(b), link(b)]);
+  await trouble(b);
   await Promise.all(['en', 'cs', 'pl', 'uk', 'bg'].map((l) => small(b, l)));
   ok(!errors.length, `no page errors ${errors.join('; ')}`);
   await b.close();

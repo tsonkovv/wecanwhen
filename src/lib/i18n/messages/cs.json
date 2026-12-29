@@ -3865,8 +3865,9 @@
   "You’re invited to plan together": "Máš pozvánku ke společnému plánování",
   "Next, you send them an invite.": "Hned potom pošleš pozvánku.",
   "Send again to {name}": "Poslat znovu: {name}",
-  "This invitation is from you": "Tahle pozvánka je od tebe",
   "The link works only once. Leave it for the person it’s for.": "Odkaz funguje jen jednou. Nech ho člověku, kterému patří.",
   "This link no longer works": "Tenhle odkaz už neplatí",
-  "You’re invited": "Máš pozvánku"
+  "You’re invited": "Máš pozvánku",
+  "I’m inviting you to our space “{space}” on WeCanWhen.": "Zvu tě do našeho prostoru „{space}“ ve WeCanWhen.",
+  "You’re already in this space": "V tomhle prostoru už jsi"
 }
