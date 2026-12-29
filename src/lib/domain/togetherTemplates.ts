@@ -56,7 +56,7 @@ export function templateFree(rotation: Rotation, start: string, days: string[]):
 }
 
 /**
- * The days a block of the rota can have started on: from a whole cycle back up to the link's
+ * The days the rota's pattern can have started on: from a whole cycle back up to the link's
  * first day, so every point in the cycle can be picked. Weekly rotas follow the calendar and
  * need no start (empty list).
  */

@@ -63,6 +63,19 @@ describe("rota templates on Free Together (WCW-204)", () => {
     expect(startOptions(rotationById("office")!, MON)).toEqual([]);
   });
 
+  it("counts from the day the whole pattern began, not from the latest run of shifts (WCW-258)", () => {
+    const r = rotationById("pitman")!; // DDOODDDOODDOOO: three runs of shifts, only the first one starts the pattern
+    const works = (i: number) => r.cycle[(i + 14) % 14] === "D";
+    const wrong = Array.from({ length: 14 }, (_, i) => i).filter((i) => {
+      let run = i;
+      while (!works(run)) run--;
+      while (works(run - 1)) run--;
+      const from = (day: number) => pic(templateFree(r, plusDays(MON, day - i), week)); // today is day i of the pattern
+      return from(run) !== from(0);
+    });
+    expect(wrong).toHaveLength(10); // what the form asked for until 0.7.7: right only on the first four days
+  });
+
   it("free parts after a night never include the morning", () => {
     expect(freeParts("off", "night")).toEqual([1, 2]);
     expect(freeParts("off", "long")).toEqual([1, 2]);

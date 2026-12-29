@@ -81,6 +81,8 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   };
   await openRota();
   ok(await p.locator('.rota-day').count() === 7, 'a one-week preview of the rota is shown');
+  // It asked for "the first working day of your current block" and counted from the pattern's first day (WCW-258).
+  ok(await p.getByText('The day this whole pattern last started.').isVisible(), 'the first day it asks for is the one it counts from');
   await p.screenshot({ path: `${SHOTS}/app-find-time-shifts.png` });
   await p.getByRole('button', { name: 'Fill and keep going' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.paint-day.is-other, .paint-day.is-painted').length > 0);
@@ -97,6 +99,24 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   const rota = await states();
   ok(rota.every((s) => s !== 'unknown'), `three weeks ahead is filled from the rota (${rota.join(' ')})`);
   ok(rota.includes('mixed') && rota.includes('free'), 'day shifts are busy with the evening free after (mixed), days off are free');
+
+  // ---------- a day off is a day off in every language: it said "Vypnuto", like a switch (WCW-258) ----------
+  const cz = await (await quiet(b, { ...devices['iPhone 13'], locale: 'cs-CZ' })).newPage();
+  cz.on('pageerror', (e) => errors.push(e.message));
+  await cz.goto(B + '/app');
+  await cz.getByLabel('Jak ti máme říkat?').fill('Pat');
+  await cz.getByRole('button', { name: 'Pokračovat' }).click();
+  await cz.getByRole('radio', { name: 'Na směny' }).check({ force: true });
+  await cz.getByRole('button', { name: 'Pokračovat', exact: true }).click();
+  await cz.getByRole('button', { name: /^Volno/ }).click();
+  await cz.locator('.setup-day').first().click();
+  ok((await cz.locator('.setup-day').first().innerText()).includes('Volno') && await cz.getByText('Vypnuto').count() === 0, 'Czech setup: a day off is "Volno"');
+  await cz.goto(B + '/app');
+  await cz.getByText('Vyzkoušej to s ukázkovými daty').click();
+  await cz.goto(B + '/app/paint');
+  await cz.getByRole('button', { name: 'Běžné rozpisy' }).click();
+  await cz.locator('.rota-day.is-off').first().waitFor();
+  ok((await cz.locator('.rota-day.is-off').first().innerText()).includes('Volno'), 'Czech rota preview: a day off is "Volno"');
 
   // ---------- shift-worker landing test page (WCW-050) ----------
   await p.goto(B + '/shifts');

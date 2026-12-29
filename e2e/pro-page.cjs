@@ -181,6 +181,9 @@ async function countMoves(b) {
   await p.getByRole('button', { name: 'Continue to payment · 1 990 Kč' }).waitFor({ timeout: 10000 });
   const note = await text(p.locator('main'));
   ok(!/Renews automatically/.test(note) && /Payment is handled by Stripe\. The final price/.test(note), 'lifetime: nothing says that it renews');
+  // The free week's card is drawn last and asks for the count as well. After the clock has moved it would bring the new
+  // price before the tap (seen on a slow machine), and this is about a tap on the old one.
+  await p.getByRole('button', { name: 'Try Pro free for 7 days' }).waitFor({ timeout: 10000 });
   // The first 100 are gone two minutes later. Only Date moves: the tab stays open, as on a phone.
   st.count = { ...FOUNDING, lifetime_sold: 100 };
   await p.evaluate(() => { const now = Date.now; Date.now = () => now() + 120000; });
