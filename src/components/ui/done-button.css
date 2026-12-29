@@ -1,5 +1,5 @@
 /* A button that waits and then says it's done (DoneButton.tsx, T-060 item B; the ring and the words
-   WCW-255). The ring closes, fills inward and draws its tick in the half second the button is held;
+   WCW-255). The ring closes, fills inward and draws its tick in the 0.7 s the button is held;
    the words change in MorphText.tsx. Nothing moves the button itself. */
 .done-wrap { display: contents; }
 .done-wrap > .astryx-button { min-inline-size: var(--done-w, auto); }
