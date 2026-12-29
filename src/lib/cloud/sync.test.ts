@@ -43,7 +43,7 @@ describe("rows -> local", () => {
   it("attaches who's in answers to plans, with my row as 'me' (WCW-052)", () => {
     const E = "00000000-0000-0000-0000-0000000000e9";
     const ev = { id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T20:00:00Z", all_day: false, note: null, from_poll_id: null };
-    const { data } = rowsToLocal(rows({ events: [ev], responses: [
+    const { data } = rowsToLocal(rows({ members: rows().members.map((m) => ({ ...m, user_id: m.user_id ?? "u2" })), events: [ev], responses: [
       { space_id: S, event_id: E, member_id: MY, answer: "going" },
       { space_id: S, event_id: E, member_id: JAMIE, answer: "maybe" },
       { space_id: S, event_id: E, member_id: JAMIE, answer: "nonsense" as never },
@@ -86,6 +86,7 @@ describe("rows -> local", () => {
         { id: "o2", space_id: S, poll_id: "p", label: "Sat", starts_at: null, ends_at: null, position: 1 },
         { id: "o1", space_id: S, poll_id: "p", label: "Fri", starts_at: null, ends_at: null, position: 0 },
       ],
+      members: rows().members.map((m) => (m.id === JAMIE ? { ...m, by_link: true } : m)),
       pollVotes: [{ space_id: S, option_id: "o1", member_id: MY }, { space_id: S, option_id: "o1", member_id: JAMIE }],
       expenses: [{ id: "e", space_id: S, title: "Pizza", paid_by: JAMIE, currency: "EUR", total_minor: 1001, spent_on: "2026-12-10" }],
       shares: [{ space_id: S, expense_id: "e", member_id: MY, amount_minor: 501 }, { space_id: S, expense_id: "e", member_id: JAMIE, amount_minor: 500 }],
@@ -98,19 +99,23 @@ describe("rows -> local", () => {
   });
 
   it("an answer or a vote somebody gave for a name nobody has joined as doesn't count: only what people say themselves (WCW-256)", () => {
-    const [BEN, ANN, E] = ["m3", "m4", "e9"].map((x) => `00000000-0000-0000-0000-0000000000${x}`), day = { starts_at: "2026-12-14T18:00:00Z", ends_at: "2026-12-14T20:00:00Z" };
+    const [BEN, ANN, GONE, E] = ["m3", "m4", "m5", "e9"].map((x) => `00000000-0000-0000-0000-0000000000${x}`), day = { starts_at: "2026-12-14T18:00:00Z", ends_at: "2026-12-14T20:00:00Z" };
     const vote = (option_id: string, member_id: string, created_by?: string | null) => ({ space_id: S, option_id, member_id, created_by });
     const { data } = rowsToLocal(rows({
-      members: [...rows().members, { id: BEN, space_id: S, user_id: "u2", display_name: "Ben", role: "member" }, { id: ANN, space_id: S, user_id: null, display_name: "Ann", role: "member" }],
+      members: [
+        ...rows().members.map((m) => (m.id === JAMIE ? { ...m, by_link: true } : m)), { id: BEN, space_id: S, user_id: "u2", display_name: "Ben", role: "member" },
+        { id: ANN, space_id: S, user_id: null, display_name: "Ann", role: "member" }, { id: GONE, space_id: S, user_id: null, display_name: "Former member", role: "member" },
+      ],
       events: [{ id: E, space_id: S, title: "Cinema", ...day, all_day: false, note: null, from_poll_id: null }],
-      // Ben has an account and answered himself; for Jamie and Ann an older version of the app let him tap.
-      responses: [BEN, JAMIE, ANN].map((member_id) => ({ space_id: S, event_id: E, member_id, answer: "going" as const, created_by: "u2" })),
+      // Ben has an account and answered himself; for Jamie and Ann an older version of the app let somebody tap, and whoever it was for Ann
+      // has deleted their account since. So has the fourth, whose own answer that is.
+      responses: [BEN, JAMIE, ANN, GONE].map((member_id) => ({ space_id: S, event_id: E, member_id, answer: "going" as const, created_by: [ANN, GONE].includes(member_id) ? null : "u2" })),
       polls: [{ id: "p", space_id: S, question: "Dinner?", closes_on: null, confirmed_option_id: null, event_id: null, created_at: "2026-12-01T00:00:00Z" }],
       pollOptions: ["Fri", "Sat"].map((label, position) => ({ id: label, space_id: S, poll_id: "p", label, starts_at: null, ends_at: null, position })),
       // Jamie's vote for Sat came from the poll's link: that one is Jamie's own.
-      pollVotes: [vote("Fri", BEN, "u2"), vote("Fri", JAMIE, "u2"), vote("Sat", JAMIE, null), vote("Sat", ANN, U)],
+      pollVotes: [vote("Fri", BEN, "u2"), vote("Fri", JAMIE, "u2"), vote("Sat", JAMIE, null), vote("Sat", ANN, U), vote("Fri", ANN, null)],
     }), U);
-    expect(data.events[0].rsvp).toEqual({ [BEN]: "going" });
+    expect(data.events[0].rsvp).toEqual({ [BEN]: "going", [GONE]: "going" });
     expect(data.polls[0].options.map((o) => o.votes)).toEqual([[BEN], [JAMIE]]);
   });
 });
@@ -1005,6 +1010,7 @@ describe("sync engine (WCW-036)", () => {
     const { pollId, fri, sat, now } = await dinnerWithJamie();
     store.actions.toggleVote(pollId, fri.id);
     db.rows("poll_votes").push({ space_id: S, option_id: sat.id, member_id: JAMIE });
+    Object.assign(db.rows("space_members").find((m) => m.id === JAMIE)!, { by_link: true });
     await backOnline();
     expect(now()).toEqual(["Dinner?", "2026-12-20", "Fri(me)", "Sat(Jamie)", "Sun()"]);
     store.actions.toggleVote(pollId, fri.id); // taken back, mine goes and theirs stays

@@ -9,7 +9,7 @@
  * Drawn on this device (canvas -> PNG), nothing is uploaded. Holds only what the plan holds.
  */
 import { backdrop, cardFile, DOT_OF, ellipsize, face, highlighter, PALETTE, seeded, signature, slip, stamp, tally, type CardFace } from "./cardPaper";
-import { fmtDayShort, fmtDayTime, fmtTime, isPastNight, stampParts } from "./dates";
+import { fmtDayShort, fmtDayTime, fmtTime, isoFromMs, isPastNight, stampParts } from "./dates";
 import type { FaceHue } from "./domain/faceHue";
 import { formatLocale, tr } from "./i18n";
 import { shownName } from "./pollCardText";
@@ -153,7 +153,7 @@ export async function drawPlanPage(p: PlanPage, bare = false): Promise<HTMLCanva
   ctx.fillStyle = pal.ink;
   ctx.font = `800 ${tsize}px ${display}`;
   for (const l of tlines) { ty += Math.round(tsize * 1.08); ctx.fillText(l, textX, ty); }
-  const till = p.end === undefined ? "" : `–${isPastNight(p.start, p.end) ? fmtDayTime(p.end, p.start) : fmtTime(p.end)}`;
+  const till = p.end === undefined ? "" : `–${isoFromMs(p.start) !== isoFromMs(p.end) && isPastNight(p.start, p.end) ? fmtDayTime(p.end, p.start) : fmtTime(p.end)}`;
   const time = p.allDay ? tr("All day") : `${fmtTime(p.start)}${till}`;
   ctx.font = `700 40px ${ui}`;
   const tw = Math.min(ctx.measureText(time).width, textW);

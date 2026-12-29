@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, atLocal, todayISO } from "./dates";
-import { canAnswer, hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersHere, othersWithAccount, timesMissing } from "./people";
+import { canAnswer, FORMER_MEMBER, hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersHere, othersWithAccount, timesMissing } from "./people";
 import { emptyState, ME, type CalEvent, type Space, type State } from "./store";
 
 const TOMAS = "00000000-0000-4000-8000-0000000000a1";
@@ -19,6 +19,7 @@ describe("who is really here (WCW-252)", () => {
     expect(hasCompany(couple(false).members)).toBe(true);
     expect(notJoined(couple(false)).map((m) => m.name)).toEqual(["Tomas"]);
     expect(notJoined(couple(true))).toEqual([]);
+    expect(notJoined({ members: [{ id: ME, name: "Alex" }, { id: EVA, name: FORMER_MEMBER }] })).toEqual([]); // gone, not on the way
     expect([...othersWithAccount(couple(true))]).toEqual([TOMAS]);
     expect(othersWithAccount(undefined).size).toBe(0);
   });

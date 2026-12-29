@@ -12,6 +12,7 @@ import { cleanCategories, cleanGoals, type BudgetCategory, type SpendGoal } from
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
+import { FORMER_MEMBER } from "../domain/people";
 import { isRepeat, type Repeat } from "../domain/repeat";
 import { remindOf, type Remind } from "../domain/remind";
 import { clean } from "../domain/taskDetails";
@@ -28,7 +29,7 @@ export type MeMap = Record<string, string>;
 /* ---------------- row shapes (subset of columns we read/write) ---------------- */
 
 export interface SpaceRow { id: string; name: string; kind: SpaceKind; owner_id: string; created_at: string }
-export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member"; avatar?: string | null }
+export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member"; avatar?: string | null; /** This name voted through a poll's link (WCW-153). */ by_link?: boolean }
 export interface ProfileRow { id: string; display_name: string; currency: string; avatar?: string | null }
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus; label?: string | null }
@@ -140,9 +141,11 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     });
 
   // An answer is that person's own (WCW-256). Until then somebody with an account could give it for a name nobody had joined
-  // as; what a person without one said themselves, by a poll's link or before their account was deleted, names no account.
+  // as. What a person without one said themselves, by a poll's link or before their account was deleted, names no account;
+  // for any other name that only means whoever gave the answer has deleted theirs.
   const joined = new Set(r.members.filter((m) => m.user_id).map((m) => m.id));
-  const isTheirOwn = (x: { member_id: string; created_by?: string | null }) => joined.has(x.member_id) || !x.created_by;
+  const spokeUnsigned = new Set(r.members.filter((m) => m.by_link || m.display_name === FORMER_MEMBER).map((m) => m.id));
+  const isTheirOwn = (x: { member_id: string; created_by?: string | null }) => joined.has(x.member_id) || (!x.created_by && spokeUnsigned.has(x.member_id));
   const rsvpByEvent = new Map<string, Record<string, Answer>>();
   for (const x of r.responses ?? []) {
     if (!isAnswer(x.answer) || !isTheirOwn(x)) continue;

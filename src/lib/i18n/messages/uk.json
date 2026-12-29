@@ -3862,6 +3862,7 @@
   "Invitation": "Запрошення",
   "Card: {title}, {when}": "Картка: {title}, {when}",
   "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Зроблено на цьому телефоні. Лише те, що є в плані: що, коли й хто йде.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Зроблено на цьому телефоні. Лише те, що є в плані: що, коли й хто обрав цей час.",
   "Invite {name}": "Запросити: {name}",
   "Only you see this so far. {name} can answer once they join.": "Поки що це бачиш лише ти. {name} зможе відповісти після приєднання.",
   "Only you see this so far. The others can answer once they join.": "Поки що це бачиш лише ти. Інші зможуть відповісти після приєднання.",

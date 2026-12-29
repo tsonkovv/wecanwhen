@@ -15,7 +15,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const soon = new Date(); soon.setDate(soon.getDate() + 3); soon.setHours(19, 0, 0, 0);
 const day = `/app/calendar?date=${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}`;
 const NOOR = '00000000-0000-4000-8000-0000000000a1';
-const people = { name: [{ id: 'robin', name: 'Robin' }], joined: [{ id: NOOR, name: 'Noor', account: true }], both: [{ id: NOOR, name: 'Noor', account: true }, { id: 'robin', name: 'Robin' }] };
+const people = { name: [{ id: 'robin', name: 'Robin' }], joined: [{ id: NOOR, name: 'Noor', account: true }], both: [{ id: NOOR, name: 'Noor', account: true }, { id: 'robin', name: 'Robin' }, { id: 'gone', name: 'Former member' }] };
 const state = (who, rsvp = {}, title = 'Dinner') => ({
   v: 1, profile: { name: 'Alex', onboarded: true, currency: 'EUR' }, activeSpaceId: null,
   spaces: [{ id: 'c', name: 'Couple', kind: 'couple', owner: 'me', createdAt: 2, members: [{ id: 'me', name: 'Alex' }, ...people[who]] }],
@@ -54,7 +54,8 @@ const state = (who, rsvp = {}, title = 'Dinner') => ({
 
   // ---------- a name nobody has joined as ----------
   let p = await phone();
-  await open(p, state('name'));
+  // An earlier version let me say Going for Robin. On a phone without an account that stayed as Robin's word.
+  await open(p, state('name', { robin: 'going' }));
   ok(await answers(p).count() === 3 && await p.getByTestId('my-answer').getByText('Are you coming?').isVisible(), 'the plan asks me, and only me');
   ok(await row(p, 'Robin').getByText('Not joined yet').isVisible(), 'Robin hasn’t joined yet, and the plan says so');
   ok(await p.getByText('Only you see this so far. Robin can answer once they join.').isVisible() && !(await p.getByRole('status').filter({ hasText: /going/ }).count()), 'and that Robin can answer after joining; there is nothing to count yet');
@@ -71,6 +72,8 @@ const state = (who, rsvp = {}, title = 'Dinner') => ({
   ok(await row(p, 'Noor').getByText('Maybe').isVisible() && !(await row(p, 'Noor').getByRole('button').count()) && await answers(p).count() === 3, 'Noor has joined: that answer is there to read, not to tap');
   ok(await p.getByText(/^1 going · 1 maybe · 0 can’t$/).count() === 1 && !(await p.getByText(/not answered/).count()), 'whoever can’t answer yet isn’t counted as “not answered”');
   ok(!(await p.getByText(/Only you see this so far/).count()), 'and the plan is on Noor’s phone too, so nothing says only I see it');
+
+  ok(await p.getByRole('list', { name: 'Who’s in' }).getByRole('listitem').count() === 2, 'somebody who has deleted their account isn’t waited for');
 
   // ---------- the card ----------
   await p.getByRole('button', { name: 'Share the plan' }).click();

@@ -21,7 +21,7 @@ import { RollingNumber } from "@/components/ui/RollingNumber";
 import { celebrate } from "@/lib/celebrate";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { SharePlanButton } from "./SharePlanButton";
-import { canAnswer, notJoined, othersWithAccount } from "@/lib/people";
+import { canAnswer, FORMER_MEMBER, notJoined, othersWithAccount } from "@/lib/people";
 import { haptic } from "@/lib/prefs";
 import { fmtDateLong, isoFromMs, stampParts, fmtTimeRange } from "@/lib/dates";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -38,6 +38,8 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
   const sp = spaceById(s, event.spaceId);
   const ids = sp?.members.map((m) => m.id) ?? [];
   const said = (id: string) => event.rsvp?.[id];
+  // Nobody waits for an answer from somebody who has deleted their account; the one they gave stays.
+  const others = (sp?.members ?? []).filter((m) => m.id !== ME && (said(m.id) || m.name !== FORMER_MEMBER)).map((m) => m.id);
   // Somebody who can't answer yet isn't "not answered".
   const asked = ids.filter((id) => said(id) || canAnswer(sp, id, cloudEnabled));
   const names = sp ? notJoined(sp) : [], waiting = names.filter((m) => !asked.includes(m.id));
@@ -85,7 +87,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           ))}
         </HStack>
       </VStack>
-      {ids.length > 1 && (
+      {others.length > 0 && (
         <VStack gap={2}>
           {/* While only I can answer, my own button says it all. */}
           {asked.length > 1 && (
@@ -94,7 +96,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
             </Text>
           )}
           <VStack gap={2} role="list" aria-label={tr("Who’s in")}>
-            {ids.filter((id) => id !== ME).map((id) => {
+            {others.map((id) => {
               const a = said(id), isWaiting = waiting.some((m) => m.id === id);
               return (
                 <HStack key={id} gap={3} vAlign="center" wrap="wrap" role="listitem" className="whosin-row">

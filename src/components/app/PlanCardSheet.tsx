@@ -4,7 +4,7 @@
  * sheet shows only a file name for a picture that comes from a web page. It holds only what the plan says, and nothing
  * is uploaded.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { ShareCardSheet, type CardLook } from "@/components/app/ShareCardSheet";
 import type { CardSheetProps } from "@/components/app/ShareCards";
 import { faceHue } from "@/lib/domain/faceHue";
@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { planAsks, planFaces, planWhen, shareText } from "@/lib/planCardText";
 import { spaceLabel } from "@/lib/spaceName";
 import { ME, memberAvatar, memberName, spaceById, useAppState, type State } from "@/lib/store";
+import { useNow } from "@/lib/useNow";
 
 function shownFor(s: State, planId: string, now: number) {
   const ev = s.events.find((e) => e.id === planId), sp = spaceById(s, ev?.spaceId);
@@ -26,9 +27,9 @@ function shownFor(s: State, planId: string, now: number) {
 export function PlanCardSheet({ of: { planId }, isOpen, onClose }: CardSheetProps<{ planId: string }>) {
   const s = useAppState();
   const { tr } = useI18n();
-  const [openedAt] = useState(() => Date.now());
+  const clock = useNow();
   // Drawn again only when something on it changed, not with every change in the app.
-  const now = JSON.stringify(s ? shownFor(s, planId, openedAt) : null);
+  const now = JSON.stringify(s ? shownFor(s, planId, clock) : null);
   const shown = useMemo<ReturnType<typeof shownFor>>(() => JSON.parse(now), [now]);
   const draw = useCallback(async ({ dark, initialsOnly }: CardLook) => {
     if (!shown) throw new Error("no plan");
@@ -45,7 +46,7 @@ export function PlanCardSheet({ of: { planId }, isOpen, onClose }: CardSheetProp
       alt={() => tr("Card: {title}, {when}", { title: shown.title, when: shown.when })}
       isNameless={!shown.people.length}
       text={shareText(shown.title, shown.when, shown.asks)}
-      note={tr("Made on this phone. Only what the plan says: what, when and who said they’re going.")}
+      note={shown.answered || !shown.people.length ? tr("Made on this phone. Only what the plan says: what, when and who said they’re going.") : tr("Made on this phone. Only what the plan says: what, when and who picked this time.")}
     />
   );
 }

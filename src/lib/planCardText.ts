@@ -6,7 +6,7 @@ import { fmtDateLong, fmtTime, isoFromMs } from "./dates";
 import { tagged } from "./domain/channels";
 import { goingIds } from "./domain/whosIn";
 import { tr } from "./i18n";
-import { isPlanOf, ME, spaceById, type CalEvent, type State } from "./store";
+import { FORMER_MEMBER, isPlanOf, ME, spaceById, type CalEvent, type State } from "./store";
 
 export interface PlanFaces {
   /** Who said Going; or before anybody answered, who picked its time in the poll it came from. */
@@ -19,13 +19,14 @@ export function planFaces(s: State, ev: CalEvent): PlanFaces {
   const members = spaceById(s, ev.spaceId)?.members.map((m) => m.id) ?? [];
   const answered = members.some((id) => ev.rsvp?.[id]);
   if (answered) return { ids: goingIds(ev.rsvp, members), answered };
-  const poll = s.polls.find((p) => isPlanOf(ev, p));
-  return { ids: poll?.options.find((o) => o.id === poll.confirmedOptionId)?.votes ?? [], answered };
+  const poll = s.polls.find((p) => isPlanOf(ev, p)), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
+  // Moved since: that isn't the time they picked.
+  return { ids: won && won.start === ev.start && won.end === ev.end ? won.votes : [], answered };
 }
 
 /** Whether the card asks "Are you coming?": it is still ahead, and somebody it is for hasn't said. */
 export const planAsks = (s: State, ev: CalEvent, now: number): boolean =>
-  ev.end > now && !!spaceById(s, ev.spaceId)?.members.some((m) => m.id !== ME && !ev.rsvp?.[m.id]);
+  ev.end > now && !!spaceById(s, ev.spaceId)?.members.some((m) => m.id !== ME && m.name !== FORMER_MEMBER && !ev.rsvp?.[m.id]);
 
 /** "Saturday 19 December, 19:00", for the line in the chat. */
 export function planWhen(ev: CalEvent): string {

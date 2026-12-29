@@ -27,7 +27,8 @@ import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
-import { mayActFor } from "./domain/people";
+import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
+import { cloudEnabled } from "./cloud/client";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
@@ -171,8 +172,11 @@ function load(): State {
   }
 }
 
+/** Where people can join, everybody answers for themselves. Without accounts in the build a name is all there can be. */
+const withOwnAnswers = (s: State): State => (cloudEnabled ? ownAnswersOnly(s, (id) => !!s.cloud?.me[id]) : s);
+
 function get(): State {
-  if (!state) state = load();
+  if (!state) state = withOwnAnswers(load());
   return state;
 }
 
@@ -190,7 +194,7 @@ export function latestState(): State {
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch {}
   if (raw === null || raw === known) return here;
-  state = load();
+  state = withOwnAnswers(load());
   othersSaved?.();
   listeners.forEach((l) => l());
   return state;
@@ -437,8 +441,7 @@ export const memberAvatar = (s: State, id: string): string | undefined =>
   id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
 export const memberName = (s: State, id: string) =>
   id === ME ? s.profile.name || trc("person", "You") : isGuestVote(id) ? guestVoteName(id) : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
-/** Shown for an id whose member was removed before removal was blocked (QA-08). */
-export const FORMER_MEMBER = "Former member";
+export { FORMER_MEMBER };
 
 /** Why this many more people don't fit into a space, or null while there is room. Ask it when somebody wants to add them: a full Free space is counted. */
 export function memberBlock(s: State, spaceId: string, more = 1): string | null {
@@ -1264,7 +1267,7 @@ export const actions = {
     }
     const { cloud: _ignored, ...rest } = checked.data;
     void _ignored;
-    replaceState({ ...emptyState(), ...rest } as State);
+    replaceState(withOwnAnswers({ ...emptyState(), ...rest } as State));
   },
   /** Clears this device only. Data already synced to an account stays in the account. */
   resetAll() {

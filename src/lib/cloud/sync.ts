@@ -1174,7 +1174,7 @@ async function pull(c: SupabaseClient) {
   const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks] = await Promise.all([
     c.from("profiles").select("id, display_name, currency, avatar").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
-    all(c, "space_members", "id, space_id, user_id, display_name, role, avatar", undefined, "id", here),
+    all(c, "space_members", "id, space_id, user_id, display_name, role, avatar, by_link", undefined, "id", here),
     all(c, "events", "*", undefined, "id", here),
     all(c, "availability", "*", recent, "id", here),
     all(c, "tasks", "*", undefined, "id", here),

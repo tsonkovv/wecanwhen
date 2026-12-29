@@ -3556,6 +3556,7 @@
   "Invitation": "Покана",
   "Card: {title}, {when}": "Карта: {title}, {when}",
   "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Направено на този телефон. Само това, което е в плана: какво, кога и кой идва.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Направено на този телефон. Само това, което е в плана: какво, кога и кой избра този час.",
   "Invite {name}": "Покани {name}",
   "Only you see this so far. {name} can answer once they join.": "Засега това виждаш само ти. {name} ще може да отговори след присъединяване.",
   "Only you see this so far. The others can answer once they join.": "Засега това виждаш само ти. Останалите ще могат да отговорят след присъединяване.",

@@ -10,6 +10,9 @@
 /** The person holding this phone, as in the store and in sync. */
 const ME = "me";
 
+/** What somebody's place in a space is called once their account is deleted, and what an id without a person is called (QA-08). */
+export const FORMER_MEMBER = "Former member";
+
 export interface PersonLike { id: string; name?: string; /** has joined with an account */ account?: boolean }
 export interface SpaceLike<M extends PersonLike = PersonLike> { id: string; kind: string; members: readonly M[] }
 interface Facts {
@@ -26,8 +29,8 @@ export const hasCompany = (members: readonly unknown[]) => members.length >= 2;
 export const othersWithAccount = (space: { members: readonly PersonLike[] } | undefined): Set<string> =>
   new Set((space?.members ?? []).filter((m) => m.account && m.id !== ME).map((m) => m.id));
 
-/** The names in a space that nobody has joined for yet. */
-export const notJoined = <M extends PersonLike>(space: { members: readonly M[] }): M[] => space.members.filter((m) => m.id !== ME && !m.account);
+/** The names in a space that nobody has joined for yet. Somebody who deleted their account isn't waited for. */
+export const notJoined = <M extends PersonLike>(space: { members: readonly M[] }): M[] => space.members.filter((m) => m.id !== ME && !m.account && m.name !== FORMER_MEMBER);
 
 /** The others who are really here. Without accounts in the build (`canJoin` false) a name is all there can be, so there it counts. */
 export const othersHere = (space: { members: readonly PersonLike[] } | undefined, canJoin: boolean): Set<string> =>
@@ -47,6 +50,33 @@ export const mayActFor = (space: { members: readonly PersonLike[] } | undefined,
 /** Who can answer a plan on a phone of their own: me, and everybody who has joined. */
 export const canAnswer = (space: { members: readonly PersonLike[] } | undefined, memberId: string, canJoin: boolean): boolean =>
   memberId === ME || othersHere(space, canJoin).has(memberId);
+
+interface Answered {
+  spaces: readonly SpaceLike[];
+  events: readonly { spaceId: string; rsvp?: Record<string, string> }[];
+  polls: readonly { spaceId: string; options: readonly { votes: string[] }[] }[];
+}
+/**
+ * The planner without what an earlier version let you answer or vote for a name nobody had joined as (WCW-256): kept, it
+ * stood there as their word and nobody could take it back. Only for spaces that are on this device alone (`isSynced`
+ * false): what the account holds comes down without it, and has the votes a name gave through a poll's own link.
+ */
+export function ownAnswersOnly<S extends Answered>(s: S, isSynced: (spaceId: string) => boolean): S {
+  const names = new Map(s.spaces.filter((x) => !isSynced(x.id)).map((x) => [x.id, new Set(notJoined(x).map((m) => m.id))]));
+  const given = (spaceId: string, id: string) => !!names.get(spaceId)?.has(id);
+  const isEvent = (e: S["events"][number]) => Object.keys(e.rsvp ?? {}).some((id) => given(e.spaceId, id));
+  const isPoll = (p: S["polls"][number]) => p.options.some((o) => o.votes.some((id) => given(p.spaceId, id)));
+  if (!s.events.some(isEvent) && !s.polls.some(isPoll)) return s;
+  const own = (e: S["events"][number]) => {
+    const left = Object.entries(e.rsvp!).filter(([id]) => !given(e.spaceId, id));
+    return { ...e, rsvp: left.length ? Object.fromEntries(left) : undefined };
+  };
+  return {
+    ...s,
+    events: s.events.map((e) => (isEvent(e) ? own(e) : e)),
+    polls: s.polls.map((p) => (isPoll(p) ? { ...p, options: p.options.map((o) => ({ ...o, votes: o.votes.filter((id) => !given(p.spaceId, id)) })) } : p)),
+  };
+}
 
 /** You have marked some time yourself, free or busy. */
 export const hasMarkedTime = (availability: readonly { memberId: string }[], me: string) => availability.some((a) => a.memberId === me);

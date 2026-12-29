@@ -3862,6 +3862,7 @@
   "Invitation": "Pozvánka",
   "Card: {title}, {when}": "Karta: {title}, {when}",
   "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Vytvořeno v tomto telefonu. Jen to, co je v plánu: co, kdy a kdo jde.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Vytvořeno v tomto telefonu. Jen to, co je v plánu: co, kdy a kdo ten čas vybral.",
   "Invite {name}": "Pozvat: {name}",
   "Only you see this so far. {name} can answer once they join.": "Zatím to vidíš jen ty. {name} bude moct odpovědět po připojení.",
   "Only you see this so far. The others can answer once they join.": "Zatím to vidíš jen ty. Ostatní budou moct odpovědět po připojení.",

@@ -3862,6 +3862,7 @@
   "Invitation": "Zaproszenie",
   "Card: {title}, {when}": "Karta: {title}, {when}",
   "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Zrobione na tym telefonie. Tylko to, co jest w planie: co, kiedy i kto idzie.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Zrobione na tym telefonie. Tylko to, co jest w planie: co, kiedy i kto wybrał ten czas.",
   "Invite {name}": "Zaproś: {name}",
   "Only you see this so far. {name} can answer once they join.": "Na razie widzisz to tylko ty. {name} odpowie po dołączeniu.",
   "Only you see this so far. The others can answer once they join.": "Na razie widzisz to tylko ty. Pozostali odpowiedzą po dołączeniu.",

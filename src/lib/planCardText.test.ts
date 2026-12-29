@@ -14,13 +14,17 @@ describe("who is on the card (WCW-256)", () => {
     expect(planFaces(state(), plan())).toEqual({ ids: [], answered: false });
   });
   it("made from a poll and not answered yet: who picked that time", () => {
-    const poll: Poll = { id: "p", spaceId: "s", question: "When?", createdAt: 0, confirmedOptionId: "a", eventId: "e", options: [{ id: "a", label: "Sat", votes: ["mia", "me"] }, { id: "b", label: "Sun", votes: ["sam"] }] };
+    const poll: Poll = { id: "p", spaceId: "s", question: "When?", createdAt: 0, confirmedOptionId: "a", eventId: "e", options: [{ id: "a", label: "Sat", start, end: start + 7_200_000, votes: ["mia", "me"] }, { id: "b", label: "Sun", votes: ["sam"] }] };
     expect(planFaces(state([poll]), plan({ fromPollId: "p" }))).toEqual({ ids: ["mia", "me"], answered: false });
     expect(planFaces(state([poll]), plan({ fromPollId: "p", rsvp: { mia: "going" } }))).toEqual({ ids: ["mia"], answered: true });
+    // At another time since: nobody picked that one.
+    expect(planFaces(state([poll]), plan({ fromPollId: "p", start: start + 3_600_000, end: start + 10_800_000 }))).toEqual({ ids: [], answered: false });
   });
   it("asks as long as somebody it is for hasn't said, and it is still ahead", () => {
     const all = plan({ rsvp: { mia: "going", sam: "no" } });
     expect([planAsks(state(), plan({ rsvp: { me: "going" } }), start), planAsks(state(), all, start), planAsks(state(), plan(), start + 86_400_000)]).toEqual([true, false, false]);
+    const s = state(); s.spaces[0].members[2].name = "Former member"; // nobody waits for an account that is gone
+    expect(planAsks(s, plan({ rsvp: { mia: "going" } }), start)).toBe(false);
   });
 });
 
