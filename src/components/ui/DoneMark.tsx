@@ -32,5 +32,5 @@ export function DoneMark({ state, icon }: { state: DoneState; icon?: ReactNode }
 /** The beat a done button is held before moving on; felt as a success at the start. */
 export function holdDone(): Promise<void> {
   haptic("success");
-  return new Promise((r) => setTimeout(r, prefersReducedMotion() ? 250 : 700));
+  return new Promise((r) => setTimeout(r, prefersReducedMotion() ? 250 : 600));
 }

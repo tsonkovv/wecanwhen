@@ -1,8 +1,8 @@
 /* A button that waits and then says it's done (DoneButton.tsx, T-060 item B; the ring and the words
-   WCW-255). The ring closes, fills inward and draws its tick in the 0.7 s the button is held;
+   WCW-255). The ring closes, fills inward and draws its tick in the 0.6 s the button is held;
    the words change in MorphText.tsx. Nothing moves the button itself. */
 .done-wrap { display: contents; }
-.done-wrap > .astryx-button { min-inline-size: var(--done-w, auto); }
+.done-wrap > .astryx-button { min-inline-size: var(--done-w, 0); }
 
 .done-mark { display: inline-grid; place-items: center; }
 .done-mark > * { grid-area: 1 / 1; }
@@ -21,7 +21,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .done-mark > * { transition: opacity 160ms ease-out, transform 200ms var(--ease-out), filter 160ms ease-out; }
   .done-mark[data-state="idle"] > svg:last-child, .done-mark:not([data-state="idle"]) > .done-icon { transform: scale(.6); filter: blur(3px); }
-  .done-mark[data-state="busy"]:not(:has(.done-icon)) { animation: dm-in 160ms ease-out; }
+  .done-mark:not(:has(.done-icon)) { animation: dm-in 160ms ease-out; }
   .done-mark[data-state="done"] .dm-arc { transition: stroke-dasharray 180ms var(--ease-out), stroke-width 220ms ease-out 100ms; }
   .done-mark[data-state="done"] .dm-tick { transition: stroke-dashoffset 220ms var(--ease-out) 220ms; }
 }
@@ -29,6 +29,7 @@
 @media (prefers-reduced-motion: reduce) { .done-mark[data-state="busy"] .dm-arc { animation: dm-wait 1.6s ease-in-out infinite alternate; } }
 html[data-motion="reduced"] .done-mark[data-state="busy"] .dm-arc { animation: dm-wait 1.6s ease-in-out infinite alternate; }
 html[data-motion="reduced"] :is(.done-mark, .done-mark *) { transition: none; }
+html[data-motion="reduced"] .done-mark { animation: none; }
 html[data-motion="reduced"] .done-mark > * { transform: none; filter: none; }
 
 @keyframes dm-round { to { transform: rotate(1turn); } }

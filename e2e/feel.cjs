@@ -82,6 +82,22 @@ async function basket(p, small) {
   ok(await p.locator('.slip').count() === 0 && await p.locator('main .strike', { hasText: name }).filter({ visible: true }).count() === 1 && await heading(p, 3).count() === 1, `“${name}” taken back out in mid-air is on the list again, with its name`);
 }
 
+/** Three at once into an empty basket: the count starts at one and only goes up. */
+async function counting(p) {
+  await list(p);
+  await p.evaluate(() => {
+    window.__counts = [];
+    new MutationObserver(() => {
+      const roll = [...document.querySelectorAll('main h2 .roll')].find((e) => /basket/.test(e.textContent)), n = roll && Number(/\d+/.exec(roll.querySelector('.sr-only').textContent)[0]);
+      if (n && window.__counts.at(-1)?.n !== n) window.__counts.push({ n, rolls: roll.hasAttribute('data-rolling') });
+    }).observe(document.querySelector('main'), { childList: true, subtree: true, characterData: true, attributes: true });
+  });
+  for (let i = 0; i < 3; i++) { await open(p).first().tap(); await p.waitForTimeout(60); }
+  await heading(p, 3).waitFor({ timeout: 6000 });
+  const seen = await p.evaluate(() => window.__counts);
+  ok(seen[0].n === 1 && !seen[0].rolls && seen.every((c, i) => !i || c.n > seen[i - 1].n) && seen.at(-1).n === 3, 'three into an empty basket: the count starts at 1 and only goes up ' + JSON.stringify(seen.map((c) => c.n)));
+}
+
 /** A name of several lines flies as it is read; under a sheet that was opened meanwhile nothing flies. */
 async function longName(p) {
   await list(p);
@@ -188,6 +204,7 @@ async function copied(p) {
   await Promise.all([
     run({ viewport: { width: 320, height: 568 } }, unseen),
     run({ viewport: { width: 320, height: 640 } }, longName),
+    run({ viewport: { width: 390, height: 844 } }, counting),
   ]);
   await Promise.all([
     run({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, (p) => calm(p, 'less motion on the phone')),

@@ -13,8 +13,8 @@ import { EASE_OUT } from "@/lib/spring";
 const SLIDE_MS = 280, GO_MS = 120, COME_MS = 200;
 
 type Letter = { x: number; y: number; high: number };
-/** `wide`: the button. `cut`: from where to where a label that doesn't fit is seen; the rest of it has no place. */
-type Words = { text: string; at: Letter[]; wide: number; cut?: [number, number] };
+/** `wide`: the button. `mark`: the middle of the ring beside the words. `cut`: the label that doesn't fit, and from where to where it is seen. */
+type Words = { text: string; at: Letter[]; wide: number; mark?: number; cut?: { label: HTMLElement; from: number; to: number } };
 
 /** Where each letter stands in its button, without the dip of the finger on it. No letters: the words simply change. */
 function read(host: HTMLElement, button: HTMLElement): Words {
@@ -30,11 +30,14 @@ function read(host: HTMLElement, button: HTMLElement): Words {
     const r = range.getBoundingClientRect();
     return { x: (r.left - box.left) / dip, y: (r.top - box.top) / dip, high: r.height / dip };
   });
+  const ring = button.querySelector(".done-mark"), r = ring?.getBoundingClientRect();
+  // Where it belongs, not where it may still be on its way.
+  const mark = ring && r ? (r.left + r.width / 2 - box.left) / dip - new DOMMatrix(getComputedStyle(ring).transform).m41 : undefined;
   let label: HTMLElement | null = host;
   while (label && label !== button && label.scrollWidth <= label.clientWidth + 1) label = label.parentElement;
-  if (!label || label === button) return { text, wide, at };
+  if (!label || label === button) return { text, wide, at, mark };
   const seen = label.getBoundingClientRect();
-  return { text, wide, at, cut: [(seen.left - box.left) / dip, (seen.right - box.left) / dip] };
+  return { text, wide, at, mark, cut: { label, from: (seen.left - box.left) / dip, to: (seen.right - box.left) / dip } };
 }
 
 export function MorphText({ text }: { text: string }) {
@@ -56,7 +59,7 @@ export function MorphText({ text }: { text: string }) {
     over.setAttribute("aria-hidden", "true");
     over.style.font = getComputedStyle(el).font;
     if (before.cut || now.cut) {
-      const [from, to] = [before.cut, now.cut].reduce<[number, number]>((all, c) => (c ? [Math.min(all[0], c[0]), Math.max(all[1], c[1])] : all), [Infinity, 0]);
+      const both = [before.cut, now.cut].filter((c) => !!c), from = Math.min(...both.map((c) => c.from)), to = Math.max(...both.map((c) => c.to));
       over.style.clipPath = `inset(-1em ${now.wide - to}px -1em ${from}px)`;
     }
     const put = (words: Words, from: number, length: number) => {
@@ -71,6 +74,10 @@ export function MorphText({ text }: { text: string }) {
     for (const k of kept) {
       const a = before.at[k.from]!, b = now.at[k.to]!;
       all.push(put(now, k.to, k.length).animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: EASE_OUT, fill: "both" }));
+    }
+    // The ring goes along with the words, so one never lies over the other.
+    if (before.mark !== undefined && now.mark !== undefined && Math.abs(before.mark - now.mark) > 1) {
+      all.push(button.querySelector(".done-mark")!.animate([{ transform: `translateX(${before.mark - now.mark}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: EASE_OUT }));
     }
     // What is between the shared pieces, in the old words and in the new.
     const between = (words: Words, side: "from" | "to") => {
@@ -88,9 +95,10 @@ export function MorphText({ text }: { text: string }) {
       all.push(put(now, p.from, p.length).animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0)" }], { duration: COME_MS, delay: 80, easing: "ease-out", fill: "both" }));
     }
     if (getComputedStyle(button).position === "static") button.style.position = "relative";
-    el.style.opacity = "0";
+    const hidden = now.cut?.label ?? el; // with its "…"
+    hidden.style.opacity = "0";
     button.append(over);
-    const end = () => { stop.current = null; all.forEach((a) => a.cancel()); over.remove(); el.style.opacity = ""; };
+    const end = () => { stop.current = null; all.forEach((a) => a.cancel()); over.remove(); hidden.style.opacity = ""; };
     stop.current = end;
     void Promise.all(all.map((a) => a.finished)).then(() => { if (stop.current === end) end(); }, () => undefined);
   });

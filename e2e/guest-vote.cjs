@@ -134,12 +134,13 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
         { id: O2, label: 'Hills hike', start: null, end: null, votes: votes.filter((v) => v.p_options.includes(O2)).length, names: [] },
       ],
     });
-    let turnedOff = false, sent = 0;
+    let turnedOff = false, sent = 0, asked = 0;
     await ctx.route(`${SB}/**`, async (route) => {
       const r = route.request();
       if (r.method() === 'OPTIONS') return preflight(route);
       const p = new URL(r.url()).pathname;
       const body = JSON.parse(r.postData() || '{}');
+      if (p === '/rest/v1/rpc/guest_poll') asked = Date.now();
       if (p === '/rest/v1/rpc/guest_poll') return json(route, turnedOff || body.p_token !== TOKEN ? null : poll());
       if (p === '/rest/v1/rpc/guest_poll_vote') {
         sent++;
@@ -203,6 +204,7 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     await page.getByRole('button', { name: 'Voted', exact: true }).waitFor({ timeout: 4000 });
     await page.getByRole('button', { name: 'Voted', exact: true }).click(); // an impatient second tap
     await page.getByText('Thanks, Sam K. Your vote is in.').waitFor();
+    ok(Date.now() - asked > 250, 'the new count is fetched while the button says so, not after');
     ok(sent === 3, 'the button says Voted first, and a second tap on it sends nothing');
     ok(votes.length === 1 && votes[0].p_name === 'Sam K' && votes[0].p_options.join() === O2, 'the vote is saved under the cleaned name');
     ok(await page.getByRole('heading', { name: 'Plan the next one yourself' }).isVisible(), 'after voting, a way to plan their own (the loop)');

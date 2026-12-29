@@ -75,7 +75,9 @@ export function RollingNumber({ value, className }: { value: string; className?:
   const pieces = value.split(/([^ ]*\d[^ ]*)/); // words, figure, words…
   let place = 0;
   let fixed = 0;
-  const was = (old.match(/\d/g) ?? []).reverse(); // the digit each place had: only those that turn blur as they go (WCW-255)
+  // New words around the figure ("a day" to "over") change the layout: start fresh, nothing rolls.
+  const shape = value.replace(/\d+/g, "0");
+  const was = old.replace(/\d+/g, "0") === shape ? (old.match(/\d/g) ?? []).reverse() : []; // the digit each place had: only those that turn blur as they go (WCW-255)
   const parts: React.ReactNode[] = [];
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (!pieces[i]) continue;
@@ -90,8 +92,6 @@ export function RollingNumber({ value, className }: { value: string; className?:
     }
     parts.unshift(<span key={i} className="roll-figure">{figure}</span>);
   }
-  // New words around the figure ("a day" to "over") change the layout: start fresh.
-  const shape = value.replace(/\d+/g, "0");
   return (
     <span ref={ref} className={className ? `roll ${className}` : "roll"} data-rolling={rolling ? "" : undefined}>
       <span className="sr-only">{value}</span>

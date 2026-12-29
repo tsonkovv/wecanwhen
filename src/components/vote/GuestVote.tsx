@@ -129,11 +129,14 @@ function Ballot({ token }: { token: string }) {
       saveMine(token, next);
       setMine((m) => ({ ...m, name: next.name }));
       setSaid(true);
+      // Fetched while the button says so: the count goes up beside the thanks.
+      const counted = call("guest_poll", { p_token: token }).then(parseGuestPoll);
+      counted.catch(() => undefined);
       await holdDone();
       setMine(next);
       setEditing(false);
       setSaid(false);
-      load();
+      counted.then(setPoll, () => setPoll("error"));
     } catch (e) {
       const m = (e as Error).message;
       setErr(/already/i.test(m) ? tr("Someone already voted under that name. Add your surname or an initial.")

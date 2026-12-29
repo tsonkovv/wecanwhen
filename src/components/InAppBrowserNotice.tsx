@@ -2,7 +2,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
 import { DoneButton } from "@/components/ui/DoneButton";
+import { glyph } from "@/components/ui/glyph";
 import { VStack } from "@astryxdesign/core/VStack";
 import { inAppBrowser, openInBrowserHref, type InApp } from "@/lib/inAppBrowser";
 import { tr, useI18n } from "@/lib/i18n";
@@ -70,7 +72,7 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
         {/* One under the other: side by side "Link copied" doesn't fit a small phone (WCW-255). */}
         <VStack gap={2} hAlign="stretch">
           {hasOpen && <Button variant="secondary" width="100%" label={tr("Open in browser")} onClick={open} />}
-          <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Link copied")} isDone={copied === "yes"} onClick={copy} />
+          <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Link copied")} icon={<Icon icon={glyph("link")} />} isDone={copied === "yes"} onClick={copy} />
         </VStack>
       </VStack>
     </div>
