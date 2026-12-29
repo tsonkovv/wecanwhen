@@ -38,6 +38,14 @@ it("a space the account holds is left alone: what is there came down without the
   expect(votes(getState())[0]).toEqual([["me", TOMAS, EVA, GUEST], [TOMAS]]);
 });
 
+it("a vote from a poll's link stays the name's own, also in a backup that is put back signed out", async () => {
+  const { actions, getState } = await import("./store");
+  const d = data();
+  actions.importJSON(JSON.stringify({ ...d, spaces: d.spaces.map((s) => ({ ...s, members: s.members.map((m) => (m.id === TOMAS ? { ...m, byLink: true } : m)) })) }));
+  expect(votes(getState())[0]).toEqual([["me", TOMAS, EVA, GUEST], [TOMAS]]);
+  expect(said(getState())[1]).toBeUndefined(); // a plan has no link to answer it from
+});
+
 it("a backup from before comes back without them too", async () => {
   const { actions, getState } = await import("./store");
   actions.importJSON(JSON.stringify(data()));

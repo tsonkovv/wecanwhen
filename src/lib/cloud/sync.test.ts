@@ -107,9 +107,9 @@ describe("rows -> local", () => {
         { id: ANN, space_id: S, user_id: null, display_name: "Ann", role: "member" }, { id: GONE, space_id: S, user_id: null, display_name: "Former member", role: "member" },
       ],
       events: [{ id: E, space_id: S, title: "Cinema", ...day, all_day: false, note: null, from_poll_id: null }],
-      // Ben has an account and answered himself; for Jamie and Ann an older version of the app let somebody tap, and whoever it was for Ann
+      // Ben has an account and answered himself; for Jamie and Ann an older version of the app let somebody tap, who
       // has deleted their account since. So has the fourth, whose own answer that is.
-      responses: [BEN, JAMIE, ANN, GONE].map((member_id) => ({ space_id: S, event_id: E, member_id, answer: "going" as const, created_by: [ANN, GONE].includes(member_id) ? null : "u2" })),
+      responses: [BEN, JAMIE, ANN, GONE].map((member_id) => ({ space_id: S, event_id: E, member_id, answer: "going" as const, created_by: member_id === BEN ? "u2" : null })),
       polls: [{ id: "p", space_id: S, question: "Dinner?", closes_on: null, confirmed_option_id: null, event_id: null, created_at: "2026-12-01T00:00:00Z" }],
       pollOptions: ["Fri", "Sat"].map((label, position) => ({ id: label, space_id: S, poll_id: "p", label, starts_at: null, ends_at: null, position })),
       // Jamie's vote for Sat came from the poll's link: that one is Jamie's own.

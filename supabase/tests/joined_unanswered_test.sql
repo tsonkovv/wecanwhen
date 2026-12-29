@@ -11,7 +11,8 @@ grant usage, select on sequence results_n_seq to authenticated, anon;
 insert into auth.users (id, aud, role, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a6', 'authenticated', 'authenticated', 'ana@test.invalid', '{"display_name":"Ana"}'),
   ('00000000-0000-0000-0000-0000000000b6', 'authenticated', 'authenticated', 'ben@test.invalid', '{"display_name":"Ben"}'),
-  ('00000000-0000-0000-0000-0000000000c6', 'authenticated', 'authenticated', 'cat@test.invalid', '{"display_name":"Cat"}');
+  ('00000000-0000-0000-0000-0000000000c6', 'authenticated', 'authenticated', 'cat@test.invalid', '{"display_name":"Cat"}'),
+  ('00000000-0000-0000-0000-0000000000d6', 'authenticated', 'authenticated', 'dan@test.invalid', '{"display_name":"Dan"}');
 
 create or replace function pg_temp.act_as(u uuid) returns void language plpgsql as $$
 begin
@@ -107,8 +108,11 @@ select pg_temp.check('Ben answers', pg_temp.said() ~ 'Ben no');
 -- An older version of the app: Ben says "can't" for Sam, whom nobody has joined as. Ana made the plan and has alerts on.
 insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev, sam, 'no' from ids
   on conflict (event_id, member_id) do update set answer = excluded.answer;
-reset role;
 select pg_temp.check('Ana hears of it', pg_temp.alerts() = 'no');
+update public.event_responses set answer = 'going' where member_id = (select sam from ids);
+update public.event_responses set answer = 'no' where member_id = (select sam from ids);
+reset role;
+select pg_temp.check('and of every change', pg_temp.alerts() = 'going, no');
 -- The account that said it is gone, so the answer names nobody any more
 update public.event_responses set created_by = null where member_id = (select sam from ids);
 
@@ -128,11 +132,25 @@ select public.claim_invitation((select inv2 from ids));
 select pg_temp.check('no answer to the plan is left, whoever it names', pg_temp.said() = 'Ana going, Ben no');
 select pg_temp.check('the vote from the link is', (select count(*) from public.poll_votes where member_id = (select sam from ids)) = 1);
 reset role;
-select pg_temp.check('the alert about the answer that is gone goes too', pg_temp.alerts() = '-');
+select pg_temp.check('the alerts about what others entered go too', pg_temp.alerts() = '-');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c6');
-insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev, sam, 'no' from ids;
+insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev, sam, 'going' from ids;
+insert into public.poll_votes (space_id, option_id, member_id) select home, tea, sam from ids;
 reset role;
-select pg_temp.check('so Ana hears when the person answers', pg_temp.alerts() = 'no');
+select pg_temp.check('so Ana hears when the person answers', pg_temp.alerts() = 'going');
+
+-- Cat deletes the account; somebody else is invited to the name that is left
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c6');
+select public.delete_my_account();
+reset role;
+select pg_temp.check('what Cat voted stays, without an account', (select count(*) = 2 and count(created_by) = 0 from public.poll_votes where member_id = (select sam from ids)));
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+update ids set inv2 = public.create_invitation(home, sam);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d6');
+select public.claim_invitation((select inv2 from ids));
+select pg_temp.check('the next person starts with nothing of it', pg_temp.said() = 'Ana going, Ben no' and not exists (select 1 from public.poll_votes where member_id = (select sam from ids)));
+reset role;
 
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),

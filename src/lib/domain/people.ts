@@ -13,7 +13,7 @@ const ME = "me";
 /** What somebody's place in a space is called once their account is deleted, and what an id without a person is called (QA-08). */
 export const FORMER_MEMBER = "Former member";
 
-export interface PersonLike { id: string; name?: string; /** has joined with an account */ account?: boolean }
+export interface PersonLike { id: string; name?: string; /** has joined with an account */ account?: boolean; /** has voted through a poll's link */ byLink?: boolean }
 export interface SpaceLike<M extends PersonLike = PersonLike> { id: string; kind: string; members: readonly M[] }
 interface Facts {
   spaces: readonly SpaceLike[];
@@ -59,22 +59,24 @@ interface Answered {
 /**
  * The planner without what an earlier version let you answer or vote for a name nobody had joined as (WCW-256): kept, it
  * stood there as their word and nobody could take it back. Only for spaces that are on this device alone (`isSynced`
- * false): what the account holds comes down without it, and has the votes a name gave through a poll's own link.
+ * false): what the account holds comes down without it. The votes a name gave through a poll's own link stay; a plan
+ * can't be answered from a link.
  */
 export function ownAnswersOnly<S extends Answered>(s: S, isSynced: (spaceId: string) => boolean): S {
-  const names = new Map(s.spaces.filter((x) => !isSynced(x.id)).map((x) => [x.id, new Set(notJoined(x).map((m) => m.id))]));
-  const given = (spaceId: string, id: string) => !!names.get(spaceId)?.has(id);
-  const isEvent = (e: S["events"][number]) => Object.keys(e.rsvp ?? {}).some((id) => given(e.spaceId, id));
-  const isPoll = (p: S["polls"][number]) => p.options.some((o) => o.votes.some((id) => given(p.spaceId, id)));
+  const names = new Map(s.spaces.filter((x) => !isSynced(x.id)).map((x) => [x.id, new Map(notJoined(x).map((m) => [m.id, m]))]));
+  const answerGiven = (spaceId: string, id: string) => !!names.get(spaceId)?.has(id);
+  const voteGiven = (spaceId: string, id: string) => answerGiven(spaceId, id) && !names.get(spaceId)!.get(id)!.byLink;
+  const isEvent = (e: S["events"][number]) => Object.keys(e.rsvp ?? {}).some((id) => answerGiven(e.spaceId, id));
+  const isPoll = (p: S["polls"][number]) => p.options.some((o) => o.votes.some((id) => voteGiven(p.spaceId, id)));
   if (!s.events.some(isEvent) && !s.polls.some(isPoll)) return s;
   const own = (e: S["events"][number]) => {
-    const left = Object.entries(e.rsvp!).filter(([id]) => !given(e.spaceId, id));
+    const left = Object.entries(e.rsvp!).filter(([id]) => !answerGiven(e.spaceId, id));
     return { ...e, rsvp: left.length ? Object.fromEntries(left) : undefined };
   };
   return {
     ...s,
     events: s.events.map((e) => (isEvent(e) ? own(e) : e)),
-    polls: s.polls.map((p) => (isPoll(p) ? { ...p, options: p.options.map((o) => ({ ...o, votes: o.votes.filter((id) => !given(p.spaceId, id)) })) } : p)),
+    polls: s.polls.map((p) => (isPoll(p) ? { ...p, options: p.options.map((o) => ({ ...o, votes: o.votes.filter((id) => !voteGiven(p.spaceId, id)) })) } : p)),
   };
 }
 

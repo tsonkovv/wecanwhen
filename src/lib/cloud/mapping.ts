@@ -136,16 +136,18 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
         kind: s.kind,
         createdAt: ms(s.created_at),
         owner: s.owner_id === userId ? LOCAL_ME : ownerRow?.id ?? s.owner_id,
-        members: ordered.map((m) => { const avatar = cleanAvatar(m.avatar); return { id: i(s.id, m.id), name: m.display_name, ...(m.user_id ? { account: true } : {}), ...(avatar ? { avatar } : {}) }; }),
+        members: ordered.map((m) => { const avatar = cleanAvatar(m.avatar); return { id: i(s.id, m.id), name: m.display_name, ...(m.user_id ? { account: true } : {}), ...(m.by_link && !m.user_id ? { byLink: true } : {}), ...(avatar ? { avatar } : {}) }; }),
       };
     });
 
   // An answer is that person's own (WCW-256). Until then somebody with an account could give it for a name nobody had joined
-  // as. What a person without one said themselves, by a poll's link or before their account was deleted, names no account;
-  // for any other name that only means whoever gave the answer has deleted theirs.
+  // as. What a person without one said themselves names no account: a vote by a poll's link, and everything from before
+  // their account was deleted. For any other name that only means whoever gave the answer has deleted theirs.
   const joined = new Set(r.members.filter((m) => m.user_id).map((m) => m.id));
-  const spokeUnsigned = new Set(r.members.filter((m) => m.by_link || m.display_name === FORMER_MEMBER).map((m) => m.id));
-  const isTheirOwn = (x: { member_id: string; created_by?: string | null }) => joined.has(x.member_id) || (!x.created_by && spokeUnsigned.has(x.member_id));
+  const gone = new Set(r.members.filter((m) => m.display_name === FORMER_MEMBER).map((m) => m.id));
+  const votes = new Set(r.members.filter((m) => m.by_link).map((m) => m.id));
+  const isTheirOwn = (x: { member_id: string; created_by?: string | null }, isVote = false) =>
+    joined.has(x.member_id) || (!x.created_by && (gone.has(x.member_id) || (isVote && votes.has(x.member_id))));
   const rsvpByEvent = new Map<string, Record<string, Answer>>();
   for (const x of r.responses ?? []) {
     if (!isAnswer(x.answer) || !isTheirOwn(x)) continue;
@@ -187,7 +189,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
   const notes: Note[] = r.notes.map((n) => ({ id: n.id, spaceId: n.space_id, text: n.body, createdAt: ms(n.created_at) })).sort((a, b) => b.createdAt - a.createdAt);
 
   const votesByOption = new Map<string, string[]>();
-  for (const v of r.pollVotes) if (isTheirOwn(v)) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
+  for (const v of r.pollVotes) if (isTheirOwn(v, true)) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
   for (const g of r.guestVotes ?? []) votesByOption.set(g.option_id, [...(votesByOption.get(g.option_id) ?? []), guestVoteId(g.guest_key, g.name)]);
   const optionsByPoll = new Map<string, PollOptionRow[]>();
   for (const o of r.pollOptions) optionsByPoll.set(o.poll_id, [...(optionsByPoll.get(o.poll_id) ?? []), o]);

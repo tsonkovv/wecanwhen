@@ -40,7 +40,7 @@ import { countFunnelStep } from "./togetherCount";
 
 export const ME = "me";
 
-export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean; /** Their drawn character (WCW-107), a key from ./avatars. */ avatar?: string }
+export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean; /** Their drawn character (WCW-107), a key from ./avatars. */ avatar?: string; /** This name has voted through a poll's link, so its votes are its own (WCW-153, WCW-256). */ byLink?: boolean }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus; /** What it is ("Gym", "Night"), written only in Pro spaces, where the group sees it (WCW-056). */ label?: string }

@@ -20,11 +20,12 @@
 create or replace function private.member_joined() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  -- The person's own answer is news for whoever made the plan, also when it is the one entered for them (as in event_moved).
-  with gone as (delete from public.event_responses where member_id = new.id returning event_id, answer)
-  delete from private.push_queue q using gone g where q.kind = 'whos_in' and q.ref = g.event_id || ':' || new.id || ':' || g.answer;
+  delete from public.event_responses where member_id = new.id;
+  -- The person's own answer is news for whoever made the plan, also when somebody had once entered the same for the name.
+  delete from private.push_queue where kind = 'whos_in' and space_id = new.space_id and split_part(ref, ':', 2) = new.id::text;
   delete from private.moved_answers where member_id = new.id;
-  delete from public.poll_votes where member_id = new.id and (created_by is not null or not new.by_link);
+  -- A name somebody left behind with their account (delete_my_account) had votes of its own: they aren't the new person's.
+  delete from public.poll_votes where member_id = new.id and (created_by is not null or not new.by_link or new.display_name = 'Former member');
   return null;
 end $$;
 revoke execute on function private.member_joined() from public, anon, authenticated;
