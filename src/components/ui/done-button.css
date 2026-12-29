@@ -32,7 +32,7 @@
    animation to 1 ms there, and one that goes on for ever would flicker. */
 @media (prefers-reduced-motion: reduce) { .done-mark[data-state="busy"] .dm-arc { animation: none; } }
 html[data-motion="reduced"] .done-mark[data-state="busy"] .dm-arc { animation: none; }
-html[data-motion="reduced"] :is(.done-mark, .done-mark *) { transition: none; }
+html[data-motion="reduced"] :is(.done-mark, .done-mark *) { transition: none !important; } /* the waits too, not only the lengths */
 html[data-motion="reduced"] .done-mark { animation: none; }
 html[data-motion="reduced"] .done-mark > * { transform: none; filter: none; }
 

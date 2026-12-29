@@ -192,6 +192,31 @@ async function twoButtons(b, lang, textSize = 'm') {
   await p.context().close();
 }
 
+/** Less motion chosen in the app: the filled tick is there with the word, not a blank disc first. */
+async function copiedCalm(p) {
+  await p.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } }); });
+  await p.goto(B + '/app/install');
+  await p.getByRole('button', { name: 'Copy link', exact: true }).waitFor();
+  await p.evaluate(() => {
+    const look = () => { const m = document.querySelector('.done-mark[data-state="done"]'); if (!m) return requestAnimationFrame(look); window.__mark = [getComputedStyle(m.querySelector('.dm-arc')).strokeWidth, getComputedStyle(m.querySelector('.dm-tick')).strokeDashoffset].map(parseFloat); };
+    look();
+  });
+  await p.getByRole('button', { name: 'Copy link', exact: true }).tap();
+  await p.waitForFunction(() => window.__mark, null, { timeout: 2000 });
+  const [disc, tick] = await p.evaluate(() => window.__mark);
+  ok(disc === 20 && tick === 0, `less motion in Settings: the tick is there at once (${disc}, ${tick})`);
+}
+
+/** In a style of its own colours the slip is made of that style's paper. */
+async function meadow(p) {
+  await list(p);
+  await p.evaluate(() => new MutationObserver((all) => { for (const m of all) for (const e of m.addedNodes) if (e.classList?.contains('slip')) window.__paper ??= [getComputedStyle(e).backgroundColor, document.documentElement.dataset.look]; }).observe(document.documentElement, { childList: true, subtree: true }));
+  await open(p).first().tap();
+  await p.waitForFunction(() => window.__paper, null, { timeout: 4000 });
+  const [paper, look] = await p.evaluate(() => window.__paper);
+  ok(look === 'meadow' && paper === 'rgb(24, 34, 27)', `Meadow, dark: the slip is Meadow's paper, not the first style's (${paper})`);
+}
+
 async function copied(p) {
   await p.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } }); });
   await p.goto(B + '/app/install');
@@ -221,11 +246,13 @@ async function copied(p) {
   await Promise.all([
     run({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, (p) => calm(p, 'less motion on the phone')),
     run({ viewport: { width: 390, height: 844 }, prefs: { motion: 'reduced' } }, (p) => calm(p, 'less motion in Settings')),
+    run({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', prefs: { look: 'meadow' } }, meadow),
   ]);
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await twoButtons(b, lang);
   // The longest words in the biggest text: the mark beside them needs room too.
   await twoButtons(b, 'uk', 'xl');
-  await run({ viewport: { width: 320, height: 640 }, userAgent: devices['iPhone 13'].userAgent + ' Instagram 412.0.0.29.80' }, copied);
+  const inside = { viewport: { width: 320, height: 640 }, userAgent: devices['iPhone 13'].userAgent + ' Instagram 412.0.0.29.80' };
+  await Promise.all([run(inside, copied), run({ ...inside, prefs: { motion: 'reduced' } }, copiedCalm)]);
   ok(all.flat().length === 0, 'no page errors: ' + JSON.stringify(all.flat()));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
