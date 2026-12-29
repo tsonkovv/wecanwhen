@@ -59,7 +59,7 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
       const slip = document.createElement("div");
       slip.className = "slip";
       slip.setAttribute("aria-hidden", "true");
-      slip.style.cssText = `font:${x.font};color:${x.colour};${x.lines > 1 ? `width:${x.box.width + 26}px;white-space:normal` : `max-width:${x.box.width + 26}px`};animation-delay:${i * APART_MS}ms`;
+      slip.style.cssText = `font:${x.font};color:${x.colour};${x.lines > 1 ? `width:${x.box.width + 26}px;white-space:normal` : `max-width:${x.box.width + 26}px`};--wait:${i * APART_MS}ms`;
       const words = document.createElement("span");
       words.className = "strike";
       words.dataset.on = "true";

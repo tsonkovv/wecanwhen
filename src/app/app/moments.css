@@ -111,15 +111,17 @@ html[data-motion="reduced"] .moment { display: none; }
 @keyframes m-develop { to { opacity: 1; } }
 
 /* A thing's name on its way into the basket (useIntoBasket.ts, WCW-255): it lifts off its row as a
-   slip of paper and lies down flat again, so the letters start and end exactly where they are read. */
+   slip of paper and lies down flat again, so the letters start and end exactly where they are read.
+   It is paper from its first moment, also while it waits its turn (--wait): the list under it has changed. */
 @layer app {
   .slip {
-    position: fixed; inset: 0 auto auto 0; box-sizing: border-box; margin: 0; padding: 6px 13px; border: 0; border-radius: 12px; background: none;
+    position: fixed; inset: 0 auto auto 0; box-sizing: border-box; margin: 0; padding: 6px 13px; border: 0; border-radius: 12px; background: var(--color-background-card, #fff); box-shadow: var(--shadow-med);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 100;
-    animation: slip-lift 480ms linear both;
+    animation: slip-lift 96ms linear, slip-down 134ms linear calc(346ms + var(--wait, 0ms)) forwards;
   }
 }
-@keyframes slip-lift { 20%, 72% { background: var(--color-background-card, #fff); box-shadow: var(--shadow-med); } }
+@keyframes slip-lift { from { box-shadow: none; } }
+@keyframes slip-down { to { background: transparent; box-shadow: none; } }
 
 /* A closed photo on its way back into its print (src/lib/genie.ts, WCW-255). */
 .genie { position: fixed; inset: 0 auto auto 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; z-index: 100; }

@@ -24,6 +24,9 @@
   .done-mark:not(:has(.done-icon)) { animation: dm-in 160ms ease-out; }
   .done-mark[data-state="done"] .dm-arc { transition: stroke-dasharray 180ms var(--ease-out), stroke-width 220ms ease-out 100ms; }
   .done-mark[data-state="done"] .dm-tick { transition: stroke-dashoffset 220ms var(--ease-out) 220ms; }
+  /* Back to its icon ("Copied" to "Copy link"): the tick stays a tick until it is out of sight, else it looks like loading. */
+  .done-mark[data-state="idle"] .dm-arc { transition: stroke-dasharray 0s 160ms, stroke-width 0s 160ms; }
+  .done-mark[data-state="idle"] .dm-tick { transition: stroke-dashoffset 0s 160ms; }
 }
 /* Less motion: the ring stands still, the rest is there at once. No slow breathing either: the app cuts every
    animation to 1 ms there, and one that goes on for ever would flicker. */

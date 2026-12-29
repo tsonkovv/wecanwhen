@@ -91,11 +91,22 @@ async function counting(p) {
       const roll = [...document.querySelectorAll('main h2 .roll')].find((e) => /basket/.test(e.textContent)), n = roll && Number(/\d+/.exec(roll.querySelector('.sr-only').textContent)[0]);
       if (n && window.__counts.at(-1)?.n !== n) window.__counts.push({ n, rolls: roll.hasAttribute('data-rolling') });
     }).observe(document.querySelector('main'), { childList: true, subtree: true, characterData: true, attributes: true });
+    // A name that waits its turn is on paper already, as the list under it has changed.
+    window.__bare = 0;
+    const look = () => {
+      for (const e of document.querySelectorAll('.slip')) {
+        const age = e.getAnimations()[0]?.currentTime ?? 999, alpha = /, ([\d.]+)\)$/.exec(getComputedStyle(e).backgroundColor.replace(/^rgb\(.*/, 'x, 1)'))[1];
+        if (age < 300 && Number(alpha) < 0.9) window.__bare++;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   });
   for (let i = 0; i < 3; i++) { await open(p).first().tap(); await p.waitForTimeout(60); }
   await heading(p, 3).waitFor({ timeout: 6000 });
   const seen = await p.evaluate(() => window.__counts);
   ok(await p.locator('main h2 .roll-face').last().innerText() === 'In the basket · ', 'the words beside the figure are text, so a browser can translate them');
+  ok((await p.evaluate(() => window.__bare)) === 0, 'names that wait their turn lie on paper, not over other words');
   ok(seen[0].n === 1 && !seen[0].rolls && seen.every((c, i) => !i || c.n > seen[i - 1].n) && seen.at(-1).n === 3, 'three into an empty basket: the count starts at 1 and only goes up ' + JSON.stringify(seen.map((c) => c.n)));
 }
 
@@ -159,13 +170,13 @@ async function plainDigits(p) {
 }
 
 /** Android offers two buttons in an app's own browser: whole words in every language, before and after. */
-async function twoButtons(b, lang) {
+async function twoButtons(b, lang, textSize = 'm') {
   const t = (k) => DICT[lang][k] ?? k;
   const p = await (await quiet(b, { ...devices['Pixel 7'], viewport: { width: 320, height: 640 }, userAgent: devices['Pixel 7'].userAgent + ' Instagram 412.0.0.29.80 Android' })).newPage();
-  await p.addInitScript((language) => {
-    if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language }));
+  await p.addInitScript(([language, size]) => {
+    if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language, textSize: size }));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } });
-  }, lang);
+  }, [lang, textSize]);
   await p.goto(B + '/app');
   await p.getByRole('button', { name: t('Just exploring? Try it with demo data') }).click(); await p.waitForSelector('.nav');
   await p.goto(B + '/app/install');
@@ -174,10 +185,10 @@ async function twoButtons(b, lang) {
   await copy.waitFor();
   const first = await cut(copy) || await cut(p.getByRole('button', { name: t('Open in browser'), exact: true }));
   await copy.tap();
-  const says = p.getByRole('button', { name: t('Link copied'), exact: true });
+  const says = p.getByRole('button', { name: t('Copied'), exact: true });
   await says.waitFor({ timeout: 2000 });
   await p.waitForFunction(() => !document.querySelector('.morph-over'), null, { timeout: 2000 });
-  ok(!first && !(await cut(says)), `${lang}: both buttons in an app's browser fit at 320 px, before and after copying`);
+  ok(!first && !(await cut(says)), `${lang}${textSize === 'm' ? '' : `, text ${textSize}`}: both buttons in an app's browser fit at 320 px, before and after copying`);
   await p.context().close();
 }
 
@@ -186,10 +197,10 @@ async function copied(p) {
   await p.goto(B + '/app/install');
   const button = p.getByRole('button', { name: 'Copy link', exact: true });
   await button.tap();
-  const says = p.getByRole('button', { name: 'Link copied', exact: true });
+  const says = p.getByRole('button', { name: 'Copied', exact: true });
   await says.waitFor({ timeout: 2000 });
   await p.waitForFunction(() => !document.querySelector('.morph-over'), null, { timeout: 2000 });
-  ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'Copy link turns into Link copied, and it fits at 320 px');
+  ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'Copy link turns into Copied, and it fits at 320 px');
   await button.waitFor({ timeout: 5000 });
   ok(true, 'then it can be copied again');
 }
@@ -212,6 +223,8 @@ async function copied(p) {
     run({ viewport: { width: 390, height: 844 }, prefs: { motion: 'reduced' } }, (p) => calm(p, 'less motion in Settings')),
   ]);
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await twoButtons(b, lang);
+  // The longest words in the biggest text: the mark beside them needs room too.
+  await twoButtons(b, 'uk', 'xl');
   await run({ viewport: { width: 320, height: 640 }, userAgent: devices['iPhone 13'].userAgent + ' Instagram 412.0.0.29.80' }, copied);
   ok(all.flat().length === 0, 'no page errors: ' + JSON.stringify(all.flat()));
   await b.close();

@@ -69,10 +69,10 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
           title={ios ? tr("Open this in Safari first") : tr("Open this in your browser first")}
           description={copied === "failed" ? `${description} ${tr("Copying is blocked here: use the ••• menu or the address bar.")}` : description}
         />
-        {/* One under the other: side by side "Link copied" doesn't fit a small phone (WCW-255). */}
+        {/* One under the other: side by side their words don't fit a small phone (WCW-255). */}
         <VStack gap={2} hAlign="stretch">
           {hasOpen && <Button variant="secondary" width="100%" label={tr("Open in browser")} onClick={open} />}
-          <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Link copied")} icon={<Icon icon={glyph("link")} />} isDone={copied === "yes"} onClick={copy} />
+          <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Copied")} icon={<Icon icon={glyph("link")} />} isDone={copied === "yes"} onClick={copy} />
         </VStack>
       </VStack>
     </div>
