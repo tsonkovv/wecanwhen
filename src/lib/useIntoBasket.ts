@@ -27,14 +27,16 @@ type Lifted = { id: string; name: string; words: HTMLElement; box: DOMRect; font
 const nameOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`main [data-hold-key="${CSS.escape(id)}"] .strike`)].at(-1);
 const seen = (box: DOMRect | undefined): box is DOMRect => !!box?.width && box.top > 0 && box.bottom < window.innerHeight - BAR;
 
+/** A sheet or an item's menu lies over the list: nothing flies there. */
+const covered = () => !!document.querySelector("dialog:modal, .item-spotlight");
+
 /** `basket`: the heading with the count. Returns how many are in the basket as you see it: those in the air not yet. */
 export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement | null>): number {
   const lifted = useRef<Lifted[]>([]);
   const [flying, setFlying] = useState(0);
 
   useEffect(() => onLeave((rows) => {
-    // Nothing flies over a sheet that was opened in the meantime.
-    if (prefersReducedMotion() || document.querySelector("dialog:modal")) return;
+    if (prefersReducedMotion() || covered()) return;
     lifted.current = rows.filter((r) => !r.sitsDone).flatMap((r) => {
       const words = nameOf(r.row.id), box = words?.getBoundingClientRect();
       if (!words || !seen(box)) return [];
@@ -81,7 +83,11 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
       for (const f of flights) {
         if (!f.slip.isConnected) continue;
         const t = Math.max(0, now - start - f.wait) / FLIGHT_MS, box = f.to.getBoundingClientRect();
-        if (t >= 1 || !f.to.isConnected) {
+        const from = { x: f.from.left + f.from.width / 2, y: f.from.top + f.from.height / 2, scale: 1 };
+        const to = { x: box.left + box.width / 2, y: box.top + box.height / 2, scale: f.scale };
+        const p = throwAt(from, to, 26, f.scale === 1 ? Math.min(70, Math.abs(to.y - from.y) * 0.3) * f.round : 0, t);
+        // It is there; or what it flies to went away, under the tab bar, or under something that was opened.
+        if (t >= 1 || !f.to.isConnected || p.y + (f.from.height / 2) * p.scale > window.innerHeight - BAR || covered()) {
           f.to.style.visibility = "";
           // A slow phone is still fading the row it left: its name comes back only if the row does (Undo).
           if (f.to.isConnected && f.old.isConnected) window.setTimeout(() => { f.old.style.visibility = ""; }, GONE_MS);
@@ -91,9 +97,6 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
           setFlying((n) => n - 1);
           continue;
         }
-        const from = { x: f.from.left + f.from.width / 2, y: f.from.top + f.from.height / 2, scale: 1 };
-        const to = { x: box.left + box.width / 2, y: box.top + box.height / 2, scale: f.scale };
-        const p = throwAt(from, to, 26, f.scale === 1 ? Math.min(70, Math.abs(to.y - from.y) * 0.3) * f.round : 0, t);
         f.slip.style.transform = `translate(${p.x - f.wide / 2}px, ${p.y - f.high / 2}px) scale(${p.scale})`;
       }
       if (up) requestAnimationFrame(fly);

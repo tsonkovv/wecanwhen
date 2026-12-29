@@ -137,6 +137,35 @@ async function unseen(p) {
   ok((await flights(p)).length === 0, 'with the basket further down the page nothing flies anywhere');
 }
 
+/** Nothing flies over an item's menu that was opened right after the tick, nor over one opened while it flies. */
+async function underMenu(p) {
+  await list(p);
+  const more = () => p.getByRole('tabpanel').getByRole('button', { name: /^More for/ }), menu = p.locator('.item-spotlight');
+  await open(p).first().tap(); await more().nth(2).tap(); await menu.waitFor({ timeout: 2000 });
+  await heading(p, 1).waitFor({ timeout: 3000 }); await p.waitForTimeout(300);
+  ok((await flights(p)).length === 0 && await menu.count() === 1, 'a menu opened right after the tick: nothing flies over it');
+  await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached', timeout: 3000 });
+  await p.evaluate(() => { window.__both = 0; const look = () => { if (document.querySelector('.slip') && document.querySelector('.item-spotlight')) window.__both++; requestAnimationFrame(look); }; requestAnimationFrame(look); });
+  await open(p).first().tap(); await p.waitForSelector('.slip');
+  await more().nth(1).evaluate((e) => e.click()); await menu.waitFor({ timeout: 2000 }); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => window.__both) <= 1 && await p.locator('main .strike').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), 'opened while it flies: the name is in its row at once');
+}
+
+/** On a low screen the new row can end up under the tab bar: the name goes no further than the bar. */
+async function overBar(p) {
+  await list(p);
+  await p.evaluate(() => {
+    const first = document.querySelector('[role=tabpanel] [data-hold-key]'); window.scrollTo(0, first.getBoundingClientRect().top + scrollY - 60);
+    window.__deep = -999;
+    const look = () => { const bar = document.querySelector('.nav').getBoundingClientRect().top; for (const e of document.querySelectorAll('.slip .strike')) window.__deep = Math.max(window.__deep, e.getBoundingClientRect().bottom - bar); requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  await p.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) { await open(p).first().tap(); await p.waitForFunction(() => window.__flights.length > 0, null, { timeout: 4000 }); await settled(p); await flights(p); }
+  const deep = Math.round(await p.evaluate(() => window.__deep));
+  ok(deep <= 2 && await p.locator('main .strike').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), `a name never flies over the tab bar (${deep} px)`);
+}
+
 async function pill(p) {
   await p.evaluate(() => window.__slides.splice(0));
   const middle = (steps) => ({ wide: Math.max(...steps.map((s) => parseFloat(s.width))), flat: Math.min(...steps.map((s) => Number(/scaleY\(([\d.]+)\)/.exec(s.transform)[1]))), from: parseFloat(steps[0].width), to: parseFloat(steps.at(-1).width), end: Number(/scaleY\(([\d.]+)\)/.exec(steps.at(-1).transform)[1]) });
@@ -247,6 +276,10 @@ async function copied(p) {
     run({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, (p) => calm(p, 'less motion on the phone')),
     run({ viewport: { width: 390, height: 844 }, prefs: { motion: 'reduced' } }, (p) => calm(p, 'less motion in Settings')),
     run({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', prefs: { look: 'meadow' } }, meadow),
+  ]);
+  await Promise.all([
+    run({ viewport: { width: 390, height: 844 } }, underMenu),
+    run({ viewport: { width: 390, height: 438 } }, overBar),
   ]);
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await twoButtons(b, lang);
   // The longest words in the biggest text: the mark beside them needs room too.
