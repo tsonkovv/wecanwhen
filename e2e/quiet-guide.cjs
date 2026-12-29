@@ -5,9 +5,11 @@
 // A suite that marks today's times on /t says `{ early: true }`: its day is then between 5 and 6 in the morning,
 // whatever hour it runs at. Times that have passed can't be marked (WCW-247), so by the evening there would be
 // fewer of them. Time still runs: only the hour is moved.
-module.exports.quiet = async (browser, opts, { early = false } = {}) => {
+// A suite that needs an empty month after this one says `{ day: 10 }`: from the 25th the sample planner reaches into it.
+module.exports.quiet = async (browser, opts, { early = false, day = 0 } = {}) => {
   const ctx = await browser.newContext(opts);
   if (early) await ctx.addInitScript(moveClock, (5 - hourIn(opts?.timezoneId)) * 3_600_000);
+  if (day) await ctx.addInitScript(moveClock, (day - START.getDate()) * 24 * 3_600_000);
   await ctx.addInitScript(() => {
     try { if (!localStorage.getItem('wcw-guide')) localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '9999.0.0' })); } catch {}
     // Tips for hidden features (WCW-106, tested in e2e/tips.cjs) stay out of the way too.
