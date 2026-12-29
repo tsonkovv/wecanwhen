@@ -12,4 +12,4 @@
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"vote","h":96,"c":"$Q3"}]]
 1:[["children",{"s":{"n":"lang","t":"d","k":"bg","s":["app","couples-planner","offline","plan-with-friends","privacy","promise","shared-grocery-list","shifts","split-trip-costs","t","terms","vote"]},"h":131136,"c":"$Q2"}]]
-0:{"b":"bh9AXnmsa9v1Jgj_Wud_O","t":{"t":{"s":"","h":262160,"c":"$Q1"}}}
+0:{"b":"w1KMvzFE__KtfbgDKQ8KC","t":{"t":{"s":"","h":262160,"c":"$Q1"}}}
