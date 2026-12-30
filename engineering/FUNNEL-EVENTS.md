@@ -81,7 +81,7 @@ PostHog and are never split into segments. What somebody typed, a name, a time o
 | `drop_created` | a line in the one field was read and shown as a card, once each time the field is opened (not per letter) | 1 |
 | `drop_confirmed` | the card's button was tapped and the thing was added | 1 |
 | `partner_answered` | somebody answered a question another person asked them (a plan, a poll, a task, shopping, a cost), on Today, in *Who’s in* or in the poll itself. Changing the answer counts again. A vote from a poll's link, without the app, isn't counted here | 1 |
-| `low_battery_proposed` / `low_battery_accepted` | a lighter day was shown / taken | 2, not built |
+| `low_battery_proposed` / `low_battery_accepted` | “Low battery today” was tapped and a lighter day shown / it was taken (“Make it lighter” or “Take it easy”) | 2, off until `NEXT_PUBLIC_LOW_BATTERY` |
 | `score_tick` | something ticked off on Today | 3, not built |
 | `week_picture_shared` | the week's picture left the phone | 4, not built |
 
