@@ -11,7 +11,7 @@ import { freeSlots } from "./bestSlot";
 import { noteClash } from "./clashSeen";
 import { cloudEnabled } from "./cloud/client";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
-import { ASK_DAYS, openOffers } from "./domain/asks";
+import { ASK_DAYS, openOffers, whoDecides } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { canAnswer } from "./domain/people";
 import { minus, recoveryAfter } from "./domain/recovery";
@@ -30,8 +30,10 @@ export interface LightPlan extends Hours {
   short?: Hours;
   /** The next time everybody has; my own plan: the same hours on the quieter day. */
   later?: Hours;
-  /** Who has to say yes first. Nobody: it is mine to move. */
+  /** Who has to say yes first. Nobody: it is mine to move, or nobody else in it can answer here. */
   asks: string[];
+  /** Nobody else is in it. */
+  alone: boolean;
   choice: PlanChoice;
 }
 export interface Lighter {
@@ -124,16 +126,17 @@ export function lighterDay(s: State, now: number, canJoin = cloudEnabled): Light
     .flatMap((e): LightPlan[] => {
       const sp = s.spaces.find((x) => x.id === e.spaceId);
       if (!sp) return [];
-      const others = sp.members.filter((m) => m.id !== ME), asks = others.filter((m) => canAnswer(sp, m.id, canJoin)).map((m) => m.id);
+      const others = sp.members.filter((m) => m.id !== ME), asks = whoDecides(s, e.id, ME, others.filter((m) => canAnswer(sp, m.id, canJoin)).map((m) => m.id));
       const short = e.end - e.start > SHORT_MS && !inSleep(e) ? { start: e.start, end: e.start + SHORT_MS } : undefined;
       const same = atLocal(to, hhmmFromMs(e.start));
       const later = others.length
         ? freeSlots(s, sp, { near: e, now, exceptId: e.id, max: LOOK_DAYS + 1 }).find((x) => x.start >= evening && !inSleep(x))
         : plansDuring(s, sp.id, same, same + e.end - e.start, e.id).length ? undefined : { start: same, end: same + e.end - e.start };
       if (!short && !later) return [];
-      // Tired is one of two: worth a question. One of five doesn't cut the evening for the others, and what is mine alone I know best.
-      const choice = inSleep(e) ? (later ? "later" : "keep") : others.length && asks.length < 2 ? (short ? "short" : "later") : "keep";
-      return [{ id: e.id, spaceId: e.spaceId, title: e.title, start: e.start, end: e.end, ...(short ? { short } : {}), ...(later ? { later } : {}), asks, choice }];
+      // Tired is one of two: worth a question. One of five doesn't cut the evening for the others, what is mine alone I know
+      // best, and somebody who can't answer here hasn't said yes.
+      const choice = inSleep(e) ? (later && (asks.length || !others.length) ? "later" : "keep") : others.length === 1 && asks.length ? (short ? "short" : "later") : "keep";
+      return [{ id: e.id, spaceId: e.spaceId, title: e.title, start: e.start, end: e.end, ...(short ? { short } : {}), ...(later ? { later } : {}), asks, alone: !others.length, choice }];
     });
 
   const next = plans.length ? undefined : s.spaces.filter((x) => x.kind !== "personal" && x.members.length > 1).flatMap((x) => {

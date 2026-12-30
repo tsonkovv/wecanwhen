@@ -25,6 +25,7 @@ import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planToAsk, keptCount, milestoneReached, repaired, streakState } from "@/lib/domain/kept";
 import { loadKept, loadSkipped, saveKept, skip } from "@/lib/kept";
 import { pausedDays } from "@/lib/lowDay";
+import { sayInChat } from "@/lib/sayInChat";
 import { countFunnelStep, countStep } from "@/lib/togetherCount";
 import { useToast } from "@/components/ui/toast";
 import { haptic } from "@/lib/prefs";
@@ -105,13 +106,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
     const text = streak >= 2
       ? trn(streak, "Thank you for our time together. {n} week in a row now.", "Thank you for our time together. {n} weeks in a row now.")
       : tr("Thank you for our time together.");
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); showToast({ body: tr("Copied. Paste it in your chat.") }); }
-    } catch (e) {
-      if ((e as DOMException)?.name === "AbortError") return;
-      try { await navigator.clipboard.writeText(text); showToast({ body: tr("Copied. Paste it in your chat.") }); } catch { return; }
-    }
+    if (!(await sayInChat(text, () => showToast({ body: tr("Copied. Paste it in your chat.") })))) return;
     countFunnelStep("kudos");
     setThanked(true);
   };

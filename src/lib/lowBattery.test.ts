@@ -54,6 +54,24 @@ describe("a lighter day (WCW-260)", () => {
       expect([p.title, at(p.short), at(p.later), p.asks, p.choice]).toEqual(["Dinner", `${WED} 19:00-19:30`, `${FRI} 19:00-22:00`, ["tom"], "short"]);
     });
 
+    it("another time is for whoever asked about the plan first; mine is for all of them", () => {
+      const trio: Space = { ...home, id: "trio", kind: "friends", members: [...home.members, { id: "ida", name: "Ida", account: true }] }, e = plan("Cinema", WED, "19:00", "22:00", { spaceId: "trio" });
+      start({ spaces: [trio], events: [e] });
+      expect(look().plans[0].asks).toEqual(["tom", "ida"]);
+      start({ spaces: [trio], events: [e], asks: [{ id: "q", spaceId: "trio", kind: "event", items: [e.id], by: "ida", at: NOW - H }] });
+      expect(look().plans[0].asks).toEqual(["ida"]);
+      start({ spaces: [trio], events: [e], asks: [{ id: "q", spaceId: "trio", kind: "event", items: [e.id], by: "me", at: NOW - H }] });
+      expect(look().plans[0].asks).toEqual(["tom", "ida"]);
+    });
+
+    it("somebody who isn’t in the app can’t say yes: that plan stays unless I say so", () => {
+      const named: Space = { ...home, members: [home.members[0], { id: "tom", name: "Tom" }] };
+      start({ spaces: [named], events: [plan("Dinner", WED, "19:00", "22:00")] });
+      expect(look().plans[0]).toMatchObject({ asks: [], alone: false, choice: "keep" });
+      start({ events: [plan("Gym", WED, "19:00", "20:00", { spaceId: MINE })] });
+      expect(look().plans[0]).toMatchObject({ asks: [], alone: true, choice: "keep" });
+    });
+
     it("nothing later that night, nothing I said no to, nothing running, nothing that lasts all day, nothing tomorrow", () => {
       start({ events: [plan("Over", WED, "08:00", "09:00"), plan("Running", WED, "09:30", "11:00"), plan("No", WED, "18:00", "20:00", { rsvp: { me: "no" } }), plan("Trip", WED, "00:00", "23:59", { allDay: true }), plan("Thursday", THU, "19:00", "21:00")] });
       expect(look().plans).toEqual([]);
@@ -82,7 +100,7 @@ describe("a lighter day (WCW-260)", () => {
 
     it("a name nobody has joined as can’t be asked", () => {
       start({ spaces: [{ ...home, members: [home.members[0], { id: "tom", name: "Tom" }] }], events: [plan("Dinner", WED, "19:00", "21:00")] });
-      expect([look().plans[0].asks, look().plans[0].choice]).toEqual([[], "short"]);
+      expect([look().plans[0].asks, look().plans[0].choice]).toEqual([[], "keep"]);
       expect(look(NOW, false).plans[0].asks).toEqual(["tom"]);
     });
 

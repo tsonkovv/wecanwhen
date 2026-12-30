@@ -29,3 +29,6 @@ export const otherText = (space: Pick<Space, "members"> | undefined, slot: Slot)
   const when = `${fmtDayShort(slot.start).replace(/ /g, "\u00a0")} ${fmtTimeRange(slot.start, slot.end)}`;
   return slot.kind !== "confirmed" ? tr("Could fit: {when}", { when }) : (space?.members.length ?? 0) === 2 ? tr("Both free: {when}", { when }) : tr("Everyone free: {when}", { when });
 };
+
+/** Why somebody offers a shorter evening or another day (WCW-260). Whoever asks sees this very line before it goes. */
+export const whyText = (name: string, isToday: boolean) => (isToday ? tr("{name} has a low battery today and still wants this time together.", { name }) : tr("{name} had a low-battery day and still wants this time together.", { name }));

@@ -34,7 +34,7 @@ import { atLocal, clockFormat, daysFrom, endsTooEarly, fmtDateShort, fmtDayShort
 import { askedByMe, takenOffers, waitingForMe, type AskKind, type AskView, type Said } from "@/lib/domain/asks";
 import { amountText, formatMoney, parseAmountMinor } from "@/lib/domain/money";
 import { MAX_POLL_OPTIONS } from "@/lib/domain/pollSuggest";
-import { namesOf, whenText } from "@/lib/dropText";
+import { namesOf, whenText, whyText } from "@/lib/dropText";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { notifyMoment } from "@/lib/push";
@@ -61,7 +61,7 @@ function wordOf(v: AskView, to: Change, isAllDay = false): string {
 }
 
 /** What it is, when, and what I have said about that time: enough to answer without opening it. */
-function about(s: State, v: AskView): { line?: string; note?: string; question: string } {
+function about(s: State, v: AskView, now: number): { line?: string; /** Why they ask. */ why?: string; note?: string; question: string } {
   const id = v.ask.items[0], name = memberName(s, v.ask.by), sp = spaceById(s, v.ask.spaceId);
   switch (v.ask.kind) {
     case "event": {
@@ -71,7 +71,7 @@ function about(s: State, v: AskView): { line?: string; note?: string; question: 
       const mine = sp && !w.allDay ? mineThen(s, sp, w, e.id) : undefined;
       const said = !mine ? "" : "title" in mine ? tr("There’s already a plan then: {title}", { title: mine.title }) : mine.is === "free" ? tr("You’re free then") : tr("You’re busy then");
       return v.ask.start
-        ? { line: whenText(w), note: [tr("Instead of {when}", { when: whenText(e) }), said].filter(Boolean).join(". "), question: tr("Does that work for you?") }
+        ? { line: whenText(w), why: v.ask.why ? whyText(name, isoFromMs(v.ask.at) === isoFromMs(now)) : undefined, note: [tr("Instead of {when}", { when: whenText(e) }), said].filter(Boolean).join(". "), question: w.start === e.start && w.end < e.end ? tr("Does the short version work for you?") : tr("Does that work for you?") }
         : { line: whenText(e), note: said, question: tr("Are you coming?") };
     }
     case "task": {
@@ -167,7 +167,7 @@ function Question({ s, v, now, more, name: field, onAnswer }: { s: State; v: Ask
     const t = setTimeout(() => choice.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }), 300);
     return () => clearTimeout(t);
   }, [changing]);
-  const name = memberName(s, v.ask.by), { line, note, question } = about(s, v);
+  const name = memberName(s, v.ask.by), { line, why, note, question } = about(s, v, now);
   const poll = v.ask.kind === "poll" ? s.polls.find((p) => p.id === v.ask.items[0]) : undefined;
   const spaces = s.spaces.filter((x) => x.kind !== "personal").length;
   const sp = spaceById(s, v.ask.spaceId);
@@ -182,6 +182,7 @@ function Question({ s, v, now, more, name: field, onAnswer }: { s: State; v: Ask
             <Text type="supporting" color="secondary">{metaLine([v.ask.start ? tr("{name} suggests another time", { name }) : tr("{name} asks", { name }), spaces > 1 && sp ? spaceLabel(sp) : "", more ? trn(more, "{n} more after this", "{n} more after this") : ""].filter(Boolean).join(" · "))}</Text>
             <Text type="large" weight="semibold" textWrap="pretty" id={says} ref={field} tabIndex={-1} className="asked-name">{v.titles.join(", ")}</Text>
             {line && <Text weight="medium" hasTabularNumbers>{line}</Text>}
+            {why && <Text textWrap="pretty" data-testid="asked-why">{why}</Text>}
             {note && <Text type="supporting" color="secondary" textWrap="pretty">{note}</Text>}
           </VStack>
         </StackItem>
@@ -215,7 +216,7 @@ const answersOf = (s: State, v: AskView) => [
   ...(v.waiting.length ? [tr("Waiting for {name}", { name: namesOf(s, v.waiting) })] : []),
 ].join(" · ");
 
-export function AskedCard({ s, now }: { s: State; now: number }) {
+export function AskedCard({ s, now, but }: { s: State; now: number; /** Questions of mine another card already speaks of. */ but?: readonly (string | undefined)[] }) {
   const say = useUndoToast();
   const waiting = waitingForMe(s, now, cloudEnabled);
   // The one in front of me stays until I have answered it (or it is gone): a sooner one coming in mustn't take its place under my thumb.
@@ -225,7 +226,7 @@ export function AskedCard({ s, now }: { s: State; now: number }) {
   // As it was when the screen opened: an answer stays new while somebody is looking at it.
   const [seen] = useState(readSeen);
   const [showAll, setShowAll] = useState(false);
-  const all = askedByMe(s, now, cloudEnabled, seen.at), mine = all.slice(0, showAll || all.length === MINE + 1 ? all.length : MINE);
+  const all = askedByMe(s, now, cloudEnabled, seen.at).filter((v) => !but?.includes(v.ask.id)), mine = all.slice(0, showAll || all.length === MINE + 1 ? all.length : MINE);
   const count = mine.length;
   useEffect(() => { noteSeen(askedByMe(s, now, cloudEnabled, seen.at).slice(0, count), s.asks.map((a) => a.id), now); }, [s, now, seen, count]);
   // They took the time I offered: I'm in, and only my own phone may say so.

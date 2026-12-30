@@ -78,7 +78,7 @@ export interface AskView {
 
 const byId = <T extends { id: string }>(xs: readonly T[], id: string) => xs.find((x) => x.id === id);
 /** The ask a plan began with: whoever asked first decides about another time. */
-const firstAsk = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !a.start).sort((a, b) => a.at - b.at)[0];
+const firstAsk = (s: Pick<AskState, "asks">, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !a.start).sort((a, b) => a.at - b.at)[0];
 /** Other times offered for a plan, newest first. */
 export const offers = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !!a.start && !!a.end).sort((a, b) => b.at - a.at);
 const isAt = (e: EventLike, a: Ask) => a.start === e.start && a.end === e.end;
@@ -106,6 +106,12 @@ export const takenOffers = (s: AskState, now: number): Ask[] => s.asks.filter((a
   return !!e && isAt(e, a) && e.end > now && !e.rsvp?.[ME];
 });
 
+/** Who says yes to another time for a plan: whoever asked about it first, else everybody (`others`). */
+export function whoDecides(s: Pick<AskState, "asks">, eventId: string, by: string, others: string[]): string[] {
+  const maker = firstAsk(s, eventId)?.by;
+  return maker && maker !== by && others.includes(maker) ? [maker] : others;
+}
+
 /** What stands behind an ask right now, or undefined when what it was about is gone. */
 export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): AskView | undefined {
   const space = byId(s.spaces, ask.spaceId);
@@ -122,9 +128,8 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
     case "event": {
       const e = here(byId(s.events, ask.items[0]));
       if (!e) return undefined;
-      const maker = firstAsk(s, e.id)?.by;
       if (ask.start) {
-        const asked = maker && maker !== ask.by && others.includes(maker) ? [maker] : others;
+        const asked = whoDecides(s, e.id, ask.by, others);
         // A no stays: whoever offered it reads it there.
         return make({ titles: [e.title], asked, said: own, over: !standing(s, e, now).includes(ask) || Object.values(own).includes("yes"), when: ask.start });
       }
