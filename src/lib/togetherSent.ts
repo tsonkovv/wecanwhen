@@ -1,6 +1,7 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
 import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
-import { daysOf, decodeTogether, encodeTogether, isOver, marksOf, withIdeas, withMarks, type Together } from "./domain/together";
+import { daysOf, decodeTogether, encodeTogether, isOver, joinTogether, marksOf, withIdeas, withMarks, type Together } from "./domain/together";
+import { draftKey, type AnswerDraft } from "./domain/answerChips";
 import { lastAhead, nightDay } from "./together";
 
 const KEY = "wcw-together-sent";
@@ -50,6 +51,8 @@ export interface Made {
   isNew?: true;
   /** made by one of the others, out of an answer from this phone: the last version that was opened here (WCW-252) */
   theirs?: true;
+  /** several answers put together here (WCW-263), and what this phone kept of the link it began with: until it goes, that one can come back */
+  apart?: Made | null;
 }
 const loadMade = (): Made[] => {
   try {
@@ -67,7 +70,7 @@ const saveMade = (list: Made[]) => {
 };
 export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
 /** `before`: the link it was made from, which it takes the place of. */
-export function noteMade(code: string, before: string, more: Pick<Made, "came" | "me" | "isNew"> = {}) {
+export function noteMade(code: string, before: string, more: Pick<Made, "came" | "me" | "isNew" | "apart"> = {}) {
   const list = loadMade(), was = list.find((m) => m.code === before);
   // The links it leads on from. The oldest is the one that stands in the chat.
   const from = [...new Set(before ? [before, ...(was?.from ?? [])] : [])].filter((c) => c !== code);
@@ -184,6 +187,56 @@ export function withMyNewest(code: string): string | null {
   }
   return null;
 }
+
+/**
+ * In a group chat everybody taps the first link, so each answer comes back as a link of its own and nobody ever saw all of
+ * them together (WCW-263). Who else answered this very link, as far as this phone has seen, and the link that holds them all.
+ * Only ever offered: the same times may have gone to two people who don't know of each other (WCW-252). An answer about
+ * other days than these says nothing about them, so it stays out.
+ */
+export function othersWhoAnswered(t: Together): { code: string; names: string[] } | null {
+  if (t.people.length < 2) return null;
+  const sent = entryOf(loadSent(), t), days = daysOf(t);
+  const keys = new Set([linkKey(t), ...(sent ? [sent.key, ...(sent.also ?? [])] : [])]);
+  const more = [...loadMade().map((m) => m.code), ...(sent ? [sent.code, ...(sent.answers ?? [])] : [])].flatMap((c) => {
+    const k = decodeTogether(c);
+    if (!k || k.people.length < 2 || !keys.has(linkKey(k)) || !days.every((d) => daysOf(k).includes(d))) return [];
+    return [{ ...k, people: k.people.map((p) => ({ ...p, free: marksOf(withMarks({}, daysOf(k), p.free), days) })) }];
+  });
+  const all = joinTogether(t, more), names = all.people.slice(t.people.length).map((p) => p.name);
+  return names.length ? { code: encodeTogether(all), names } : null;
+}
+/** All of them in one link, made here out of the one on screen; `me`: this phone's owner in it. */
+export const noteJoined = (code: string, before: string, me?: string) => noteMade(code, before, { ...(me ? { me } : {}), apart: madeHere(before) });
+/** Whether `takeApart` can still bring back the link before it: nobody else has this one. */
+export const canTakeApart = (m: Made | null): boolean => !!m && m.apart !== undefined && !m.went && !!m.from?.length;
+/** Back to the link before several answers were put together, as if they never were. Returns that link's code. */
+export function takeApart(code: string): string | null {
+  const m = madeHere(code);
+  if (!m || !canTakeApart(m)) return null;
+  const back = m.from![0], rest = loadMade().filter((x) => x.code !== code);
+  saveMade(m.apart ? [m.apart, ...rest] : rest);
+  save(loadSent().map((s) => ({ ...s, ...(s.code === code ? { code: back } : {}), ...(s.answers ? { answers: s.answers.filter((c) => c !== code) } : {}) })));
+  return back;
+}
+/**
+ * What this phone's owner answered already to the same person about the same days, for a link they aren't in: somebody
+ * else's answer to the link they answered too, or that link corrected (WCW-263). It asked all of it a second time.
+ * In the shape of an answer in progress, which it is from then on.
+ */
+export function answeredBefore(t: Together): (AnswerDraft & { code: string }) | null {
+  const about = draftKey(t);
+  for (const m of loadMade()) {
+    const k = decodeTogether(m.code)!, p = m.me ? k.people.slice(1).find((q) => same(q.name, m.me!)) : undefined;
+    if (!p || draftKey(k) !== about || t.people.some((q) => same(q.name, p.name))) continue;
+    const said = (k.ideas ?? []).filter((_, i) => p.votes?.[i]), here = (idea: string) => (t.ideas ?? []).includes(idea);
+    // Ideas of one's own come along into the same link; another link is about something else.
+    return { code: m.code, link: linkKey(k), about, name: p.name, chips: [], taps: p.free, votes: said.filter(here), added: linkKey(k) === linkKey(t) ? said.filter((idea) => !here(idea)) : [], at: Date.now() };
+  }
+  return null;
+}
+/** Whether somebody else's link was answered on this phone, in the time such links last (WCW-263: a link of one's own after that). */
+export const hasAnswered = (): boolean => loadMade().some((m) => { const [first, ...rest] = decodeTogether(m.code)!.people; return !!m.me && !same(first.name, m.me) && rest.some((p) => same(p.name, m.me!)); });
 
 /** The links that went into a space on this phone, by space, the newest first and the versions before each after it (WCW-252). */
 const KEPT_KEY = "wcw-together-kept";

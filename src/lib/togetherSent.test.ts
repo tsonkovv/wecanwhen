@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daysOf, decodeTogether, encodeTogether, withPerson, type Person, type Together } from "./domain/together";
-import { firstLook, isFresh, keptLater, knownSince, madeHere, noteCorrected, noteFresh, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
+import { answeredBefore, canTakeApart, firstLook, hasAnswered, isFresh, keptLater, knownSince, loadSent, madeHere, noteCorrected, noteFresh, noteJoined, noteKept, noteMade, noteOpened, noteSent, noteWent, othersWhoAnswered, takeApart, waitingAnswer, withMyNewest } from "./togetherSent";
+import { whoAnswered } from "./domain/togetherSent";
 
 const storage = () => {
   const m = new Map<string, string>();
@@ -278,5 +279,121 @@ describe("an answer to a link that was corrected since (WCW-252)", () => {
     const back = linkOf([["Eva", [10], [true, false]], ["Fin", [2, 10], [true, true]]], ["Dinner", "Bowling"]);
     noteOpened(back, code(back));
     expect(withMyNewest(code(plus(first, "Kim", 2)))).toBeNull();
+  });
+});
+
+describe("a group answers one link, each with a link of their own (WCW-263)", () => {
+  const ana = linkOf([["Ana", [2, 6, 14]]]), sam = plus(ana, "Sam", 6, 14), robin = plus(ana, "Robin", 6), kim = plus(ana, "Kim", 2, 6);
+  const sent = () => { noteSent(ana, code(ana), "shared"); };
+  const names = (c?: string | null) => decodeTogether(c ?? "")?.people.map((p) => p.name).join();
+
+  it("on the phone it was sent from: the second answer knows of the first, and all go into one link", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    expect(othersWhoAnswered(sam)).toBeNull();
+    noteOpened(robin, code(robin));
+    const all = othersWhoAnswered(robin)!;
+    expect([all.names, names(all.code)]).toEqual([["Sam"], "Ana,Robin,Sam"]);
+    // The first one opened again says the same of the second.
+    expect(othersWhoAnswered(sam)!.names).toEqual(["Robin"]);
+    noteOpened(kim, code(kim));
+    expect(othersWhoAnswered(kim)!.names).toEqual(["Robin", "Sam"]);
+    expect(whoAnswered(loadSent()[0])).toEqual(["Kim", "Robin", "Sam"]);
+  });
+  it("nothing is put together by itself, and what was is known from each of the links from then on", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    noteOpened(robin, code(robin));
+    for (const t of [sam, robin]) expect(knownSince(code(t))).toBeNull();
+    const all = othersWhoAnswered(robin)!.code;
+    noteJoined(all, code(robin), "Ana");
+    noteOpened(decodeTogether(all)!, all);
+    for (const t of [ana, sam, robin]) expect(knownSince(code(t))).toBe(all);
+    expect(othersWhoAnswered(decodeTogether(all)!)).toBeNull();
+    noteWent(all, "shared");
+    for (const t of [ana, sam, robin]) expect(knownSince(code(t))).toBe(all);
+    expect(canTakeApart(madeHere(all))).toBe(false);
+    // A fourth answer after that finds all of them.
+    noteOpened(kim, code(kim));
+    expect(names(othersWhoAnswered(kim)!.code)).toBe("Ana,Kim,Robin,Sam");
+  });
+  it("until it went it can be taken apart again: two chats stay two", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    noteOpened(robin, code(robin));
+    const before = [localStorage.getItem("wcw-together-made"), JSON.stringify(loadSent())], all = othersWhoAnswered(robin)!.code;
+    noteJoined(all, code(robin), "Ana");
+    noteOpened(decodeTogether(all)!, all);
+    expect(takeApart(all)).toBe(code(robin));
+    expect([localStorage.getItem("wcw-together-made"), JSON.stringify(loadSent())]).toEqual(before);
+    for (const t of [sam, robin]) expect(knownSince(code(t))).toBeNull();
+    expect(takeApart(all)).toBeNull();
+  });
+  it("an answer from this phone that hadn't gone back is there again after taking apart", () => {
+    const more = plus(sam, "Robin", 6);
+    noteMade(code(plus(robin, "Leo", 6)), code(robin), { me: "Robin" });
+    noteMade(code(more), code(sam), { me: "Robin", isNew: true });
+    const all = othersWhoAnswered(more)!;
+    expect(all.names).toEqual(["Leo"]);
+    noteJoined(all.code, code(more), "Robin");
+    expect(madeHere(all.code)).toMatchObject({ me: "Robin", isNew: true });
+    expect(takeApart(all.code)).toBe(code(more));
+    expect(madeHere(code(more))).toMatchObject({ me: "Robin", isNew: true });
+    expect(waitingAnswer(code(sam))).toBe(code(more));
+  });
+  it("an answer to another link, or about other days, is nobody's here", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    const other = plus(linkOf([["Ana", [10]]]), "Robin", 10);
+    noteOpened(other, code(other));
+    expect(othersWhoAnswered(other)).toBeNull();
+    // Corrected to weekends: Sam said nothing about those further ahead.
+    const later: Together = { v: 1, week: "2026-12-26", span: "weekends", people: [{ name: "Ana", free: Array.from({ length: 32 }, () => true) }] };
+    noteCorrected(ana, later);
+    noteSent(later, code(later), "shared");
+    const back = withPerson(later, { name: "Robin", free: Array.from({ length: 32 }, () => true) });
+    noteOpened(back, code(back));
+    expect(othersWhoAnswered(back)).toBeNull();
+  });
+  it("a corrected link still knows who answered the version before it", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    const fixed = linkOf([["Ana", [6]]]), back = plus(fixed, "Robin", 6);
+    noteCorrected(ana, fixed);
+    noteSent(fixed, code(fixed), "shared");
+    noteOpened(back, code(back));
+    const all = decodeTogether(othersWhoAnswered(back)!.code)!;
+    expect(all.people.map((p) => p.name)).toEqual(["Ana", "Robin", "Sam"]);
+    expect(all.people[0].free).toEqual(fixed.people[0].free);
+  });
+  it("what the version before this one kept of an answered link counts too", () => {
+    sent();
+    noteOpened(sam, code(sam));
+    const old = loadSent().map(({ answers, ...s }) => { void answers; return s; });
+    localStorage.setItem("wcw-together-sent", JSON.stringify(old));
+    noteOpened(robin, code(robin));
+    expect(othersWhoAnswered(robin)!.names).toEqual(["Sam"]);
+  });
+
+  it("where it was answered: somebody else's answer to the same link needs no second round of questions", () => {
+    const ideas = linkOf([["Ana", [2, 6], [true]]], ["Dinner"]);
+    const mine = withPerson({ ...ideas, ideas: ["Dinner", "Bowling"], people: [{ ...ideas.people[0], votes: [true, false] }] }, { name: "Robin", free: on7(6), votes: [true, true] });
+    noteMade(code(mine), code(ideas), { me: "Robin", isNew: true });
+    noteWent(code(mine), "shared");
+    const sams = withPerson(ideas, { name: "Sam", free: on7(6), votes: [true] });
+    expect(answeredBefore(sams)).toMatchObject({ name: "Robin", taps: on7(6), chips: [], votes: ["Dinner"], added: ["Bowling"], code: code(mine) });
+    // Another link of Ana's about the same days: the same times, nothing that belongs to the first one.
+    const second = linkOf([["Ana", [14], [true]]], ["Cinema"]);
+    expect(answeredBefore(second)).toMatchObject({ taps: on7(6), votes: [], added: [] });
+    // Other days, somebody else's link, or one they are in: asked as ever, or not at all.
+    for (const t of [{ ...sams, week: "2026-12-27" }, linkOf([["Zoe", [6]]]), mine]) expect(answeredBefore(t)).toBeNull();
+  });
+  it("whoever answered is known when they make a link of their own, its sender isn't", () => {
+    expect(hasAnswered()).toBe(false);
+    noteMade(code(ana), "", { me: "Ana" });
+    noteMade(code(plus(sam, "Kim", 6)), code(sam), { me: "Ana" });
+    expect(hasAnswered()).toBe(false);
+    noteMade(code(robin), code(ana), { me: "Robin", isNew: true });
+    expect(hasAnswered()).toBe(true);
   });
 });

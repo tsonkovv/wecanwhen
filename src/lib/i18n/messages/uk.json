@@ -4009,5 +4009,26 @@
     "few": "Перенесено {n} справи",
     "many": "Перенесено {n} справ",
     "other": "Перенесено {n} справи"
-  }
+  },
+  "The answers are in": "Відповіді вже є",
+  "See when it works. Not in yet? Add your times.": "Подивися, коли виходить. Ще не з нами? Додай свій час.",
+  "{names} answered this link too.": {
+    "one": "Є ще відповідь на це посилання: {names}.",
+    "few": "Є ще відповіді на це посилання: {names}.",
+    "many": "Є ще відповіді на це посилання: {names}.",
+    "other": "Є ще відповіді на це посилання: {names}."
+  },
+  "Put the answers together": "Об’єднати відповіді",
+  "Everyone goes into one link. Nobody else sees it until you send it.": "Усі будуть в одному посиланні. Ніхто інший його не побачить, доки ти його не надішлеш.",
+  "Keep the answers apart": "Залишити відповіді окремо",
+  "Send it to everyone": "Надіслати всім",
+  "Nobody else sees this until you send it.": "Ніхто інший цього не побачить, доки ти це не надішлеш.",
+  "You answered this before, so your times are filled in. Check them, then see when it works.": "Твоя відповідь уже є, тож час заповнено. Перевір його й подивися, коли виходить.",
+  "Your free times are filled in. Check them, then get your link.": "Твій вільний час заповнено. Перевір його, а тоді отримай своє посилання.",
+  "Ask someone else when they’re free. Your times are filled in already.": "Запитай ще когось про вільний час. Твій уже заповнено.",
+  "Asking a group? Answers can come back one by one. Open each of them here to see when you’re all free.": "Питаєш цілу групу? Відповіді можуть надходити по одній. Відкрий тут кожну й побачиш, коли всі вільні.",
+  "{names} have answered. Open your link to see when you’re all free.": "Відповіді: {names}. Відкрий своє посилання й побачиш, коли всі вільні.",
+  "Can a whole group answer one link?": "Чи може ціла група відповісти за одним посиланням?",
+  "Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send that link to everyone. Whoever opens the newest link is added to the answers already in it.": "Так. Якщо всі відкриють перше посилання, кожна відповідь повернеться окремим посиланням: відкрий їх по черзі на телефоні, з якого надіслано перше, і торкнися «Об’єднати відповіді». Потім надішли це посилання всім. Хто відкриє найновіше посилання, додасться до відповідей, які в ньому вже є.",
+  "group friends several people answers together": "група друзі кілька людей відповіді разом"
 }

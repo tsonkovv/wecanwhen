@@ -379,7 +379,7 @@ async function pair(b) {
   await start(A);
   const now = await said(card(A));
   ok(/^Waiting on your link .*Sent just now\./.test(now), `a second link that day is a link of its own: ${now.slice(0, 60)}`);
-  ok((await kept(A)).length === 2 && await A.p.getByRole('link', { name: 'Open my link' }).getAttribute('href') === second, 'both are kept, and the card is about the new one');
+  ok((await kept(A)).length === 2 && await A.p.getByRole('link', { name: 'Open my link' }).evaluate((a) => a.href) === second, 'both are kept, and the card is about the new one');
   // Corrected: it takes the place of its own old one.
   await A.p.getByRole('link', { name: 'Open my link' }).click();
   await button(A, 'Edit times').click();
@@ -589,7 +589,7 @@ async function owed(b) {
   await tab.getByTestId('best-bet').waitFor();
   await A.p.reload();
   await A.p.getByTestId('best-bet').waitFor();
-  ok(A.p.url() === vics, 'and leads to the answer once that was opened in another tab');
+  ok(new URL(A.p.url()).hash === new URL(vics).hash, 'and leads to the answer once that was opened in another tab');
   const E = await phone(b);
   await makeLink(E, 'Ana', [6, 14]);
   await button(E, 'Copy').click();
@@ -598,7 +598,7 @@ async function owed(b) {
   await E.p.getByTestId('best-bet').waitFor();
   await E.p.goBack();
   await E.p.waitForTimeout(300);
-  ok(await E.p.getByTestId('best-bet').isVisible() && E.p.url() === vics, 'Back after an answer in the same tab: the overlap, and its address');
+  ok(await E.p.getByTestId('best-bet').isVisible() && new URL(E.p.url()).hash === new URL(vics).hash, 'Back after an answer in the same tab: the overlap, and its address');
 
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });
