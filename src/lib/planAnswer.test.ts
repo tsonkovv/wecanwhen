@@ -70,10 +70,65 @@ describe("which plan is asked about", () => {
     expect(keptPlanFor(getState(), Date.now())?.id).toBe(id);
   });
 
+  it("one only this phone has a note about, from before answers were everybody's, is asked about once more", async () => {
+    const { keptPlanFor, answerPlan, keptLog, getState, plan, id } = await evening();
+    kept.set("wcw-kept", JSON.stringify({ [id]: { a: "kept", day: isoFromMs(plan().start) } }));
+    expect(keptLog(getState())[id].a).toBe("kept"); // it counts for my weeks all the while
+    expect(keptPlanFor(getState(), Date.now())?.id).toBe(id);
+    answerPlan(plan(), "kept");
+    expect(keptPlanFor(getState(), Date.now())).toBeNull();
+    flag.on = false;
+    expect(keptPlanFor(getState(), Date.now())).toBeNull();
+  });
+
   it("only in the spaces that are asked for", async () => {
     const { keptPlanFor, getState, sp } = await evening();
     expect(keptPlanFor(getState(), Date.now(), (x) => x !== sp.id)).toBeNull();
     expect(keptPlanFor(getState(), Date.now(), (x) => x === sp.id)).not.toBeNull();
+  });
+});
+
+describe("a tick and its un-tick on phones whose clocks differ", () => {
+  it("what I do after somebody else comes after it, also when my clock is behind", async () => {
+    const { actions, getState, sp } = await evening();
+    const { weekScore } = await import("./domain/score");
+    const id = actions.addTask(sp.id, "Post office"), item = actions.addShopping(sp.id, ["Milk"])[0], now = Date.now(), ahead = now + 3 * 60_000;
+    const theirs = (list: "tasks" | "shopping", itemId: string, action: "done" | "bought") => ({ id: `x${itemId}`, spaceId: sp.id, list, itemId, title: "x", action, by: sp.members[1].id, at: ahead });
+    const { replaceState } = await import("./store"), s = getState();
+    replaceState({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)), shopping: s.shopping.map((t) => (t.id === item ? { ...t, done: true } : t)), activity: [...s.activity, theirs("tasks", id, "done"), theirs("shopping", item, "bought")] });
+    const points = () => weekScore(getState().activity, new Set([sp.id]), isoFromMs(ahead), isoFromMs).total;
+    expect(points()).toBe(2);
+    actions.toggleTask(id); actions.toggleShopping(item);
+    expect(points()).toBe(0);
+    // A clock that is hours off is somebody's holiday, not a slip: then my own time stands.
+    replaceState({ ...getState(), activity: [{ ...theirs("tasks", id, "done"), at: now + 5 * H }] });
+    actions.toggleTask(id);
+    expect(getState().activity[getState().activity.length - 1].at).toBeLessThan(now + H);
+  });
+});
+
+describe("the phone changes hands", () => {
+  it("signed out, my weeks and pauses wait for me; the next person has their own", async () => {
+    const { pauseWeek, loadKept, loadPaused, loadSkipped, saveKept, setAsideKept, bringBackKept, skip } = await import("./kept");
+    const day = isoFromMs(Date.now()), other = isoFromMs(Date.now() - 7 * 24 * H);
+    saveKept("p", "kept", day); pauseWeek(day); skip("q");
+    kept.set("wcw-plan-days", '{"p":["2027-01-01"]}'); kept.set("wcw-score-seen", "{}");
+    setAsideKept("ana");
+    expect([loadKept(), loadPaused(), loadSkipped(), kept.get("wcw-plan-days"), kept.get("wcw-score-seen")]).toEqual([{}, [], [], undefined, undefined]);
+    bringBackKept("dan");
+    expect(loadPaused()).toEqual([]);
+    saveKept("d", "kept", other); setAsideKept("dan");
+    bringBackKept("ana");
+    expect([Object.keys(loadKept()), loadPaused(), loadSkipped(), kept.get("wcw-plan-days")]).toEqual([["p"], [day], ["q"], '{"p":["2027-01-01"]}']);
+    bringBackKept("ana"); // once
+    expect(Object.keys(loadKept())).toEqual(["p"]);
+  });
+
+  it("what was noted before the first sign-in stays with whoever signs in", async () => {
+    const { loadKept, saveKept, setAsideKept, bringBackKept } = await import("./kept"), day = isoFromMs(Date.now());
+    saveKept("old", "kept", day); setAsideKept("ana");
+    saveKept("new", "kept", day); bringBackKept("ana");
+    expect(Object.keys(loadKept()).sort()).toEqual(["new", "old"]);
   });
 });
 

@@ -48,12 +48,13 @@ export function weekScore(lines: readonly Activity[], spaces: ReadonlySet<string
   }
   const shopping = new Map<string, number>();
   for (const all of things.values()) {
-    const ticked = new Set<string>();
-    let last: Activity | undefined;
+    const stand: Activity[] = [];
     for (const l of all.sort(inOrder)) {
-      if (l.action === "done" || l.action === "bought") { ticked.add(dayOf(l.at)); last = l; continue; }
-      if (!ticked.delete(dayOf(l.at)) && last && l.at - last.at < SLIP_MS) ticked.delete(dayOf(last.at));
+      if (l.action === "done" || l.action === "bought") { stand.push(l); continue; }
+      const top = stand[stand.length - 1]; // the tick it takes back; a chore may have had its turn before that
+      if (top && (dayOf(top.at) === dayOf(l.at) || l.at - top.at < SLIP_MS)) stand.pop();
     }
+    const ticked = new Set(stand.map((l) => dayOf(l.at)));
     const { list, spaceId } = all[0];
     for (const d of ticked) {
       if (list !== "shopping") { tick(d); continue; }

@@ -54,6 +54,20 @@ describe("the week's points (WCW-261)", () => {
     expect(total([line("done", MON), line("done", MON + DAY)])).toBe(2); // a chore, two days
   });
 
+  it("an un-tick takes back the tick it belongs to, not the one before it on the same day", () => {
+    // a chore done in the morning, its next turn ticked by mistake in the evening
+    expect(total([line("done", MON + 8 * H), line("done", MON + 20 * H), line("undone", MON + 20 * H + 1000)])).toBe(1);
+    expect(total([line("done", MON + 8 * H), line("done", MON + 20 * H), line("undone", MON + 20 * H + 1000), line("undone", MON + 21 * H)])).toBe(0);
+  });
+
+  it("a plan whose day was put right counts in one week, and what is said next about it decides", () => {
+    const sun = MON - DAY + 19 * H, mon = MON + 19 * H, told = MON + DAY + 9 * H;
+    expect(total([plan("kept", told, sun)], "2027-01-10")).toBe(PLAN_POINTS);
+    expect([total([plan("kept", told, sun), plan("kept", told + H, mon)], "2027-01-10"), total([plan("kept", told, sun), plan("kept", told + H, mon)])]).toEqual([0, PLAN_POINTS]);
+    expect(total([plan("kept", told, mon), plan("missed", told + H, mon - 2 * H)])).toBe(0);
+    expect(total([plan("kept", told, sun), plan("reopened", told + H, mon)], "2027-01-10")).toBe(0);
+  });
+
   it("an un-tick takes the tick of that day back, or the one of the last hour over midnight", () => {
     expect(total([line("done", MON + 9 * H), line("undone", MON + 20 * H)])).toBe(0);
     expect(total([line("done", MON + 23.5 * H), line("undone", MON + 24.2 * H)])).toBe(0);

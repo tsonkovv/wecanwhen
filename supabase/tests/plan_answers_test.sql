@@ -91,6 +91,14 @@ select pg_temp.rows(pg_temp.say('bought', 'shopping'));
 reset role;
 select pg_temp.check('an answer stays 420 days, a tick 30', (select array_agg(action order by action) from public.list_activity) = array['bought', 'kept', 'moved']);
 
+-- The same in a space where nobody writes any more: the job of every day, which nobody can start from outside
+update public.list_activity set at = now() - case action when 'kept' then interval '421 days' when 'moved' then interval '419 days' else interval '31 days' end;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
+select pg_temp.check('nobody starts it from outside', pg_temp.refused('select private.sweep_activity()'));
+reset role;
+select private.sweep_activity();
+select pg_temp.check('a quiet space forgets as well', (select array_agg(action order by action) from public.list_activity) = array['moved']);
+
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
     (select string_agg(n || '. ' || test, ' | ' order by n) from results);

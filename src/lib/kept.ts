@@ -1,6 +1,7 @@
 /** Device store for "Did it happen?" answers (WCW-159). Never synced. */
 import { readLog, readPaused, sameWeek, trimLog, type KeptAnswer, type KeptLog } from "./domain/kept";
 import { todayISO } from "./dates";
+import { PLAN_DAYS } from "./planDays";
 
 const KEY = "wcw-kept";
 const SKIP = "wcw-kept-skip";
@@ -55,5 +56,36 @@ export function resumeWeek(day: string): string[] {
 export const isPaused = (day: string) => loadPaused().some((d) => sameWeek(d, day));
 /** Starting over: whoever uses this phone next has weeks of their own. */
 export function forgetKept() {
-  for (const k of [KEY, SKIP, PAUSE, SEEN]) try { localStorage.removeItem(k); } catch {}
+  for (const k of [KEY, SKIP, PAUSE, SEEN, ASIDE]) try { localStorage.removeItem(k); } catch {}
+}
+
+/** By account, what this phone noted for somebody who has signed out: their answers, pauses and where their plans stood. */
+const ASIDE = "wcw-kept-of";
+const THEIRS = [KEY, SKIP, PAUSE, PLAN_DAYS];
+type Aside = Record<string, Record<string, unknown>>;
+const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const parse = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
+const asides = (): Aside => { const v = parse(ASIDE); return isRec(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, Record<string, unknown>] => isRec(e[1]))) : {}; };
+/** Signed out: the next person on this phone doesn't get this one's weeks in a row or paused week (WCW-261). They wait. */
+export function setAsideKept(who: string) {
+  const mine = Object.fromEntries(THEIRS.map((k) => [k, parse(k)] as const).filter(([, v]) => v !== null));
+  try {
+    if (Object.keys(mine).length) localStorage.setItem(ASIDE, JSON.stringify({ ...asides(), [who]: mine }));
+    for (const k of [...THEIRS, SEEN]) localStorage.removeItem(k);
+  } catch { /* blocked storage: nothing was kept either */ }
+  turned();
+}
+/** Signed in: what waited comes back, beside what was noted here meanwhile. */
+export function bringBackKept(who: string) {
+  const { [who]: was, ...rest } = asides();
+  if (!was) return;
+  try {
+    for (const k of THEIRS) {
+      const now = parse(k), then = was[k];
+      if (Array.isArray(then)) localStorage.setItem(k, JSON.stringify([...then, ...(Array.isArray(now) ? now.filter((x) => !then.includes(x)) : [])]));
+      else if (isRec(then)) localStorage.setItem(k, JSON.stringify({ ...then, ...(isRec(now) ? now : {}) }));
+    }
+    localStorage.setItem(ASIDE, JSON.stringify(rest));
+  } catch { /* they stay where they are */ }
+  turned();
 }

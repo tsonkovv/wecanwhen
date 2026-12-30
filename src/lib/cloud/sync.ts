@@ -20,6 +20,7 @@ import { inviteProblem, isDeadLink } from "../inviteProblem";
 import { forgetInvitesSent } from "../invitesSent";
 import { forgetJoinedLinks } from "../joinedLinks";
 import { forgetBuys } from "../buys";
+import { bringBackKept, setAsideKept } from "../kept";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
@@ -191,6 +192,8 @@ const heldSpaces = () => held.filter(isNewSpace);
 const isNew = (op: Op) => (op.kind === "space" ? isNewSpace(op) : op.kind !== "profile" && op.op === "put" && !op.edit);
 /** People the account didn't take: their space has no seat for them (WCW-245). */
 const heldPeople = () => held.filter((o) => o.kind === "member" && o.op === "put");
+/** What somebody said about a plan that has passed (WCW-261). */
+const isAboutPlan = (op: Op) => op.kind === "activity" && getState().activity.some((a) => a.id === op.id && a.list === "plans");
 /** Goes up in one step, so a refusal means that nothing of it is there. */
 const IN_ONE_STEP = new Set<Op["kind"]>(["space", "member", "availability", "task", "shopping", "note", "expense", "settlement", "meal", "mealTemplate"]);
 /**
@@ -199,6 +202,7 @@ const IN_ONE_STEP = new Set<Op["kind"]>(["space", "member", "availability", "tas
  * (WCW-245). A corrected cost has one, the cost as it was. It stays only when it waits for somebody as well.
  */
 function staysHere(op: Op): boolean {
+  if (isAboutPlan(op)) return true;
   if (!isNew(op) || !IN_ONE_STEP.has(op.kind)) return false;
   if (!op.corrects) return true;
   const cost = getState().expenses.find((x) => x.id === op.id);
@@ -553,8 +557,10 @@ async function detach() {
 async function stop() {
   await detach();
   // Signed out: remove the account's data from this device unless changes are still waiting to upload.
-  if (catchUp().cloud && queue.length === 0 && held.length === 0) {
+  const who = catchUp().cloud?.userId;
+  if (who && queue.length === 0 && held.length === 0) {
     replaceState(emptyState());
+    setAsideKept(who);
     forgetSettled();
     forgetBuys();
     forgetSeen();
@@ -573,9 +579,11 @@ async function stop() {
  * to upload.
  */
 export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStorage): boolean {
-  if (!getState().cloud || queue.length || held.length) return false;
+  const who = getState().cloud?.userId;
+  if (!who || queue.length || held.length) return false;
   try { if (storage.getItem(AUTH_KEY) !== null) return false; } catch { return false; }
   replaceState(emptyState());
+  setAsideKept(who);
   forgetSettled();
   forgetBuys();
   forgetSeen();
@@ -597,6 +605,8 @@ async function link(c: SupabaseClient, uid: string) {
   if (s.cloud?.userId === uid) return; // also when another window did it
   if (s.cloud && s.cloud.userId !== uid) {
     // Another account was used on this device: its data lives in that account.
+    setAsideKept(s.cloud.userId);
+    bringBackKept(uid);
     replaceState({ ...emptyState(), cloud: { userId: uid, me: {} } }); // first, so that no other window puts anything back
     queue = [];
     held = [];
@@ -604,6 +614,7 @@ async function link(c: SupabaseClient, uid: string) {
     forgetSettled();
     return;
   }
+  bringBackKept(uid);
   if (!s.profile.onboarded || s.spaces.length === 0) {
     replaceState({ ...s, cloud: { userId: uid, me: {} } });
     return;
@@ -973,8 +984,9 @@ async function apply(c: SupabaseClient, op: Op) {
       if ((item as unknown as { by: string }).by !== LOCAL_ME) return;
       let r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
       if (r.error && missingTable(r.error, "list_activity")) return; // database without the history yet: it stays on this device
-      // A database that only knows grocery lines yet (to-do part of WCW-103 not applied): keep it on this device.
-      if (r.error && r.error.code === "23514") return;
+      // A database that only knows grocery lines yet (to-do part of WCW-103 not applied): keep it on this device. What was
+      // said about a plan is an answer for everybody, so that one waits and is tried again (WCW-261).
+      if (r.error && r.error.code === "23514" && !isAboutPlan(op)) return;
       // ...or without the "was" column: the line goes up without the old name.
       if (r.error && /\bwas\b/.test(r.error.message ?? "")) {
         const { was: _w, ...plain } = activityRow(item as never);

@@ -2521,6 +2521,39 @@ describe("sync engine (WCW-036)", () => {
     vi.unstubAllEnvs();
   });
 
+  it("an answer about a plan waits here until the account takes it, a line about a list doesn't (WCW-261)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TOGETHER_SCORE", "beta");
+    const E = "00000000-0000-0000-0000-0000000000e7", ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: ago(3), ends_at: ago(1), all_day: false, created_at: ago(90) }];
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false }];
+    Object.assign(db.rows("spaces")[0], { kind: "couple" });
+    await boot(linked());
+    db.hook = (c) => (c.table === "list_activity" && c.action !== "select" ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+    store.actions.toggleTask(T1);
+    store.actions.sayPlan(E, "kept");
+    await vi.advanceTimersByTimeAsync(3000);
+    const waits = () => (JSON.parse(storage.get("wcw-outbox-held-v1") ?? "[]") as { kind: string }[]).map((o) => o.kind);
+    expect(waits()).toEqual(["activity"]);
+    db.hook = null;
+    await sync.syncNow();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(db.rows("list_activity").map((r) => r.action)).toEqual(["kept"]);
+    expect(waits()).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+
+  it("signed out: what this phone noted about my plans waits for me, and nobody else gets it (WCW-261)", async () => {
+    await boot(linked());
+    storage.set("wcw-kept", JSON.stringify({ [N1]: { a: "kept", day: "2026-12-10" } }));
+    await sync.onSession(null);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession({ user: { id: "00000000-0000-0000-0000-0000000000ee" } } as never);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession(null);
+    await sync.onSession(session);
+    expect(JSON.parse(storage.get("wcw-kept")!)).toEqual({ [N1]: { a: "kept", day: "2026-12-10" } });
+  });
+
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {
     storage.set("wcw-data-v1", JSON.stringify(linked()));
     store = await import("../store");

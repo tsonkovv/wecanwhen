@@ -31,7 +31,7 @@ describe("streak without guilt (C2)", () => {
     expect(streakWeeks(log, "2027-01-06")).toBe(0);
   });
   it("reads only real days, drops old pauses", () => {
-    expect(readPaused(JSON.stringify(["2026-12-21", "x", 4, "2025-01-01"]), "2026-12-21")).toEqual(["2026-12-21"]);
+    expect(readPaused(JSON.stringify(["2026-12-21", "x", 4, "2025-10-01"]), "2026-12-21")).toEqual(["2026-12-21"]);
   });
 });
 
@@ -41,7 +41,9 @@ describe("monthly recap (C1)", () => {
     const plans = [plan("a", "2026-11-03", "19:00", "22:00"), plan("b", "2026-11-20", "18:00", "20:00"), plan("c", "2026-11-25", "18:00", "20:00"), plan("d", "2026-12-02", "18:00", "20:00"), plan("e", "2026-11-04", "18:00", "20:00", "solo")];
     const log: KeptLog = { a: { a: "kept", day: "2026-11-03" }, b: { a: "missed", day: "2026-11-20" }, c: { a: "moved", day: "2026-11-25" } };
     const r = monthRecap(plans, new Map([["s", 2]]), log, "2026-11");
-    expect(r).toMatchObject({ month: "2026-11", plans: 3, kept: 1, moved: 1, hours: 5, people: 2 });
+    expect(r).toMatchObject({ month: "2026-11", plans: 3, kept: 1, moved: 1, hours: 3, people: 2 }); // the evening that moved wasn’t one together
+    // A weekend away counts, but nobody was together for all of its hours.
+    expect(monthRecap([...plans, { ...plan("w", "2026-11-07", "00:00", "23:00"), allDay: true }], new Map([["s", 2]]), { ...log, w: { a: "kept", day: "2026-11-07" } }, "2026-11")).toMatchObject({ plans: 4, kept: 2, hours: 3 });
   });
   it("is offered in the first week of the next month only", () => {
     expect(recapMonthFor("2027-01-03")).toBe("2026-12");

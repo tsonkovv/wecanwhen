@@ -31,10 +31,13 @@ export function takeBackPlan(plan: Plan, before?: KeptAnswer): KeptLog {
   return keptLog(getState()!);
 }
 
-/** The shared plan that just passed and hasn't been answered yet, or null. `where`: only in these spaces. */
+/**
+ * The shared plan that just passed and hasn't been answered yet, or null. `where`: only in these spaces. With the switch on an
+ * answer that only this phone has a note about, from before, is asked for once more: then everybody has it, and it counts.
+ */
 export function keptPlanFor(s: State, now: number, where: (spaceId: string) => boolean = () => true): CalEvent | null {
   const shared = new Set(s.spaces.filter((sp) => sp.members.some((m) => m.id !== ME) && where(sp.id)).map((sp) => sp.id));
   // I said I can't come: how it was is for the others to say.
   const plans = TOGETHER_SCORE ? s.events.filter((e) => e.rsvp?.[ME] !== "no") : s.events;
-  return planToAsk(plans, shared, keptLog(s), now, loadSkipped());
+  return planToAsk(plans, shared, TOGETHER_SCORE ? keptLogWith({}, s.activity, s.events, isoFromMs) : loadKept(), now, loadSkipped());
 }

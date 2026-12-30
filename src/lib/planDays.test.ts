@@ -53,7 +53,9 @@ describe("a plan that moved to another week, whoever moved it (WCW-260)", () => 
     see(plan(FRI));
     expect(set).not.toHaveBeenCalled();
     expect(raw).not.toMatch(/Dinner/);
-    notePlanDays({ spaces, events: [] }, "2027-12-10");
+    notePlanDays({ spaces, events: [] }, "2027-12-10"); // as long as a run is counted
+    expect(store.get("wcw-plan-days")).toBe(raw);
+    notePlanDays({ spaces, events: [] }, "2028-05-12");
     expect(store.get("wcw-plan-days")).toBe("{}");
     for (const bad of ["{", "[]", "5", '{"x":7,"y":["no day"]}']) {
       store.set("wcw-plan-days", bad);

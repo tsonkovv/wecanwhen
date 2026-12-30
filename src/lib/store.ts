@@ -497,9 +497,16 @@ export class ActionError extends Error {}
  */
 function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.now(), was?: string): Activity[] {
   if (t.private) return list;
-  const entry: Activity = { id: uid(), spaceId: t.spaceId, list: "tasks", itemId: t.id, title: t.title, action, by: ME, at };
+  const entry: Activity = { id: uid(), spaceId: t.spaceId, list: "tasks", itemId: t.id, title: t.title, action, by: ME, at: after(list, t.id, action, at) };
   if (was && was !== t.title) entry.was = was;
   return trimActivity(logActivity(list, entry), at);
+}
+
+const TICKS: ReadonlySet<ActivityAction> = new Set<ActivityAction>(["done", "undone", "bought", "unbought"]);
+/** I tick or un-tick after what stands there already, also when the clock of whoever did that runs a little ahead of mine (WCW-261). */
+function after(list: Activity[], itemId: string, action: ActivityAction, at: number): number {
+  const last = TICKS.has(action) ? latestFor(list, itemId)?.at ?? 0 : 0;
+  return last >= at && last - at < 60 * 60_000 ? last + 1 : at;
 }
 
 /** What a line about a plan is called: its real name stays with the plan (WCW-261). */
@@ -508,7 +515,7 @@ const PLAN_LINE = "Plan";
 /** Logs what I did to these grocery items (WCW-103), then trims the history to its window. */
 function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number, was?: string): Activity[] {
   let out = list;
-  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at, ...(was && was !== x.title ? { was } : {}) });
+  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at: after(list, x.id, action, at), ...(was && was !== x.title ? { was } : {}) });
   return out === list ? list : trimActivity(out, at);
 }
 
