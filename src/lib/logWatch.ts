@@ -3,6 +3,7 @@
 import { isoFromMs, todayISO } from "./dates";
 import { daysFound, logsSomething } from "./domain/logStreak";
 import { addLogDays, adoptLogDays, justLogged, logStore } from "./logDays";
+import { adoptLow } from "./lowDay";
 import { ME, onLocalChange, type State } from "./store";
 
 /** Whose streak it is: the signed-in account's, or this device's own. */
@@ -32,5 +33,6 @@ export function wireLog() {
 export function findLogDays(s: State) {
   const who = logOwner(s);
   adoptLogDays(who, todayISO());
+  adoptLow(who, Date.now());
   addLogDays(who, daysFound(s, ME, isoFromMs), todayISO());
 }

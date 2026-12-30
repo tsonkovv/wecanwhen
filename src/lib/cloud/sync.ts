@@ -992,7 +992,10 @@ async function apply(c: SupabaseClient, op: Op) {
       const ask = item as Ask;
       // Asked once and never changed: mine goes up as it is, of somebody else's only my answer.
       if (ask.by === LOCAL_ME) {
-        const r = await c.from(table).upsert(askRow(ask), { ignoreDuplicates: true });
+        const row = askRow(ask), send = (x: Partial<typeof row>) => c.from(table).upsert(x, { ignoreDuplicates: true });
+        let r = await send(row);
+        // Database without the column for why yet (WCW-260): the question counts, the reason stays here.
+        if (r.error && row.reason && (r.error.message ?? "").includes("reason")) { const { reason: _r, ...plain } = row; void _r; r = await send(plain); }
         if (r.error && missingTable(r.error, "asks")) return; // stays on this device
         check(r);
         break;

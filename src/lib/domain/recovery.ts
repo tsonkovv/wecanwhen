@@ -37,10 +37,14 @@ export function isNightShift(iv: Pick<AvailabilityInterval, "start" | "end" | "s
   return false;
 }
 
-/** The recovery stretches after each night shift in someone's busy times. */
+/**
+ * The recovery stretches after each night shift in someone's busy times. That very sleep marked as busy ("Keep my sleep
+ * free", WCW-260) is none itself: after a shift until 03:00 it lies across 03:00 too. `private.next_together` says the same.
+ */
 export function recoveryAfter(intervals: AvailabilityInterval[], hourOf: HourOf, recovery = RECOVERY_MS): { start: number; end: number }[] {
-  return intervals
-    .filter((iv) => isNightShift(iv, hourOf))
+  const nights = intervals.filter((iv) => isNightShift(iv, hourOf));
+  return nights
+    .filter((iv) => iv.end - iv.start !== recovery || !nights.some((x) => x.end === iv.start))
     .map((iv) => ({ start: iv.end, end: iv.end + recovery }))
     .sort((a, b) => a.start - b.start);
 }

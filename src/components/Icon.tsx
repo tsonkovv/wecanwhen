@@ -24,6 +24,9 @@ const paths = {
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="3" /><path data-p="a" d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /><path d="M12 14.5v2" /></>,
   shield: <><path d="M12 3.5l7 2.75v5.25c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.25z" /><path d="M9 12l2.2 2.2L15.5 10" /></>,
   bolt: <path d="M13 3.5L5.5 13.5h6l-1 7 7.5-10h-6z" />,
+  /* One bar left: a low-battery day (WCW-260). */
+  battery: <><rect x="2.5" y="7" width="16.5" height="10" rx="3" /><path d="M21.5 10.75v2.5" /><path data-p="a" d="M6.5 10.5v3" /></>,
+  moon: <path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7z" />,
   sparkles: <><path d="M12 4l1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></>,
   layers: <><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" /><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path data-p="a" d="M12 7.5V12l3 2" /></>,

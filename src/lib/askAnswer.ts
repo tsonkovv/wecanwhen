@@ -3,11 +3,13 @@
  * such an answer lives already (a plan's "who's in", a poll's vote, whose task it is), and only the rest on the ask. Each
  * gives its own Undo. Everybody answers for themselves alone (WCW-256).
  */
-import { withTaken, type AskView } from "./domain/asks";
+import { offerTime } from "./askOffer";
+import { noteTaken } from "./askSeen";
+import { answered, isMyPlan, withTaken, type AskView } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { splitByWeights } from "./domain/money";
 import { clean } from "./domain/taskDetails";
-import { changePlan } from "./savePlan";
+import { changePlan, movePlan } from "./savePlan";
 import { actions, getState, ME, parseQty, type Expense, type State, type Task } from "./store";
 
 export interface Answered {
@@ -36,10 +38,13 @@ export function sayYes(s: State, v: AskView, option?: string): Answered {
       const e = find(s.events, id);
       if (!e) return GONE;
       if (!v.ask.start || !v.ask.end) return answerPlan(id, e.rsvp?.[ME], "going");
-      changePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
+      // Others decide too: the plan moves with the last yes.
+      if (v.asked.some((x) => x !== ME && v.said[x] !== "yes")) return { undo: mark(v, "yes") };
+      movePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
       // The same answer twice takes it back, and mine may have come along with the plan.
       if (find(getState().events, id)?.rsvp?.[ME] !== "going") actions.answerEvent(id, "going");
-      const at = find(getState().events, id), [all] = at ? withTaken([at], [v.ask]) : [];
+      noteTaken(v.ask.id);
+      const at = find(getState().events, id), [all] = at ? withTaken([at], [answered(v.ask, ME, "yes")]) : [];
       if (all && all !== at) actions.put("events", all);
       return { undo: both(() => actions.put("events", e), mark(v, "yes")) };
     }
@@ -85,13 +90,14 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
   if (v.ask.kind === "event" && "start" in to) {
     const e = find(s.events, id);
     if (!e) return GONE;
-    if (!v.ask.start) {
-      const offer = actions.ask({ spaceId, kind: "event", items: [id], start: to.start, end: to.end });
-      return { undo: () => actions.unask(offer) };
+    // Not mine to move: my time goes back as a question, and the plan stays where it is.
+    if (!v.ask.start || !isMyPlan(s, id)) {
+      const offer = offerTime(e, to), back = () => actions.unask(offer);
+      return { undo: v.ask.start ? both(back, mark(v, "change")) : back };
     }
     // It is my plan, so my other time is where it goes; the others are asked again.
-    changePlan(e, { ...e, start: to.start, end: to.end });
-    return { undo: both(() => actions.put("events", e), mark(v, "change")) };
+    const { undo } = changePlan(e, { ...e, start: to.start, end: to.end });
+    return { undo: both(undo, mark(v, "change")) };
   }
   if (v.ask.kind === "task" && "day" in to) {
     const t = find(s.tasks, id);

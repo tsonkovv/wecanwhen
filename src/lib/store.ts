@@ -9,6 +9,8 @@ import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategor
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetAskSeen } from "./askSeen";
 import { forgetAsk } from "./dropAsk";
+import { forgetLow } from "./lowDay";
+import { forgetPlanDays } from "./planDays";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -30,7 +32,7 @@ import { newerWeek } from "./together";
 import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
-import { answered, type Ask, type AskAnswer } from "./domain/asks";
+import { answered, withoutMine, type Ask, type AskAnswer } from "./domain/asks";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
@@ -517,7 +519,7 @@ const theirs = (ids: Iterable<string>) => {
   return new Set(get().availability.filter((a) => asked.has(a.id) && !mayWrite(a)).map((a) => a.id));
 };
 
-export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements" | "asks";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -667,19 +669,22 @@ export const actions = {
   },
   /** Who's in (WCW-052): sets my answer; the same answer again, or null, clears it. Everybody else gives theirs on their own phone (WCW-256). */
   answerEvent(id: string, a: Answer | null) {
-    update((s) => ({
-      events: s.events.map((x) => {
+    update((s) => {
+      let off: CalEvent | undefined;
+      const events = s.events.map((x) => {
         if (x.id !== id) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
-        const rsvp = answerRsvp(x.rsvp, ME, a);
-        return rsvp ? { ...rest, rsvp } : rest;
-      }),
-    }));
+        const rsvp = answerRsvp(x.rsvp, ME, a), next = rsvp ? { ...rest, rsvp } : rest;
+        if (x.rsvp?.[ME] && !rsvp?.[ME]) off = next;
+        return next;
+      });
+      return { events, ...(off ? { asks: withoutMine(s.asks, off) } : {}) };
+    });
   },
 
   /** Asks the others in the space about something that is there (WCW-259). Returns its id, for Undo. */
-  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end">): string {
+  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end" | "why">): string {
     const ask: Ask = { ...a, id: uid(), by: ME, at: Date.now() };
     update((s) => ({ asks: [...s.asks, ask] }));
     return ask.id;
@@ -773,6 +778,21 @@ export const actions = {
       if (before) actions.putTask(before);
       if (logged) { const lid = logged.id; update((s) => ({ activity: s.activity.filter((a) => a.id !== lid) })); }
     };
+  },
+  /**
+   * Several tasks to another day in one change (WCW-260); everything else about them stays. `since`: this puts them back
+   * where a move at that time took them from, so its own lines leave the history again.
+   */
+  moveTasks(moves: readonly { id: string; due: string }[], { at: now = Date.now(), since }: { at?: number; since?: number } = {}) {
+    const to = new Map(moves.map((m) => [m.id, m.due]));
+    update((s) => {
+      const moved = s.tasks.filter((t) => to.has(t.id) && to.get(t.id) !== t.due);
+      if (!moved.length) return {};
+      const activity = since === undefined
+        ? moved.reduce((list, t) => logTask(list, t, "edited", now), s.activity)
+        : s.activity.filter((a) => !(to.has(a.itemId) && a.by === ME && a.action === "edited" && a.at >= since));
+      return { tasks: s.tasks.map((t) => (moved.includes(t) ? { ...t, due: to.get(t.id)!, editedBy: ME, editedAt: now } : t)), activity };
+    });
   },
   /**
    * Changes a long-term reminder (WCW-224): what, when, how often, how early, who. A changed
@@ -1303,6 +1323,8 @@ export const actions = {
     forgetLog();
     forgetAsk();
     forgetAskSeen();
+    forgetLow();
+    forgetPlanDays();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

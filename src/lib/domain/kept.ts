@@ -87,6 +87,12 @@ export function streakState(log: KeptLog, today: string, paused: string[] = []):
   return { weeks, frozen: frozen && weeks > 0, marks };
 }
 
+/**
+ * Days whose weeks never count against the run (WCW-260, Plamen 2026-12-30: "Missed/moved never zeroes any streak"): a plan
+ * that moved or didn't happen, and low-battery days. Given to `streakState` as paused; a plan kept in such a week counts.
+ */
+export const gentleDays = (log: KeptLog, low: readonly string[]): string[] => [...Object.values(log).filter((e) => e.a !== "kept").map((e) => e.day), ...low];
+
 /** The milestone just reached when the streak went from `before` to `after` weeks, or null. */
 export function milestoneReached(before: number, after: number): number | null {
   const hit = MILESTONES.filter((m) => before < m && after >= m);
@@ -103,6 +109,7 @@ const isISO = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2
 
 /** The same week (Monday-based) as `day`? Used for "this week is paused". */
 export const sameWeek = (a: string, b: string) => weekOf(a) === weekOf(b);
+export const weeksAgo = (day: string, today: string) => weekOf(today) - weekOf(day);
 
 /** Paused weeks, kept as any day of the week; old ones dropped like answers. */
 export function readPaused(raw: string | null, today: string): string[] {

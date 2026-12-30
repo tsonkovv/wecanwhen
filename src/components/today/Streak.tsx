@@ -13,14 +13,15 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { nextMilestone, streakState, type Streak, type WeekMark } from "@/lib/domain/kept";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { noteDaily } from "@/lib/funnel";
-import { loadKept, loadPaused } from "@/lib/kept";
+import { loadKept } from "@/lib/kept";
+import { pausedDays } from "@/lib/lowDay";
 import { tr, trn } from "@/lib/i18n";
 import type { State } from "@/lib/store";
 import { keptPlanFor } from "./KeptPrompt";
 
 /** The streak worth showing on Today, or null: two weeks or more, or one week with a quiet week covered. */
 export function streakFor(today: string): Streak | null {
-  const st = streakState(loadKept(), today, loadPaused());
+  const log = loadKept(), st = streakState(log, today, pausedDays(log));
   return st.weeks >= 2 || st.frozen ? st : null;
 }
 

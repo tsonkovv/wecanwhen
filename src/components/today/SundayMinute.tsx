@@ -33,6 +33,7 @@ import { ME, type State } from "@/lib/store";
 import { tr, trn } from "@/lib/i18n";
 import { streakState } from "@/lib/domain/kept";
 import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
+import { pausedDays } from "@/lib/lowDay";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
 import { offerPro } from "@/lib/proTriggers";
@@ -72,7 +73,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const weekStart = addDays(today, -6);
   const keptThisWeek = Object.values(log).filter((e) => e.a === "kept" && e.day >= weekStart && e.day <= today).length;
   // WCW-199: a quiet week is covered, said kindly; the streak is never "lost" in words.
-  const st = streakState(log, today, paused);
+  const st = streakState(log, today, [...paused, ...pausedDays(log)]);
   const streak = st.weeks;
   const streakLine = st.frozen
     ? tr("Last week was quiet, so your streak waited.")

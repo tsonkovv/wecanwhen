@@ -78,6 +78,55 @@ select pg_temp.check('a question that is there stays as it was asked', pg_temp.r
 select pg_temp.fails('nothing asked about', 'insert into public.asks (space_id, item_kind, item_ids) select home, ''task'', array[]::uuid[] from ids');
 select pg_temp.fails('an end before the start', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, ''event'', array[ev], now(), now() - interval ''1 hour'' from ids');
 select pg_temp.fails('a time for something that is no plan', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, ''task'', array[task], now(), now() + interval ''1 hour'' from ids');
+-- why somebody asks (WCW-260): one fixed word, only with another time for a plan, and never in an alert
+savepoint why;
+insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at, reason) select home, 'event', array[ev], now() + interval '2 days', now() + interval '2 days 30 minutes', 'low_battery' from ids;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+select pg_temp.check('the other person reads why', (select reason from public.asks where starts_at is not null) = 'low_battery');
+select pg_temp.check('the alert says how long the shorter evening is', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') like '%Pizza|Ana · 30 min%');
+select pg_temp.check('the alert does not tell', not exists (select 1 from public.asks a where pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') ilike '%batter%'));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c9');
+select pg_temp.check('a stranger reads nothing of it', (select count(*) from public.asks where reason is not null) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
+select pg_temp.check('the export has it', public.export_my_data()::text like '%low_battery%');
+reset role;
+select private.push_scan();
+select pg_temp.check('why somebody asked stays while it is new', (select count(*) from public.asks where reason is not null) = 1);
+update public.asks set created_at = now() - interval '15 days' where reason is not null;
+select private.push_scan();
+select pg_temp.check('and is gone after two weeks, the question isn''t', (select count(*) from public.asks where reason is not null) = 0 and (select count(*) from public.asks where starts_at is not null) = 1);
+rollback to savepoint why;
+reset role;
+-- three who can answer: another time needs everybody's yes, so one no settles it for the others
+insert into public.space_members (space_id, user_id, display_name) select home, '00000000-0000-0000-0000-0000000000c9', 'Cat' from ids;
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select '00000000-0000-0000-0000-0000000000c9', 'https://push.example/cat', p256dh, auth from public.push_subscriptions limit 1;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
+insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, 'event', array[ev], now() + interval '3 days', now() + interval '3 days 1 hour' from ids;
+reset role;
+select private.push_scan();
+select pg_temp.check('another time asks everybody', pg_temp.alerts('00000000-0000-0000-0000-0000000000c9', 'ask_new') = 'Pizza|Ana');
+insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, (select id from public.asks where starts_at is not null), ben_m, 'yes' from ids;
+select private.push_scan();
+select pg_temp.check('one yes is not the end of it', pg_temp.alerts('00000000-0000-0000-0000-0000000000c9', 'ask_new') = 'Pizza|Ana');
+update public.ask_answers set answer = 'no';
+select private.push_scan();
+select pg_temp.check('one no is', pg_temp.alerts('00000000-0000-0000-0000-0000000000c9', 'ask_new') = '-');
+rollback to savepoint why;
+-- whoever asked first has left the space
+reset role;
+set session_replication_role = replica;
+update public.asks set created_by = '00000000-0000-0000-0000-0000000000c9' where id = (select q from ids);
+set session_replication_role = origin;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, 'event', array[ev], now() + interval '3 days', now() + interval '3 days 2 hours' from ids;
+reset role;
+select pg_temp.check('another time then reaches whoever is still here', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_new') = 'Pizza|Ben');
+rollback to savepoint why;
+select pg_temp.fails('no words of their own', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at, reason) select home, ''event'', array[ev], now() + interval ''2 days'', now() + interval ''3 days'', ''I am ill'' from ids');
+select pg_temp.fails('no reason without another time', 'insert into public.asks (space_id, item_kind, item_ids, reason) select home, ''event'', array[ev], ''low_battery'' from ids');
 select pg_temp.check('sent twice it is there once', pg_temp.rows('insert into public.asks (id, space_id, item_kind, item_ids) select q, home, ''event'', array[ev] from ids on conflict do nothing') = 0);
 -- a task given to Ben: one alert, not two
 with a as (insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[task] from ids returning id) update ids set chore = (select id from a);

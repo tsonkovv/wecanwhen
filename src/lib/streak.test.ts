@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TOGETHER_STEPS } from "./domain/togetherSteps";
 import { atLocal, isoFromMs } from "./dates";
-import { milestoneReached, nextMilestone, repaired, streakState, type KeptLog } from "./domain/kept";
+import { gentleDays, milestoneReached, nextMilestone, repaired, streakState, type KeptLog } from "./domain/kept";
 
 const k = (...days: string[]): KeptLog => Object.fromEntries(days.map((d, i) => [`p${i}`, { a: "kept" as const, day: d }]));
 
@@ -33,6 +33,14 @@ describe("weekly streak", () => {
     const s = streakState(k("2026-12-01", "2026-12-08"), "2026-12-28");
     expect(s).toMatchObject({ weeks: 0, frozen: false });
     expect(s.marks).not.toContain("covered");
+  });
+  it("moved, missed and low-battery weeks never end the run (WCW-260)", () => {
+    const log: KeptLog = { ...k("2026-12-01"), m1: { a: "moved", day: "2026-12-08" }, m2: { a: "missed", day: "2026-12-15" } };
+    expect(streakState(log, "2026-12-28").weeks).toBe(0);
+    expect(streakState(log, "2026-12-28", gentleDays(log, ["2026-12-23"])).weeks).toBe(1);
+    // A plan kept in such a week counts all the same.
+    const all: KeptLog = { ...log, m3: { a: "kept", day: "2026-12-17" } };
+    expect(streakState(all, "2026-12-28", gentleDays(all, [])).weeks).toBe(2);
   });
   it("a paused week is skipped and doesn't use the freeze", () => {
     const s = streakState(k("2026-11-24", "2026-12-15"), "2026-12-21", ["2026-12-02"]);

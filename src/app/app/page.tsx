@@ -22,7 +22,9 @@ import { ImportPrompt } from "@/components/today/ImportPrompt";
 import { ThanksCard } from "@/components/app/costs/ThanksCard";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
 import { AskedCard } from "@/components/today/AskedCard";
+import { LowBattery } from "@/components/today/LowBattery";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
@@ -50,6 +52,8 @@ import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { canBuyPro, useExperimentStates } from "@/lib/proTrial";
 import { inScope, useAppState, ME, type Space } from "@/lib/store";
+import { logOwner } from "@/lib/logWatch";
+import { useLowDay } from "@/lib/lowDay";
 import { togetherLine } from "@/lib/togetherLine";
 import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
@@ -143,6 +147,9 @@ export default function TodayPage() {
   const next = shown.includes("next") ? null : nextSharedTime(s);
   const line = (next && togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now)) ?? dayLine(s, today, now);
 
+  // A low-battery day (WCW-260) needs something to make lighter: a planner nobody has written in yet doesn't offer it.
+  const low = useLowDay(logOwner(s), now), hasAnything = s.tasks.length > 0 || s.events.length > 0 || s.availability.length > 0;
+
   const arrange = () => {
     haptic("tap");
     if (pro) { setEditing(true); window.scrollTo({ top: 0 }); } else setHint((h) => !h);
@@ -177,11 +184,11 @@ export default function TodayPage() {
           </HStack>
         }
       />
-      <SpaceFilter s={s} />
+      {LOW_BATTERY && hasAnything ? <VStack gap={3}><SpaceFilter s={s} /><LowBattery s={s} now={now} /></VStack> : <SpaceFilter s={s} />}
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
       {/* What the others asked, before anything the app would like to tell (WCW-259). */}
-      {DROP_IT_IN && <AskedCard s={s} now={now} />}
+      {DROP_IT_IN && <AskedCard s={s} now={now} but={low?.plans.map((p) => p.ask)} />}
       {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill)} isSignedIn={!!s.cloud} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}

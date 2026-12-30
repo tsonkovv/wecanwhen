@@ -20,7 +20,8 @@ import { Tile } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { fmtHours } from "@/lib/dates";
 import { monthRecap, recapMonthFor, type MonthRecap as Recap } from "@/lib/domain/kept";
-import { loadKept, loadPaused } from "@/lib/kept";
+import { loadKept } from "@/lib/kept";
+import { pausedDays } from "@/lib/lowDay";
 import { recapCardFile } from "@/lib/pollCard";
 import { shareOrSave } from "@/lib/togetherCard";
 import { haptic } from "@/lib/prefs";
@@ -50,7 +51,7 @@ export function recapFor(s: State, today: string): Recap | null {
   if (!month) return null;
   try { if (localStorage.getItem(SEEN) === month) return null; } catch {}
   const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
-  const r = monthRecap(s.events.filter((e) => !e.allDay), shared, loadKept(), month, loadPaused());
+  const log = loadKept(), r = monthRecap(s.events.filter((e) => !e.allDay), shared, log, month, pausedDays(log));
   return r.plans > 0 ? r : null;
 }
 

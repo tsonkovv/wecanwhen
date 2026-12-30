@@ -24,6 +24,14 @@ describe("logging streak", () => {
     expect(logRow(st, TODAY, 5).map((x) => x.mark)).toEqual(["logged", "logged", "off", "logged", "open"]);
   });
 
+  it("a low-battery day is a day off that costs none (WCW-260)", () => {
+    const st = logStreak([d(6), d(5), d(3), d(1)], TODAY, { rest: [d(2)] }); // d(4) uses the day off, d(2) was a low-battery day
+    expect(st).toMatchObject({ days: 4, off: 0 });
+    expect(logRow(st, TODAY, 7).map((x) => x.mark)).toEqual(["logged", "logged", "off", "logged", "off", "logged", "open"]);
+    expect(logStreak([d(5)], TODAY, { rest: [d(4), d(3), d(2), d(1)] })).toMatchObject({ days: 1, off: 1 });
+    expect(logStreak([], TODAY, { rest: [d(2)] }).days).toBe(0);
+  });
+
   it("starts again quietly when no day off is left", () => {
     expect(logStreak([d(6), d(5), d(3), d(1)], TODAY).days).toBe(1); // d(4) covered, d(2) not: d(1) is day one
     expect(logStreak([d(5), d(4)], TODAY)).toMatchObject({ days: 0, best: 2, off: 1 }); // d(3) covered, d(2) not

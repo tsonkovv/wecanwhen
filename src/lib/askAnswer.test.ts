@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { atLocal, daysFrom, isoFromMs } from "./dates";
 import { correctCost, sayChange, sayNo, sayYes } from "./askAnswer";
-import { viewOf, waitingForMe, type Ask } from "./domain/asks";
-import { emptyState, getState, replaceState, type Space, type State } from "./store";
+import { takenOffers, viewOf, waitingForMe, type Ask } from "./domain/asks";
+import { actions, emptyState, getState, replaceState, type Space, type State } from "./store";
 
 const HOME = "home", H = 3_600_000, NOW = atLocal("2026-12-30", "10:00");
 const home: Space = { id: HOME, name: "Home", kind: "couple", owner: "tom", createdAt: 0, members: [{ id: "me", name: "Alex" }, { id: "tom", name: "Tom", account: true }] };
@@ -63,6 +63,56 @@ describe("one tap for an answer (WCW-259)", () => {
       expect(viewOf(getState(), getState().asks[0], NOW, true)?.waiting).toEqual(["tom"]);
       expect(waiting()).toEqual([]);
       andBack(r, was);
+    });
+  });
+
+  describe("another time for a plan that isn’t mine to move (WCW-260)", () => {
+    const dinner = { id: "e1", spaceId: HOME, title: "Dinner", ...fri, allDay: false, rsvp: { me: "going" as const, tom: "going" as const } }, short = { start: fri.start, end: fri.start + H / 2 };
+    const sun = { start: sat.start + 24 * H, end: sat.end + 24 * H };
+    it.each<[string, Ask[]]>([["nobody asked about it first", []], ["Tom did", [ask({ at: NOW - 2 * H })]]])("change is my time for theirs, and the plan waits for a yes: %s", (_, before) => {
+      start({ events: [dinner], asks: [...before, ask({ id: "a2", ...short, why: "low_battery" })] });
+      const was = getState(), v = waiting().find((x) => x.ask.id === "a2")!, r = sayChange(getState(), v, sun);
+      expect(getState().events[0]).toEqual(dinner);
+      expect(getState().asks.at(-1)).toMatchObject({ by: "me", kind: "event", items: ["e1"], ...sun });
+      expect(getState().asks.at(-1)!.why).toBeUndefined();
+      expect(getState().asks.find((a) => a.id === "a2")!.answers).toEqual({ me: "change" });
+      expect(viewOf(getState(), getState().asks.at(-1)!, NOW, true)?.waiting).toEqual(["tom"]);
+      expect(waiting()).toEqual([]);
+      andBack(r, was);
+    });
+
+    it("in a group it moves with the last yes", () => {
+      const trio: Space = { ...home, kind: "friends", members: [...home.members, { id: "ida", name: "Ida", account: true }] };
+      const offer = ask({ id: "a2", ...short });
+      start({ spaces: [trio], events: [dinner], asks: [offer] });
+      const was = getState(), r = sayYes(getState(), first());
+      expect(getState().events[0]).toEqual(dinner);
+      expect(getState().asks[0].answers).toEqual({ me: "yes" });
+      andBack(r, was);
+      start({ spaces: [trio], events: [dinner], asks: [{ ...offer, answers: { ida: "yes" } }] });
+      sayYes(getState(), first());
+      expect(getState().events[0]).toMatchObject(short);
+    });
+  });
+
+  describe("my answer taken off again, at a time I had said yes to or offered", () => {
+    const dinner = { id: "e1", spaceId: HOME, title: "Dinner", ...sat, allDay: false, rsvp: { me: "going" as const, tom: "going" as const } }, off = () => actions.answerEvent("e1", null);
+    it("my yes to it goes too, so that no other phone counts me in", () => {
+      start({ events: [dinner], asks: [ask({ id: "a2", ...sat, answers: { me: "yes" } }), ask({ id: "a3", start: sat.start, end: sat.end + H, answers: { me: "yes" } })] });
+      off();
+      expect(getState().asks.map((a) => a.answers)).toEqual([undefined, { me: "yes" }]);
+      expect(takenOffers(getState(), NOW)).toEqual([]);
+      // Another answer is one, and nothing has to go for it.
+      start({ events: [dinner], asks: [ask({ id: "a2", ...sat, answers: { me: "yes" } })] });
+      actions.answerEvent("e1", "maybe");
+      expect(getState().asks[0].answers).toEqual({ me: "yes" });
+    });
+    it("a time of mine goes once everybody who said yes to it has their own answer down", () => {
+      for (const [rsvp, left] of [[dinner.rsvp, 0], [{ me: "going" as const }, 1]] as const) {
+        start({ events: [{ ...dinner, rsvp }], asks: [ask({ id: "a2", by: "me", ...sat, answers: { tom: "yes" } })] });
+        off();
+        expect(getState().asks).toHaveLength(left);
+      }
     });
   });
 

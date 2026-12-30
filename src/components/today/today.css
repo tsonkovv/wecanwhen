@@ -11,6 +11,26 @@
   .asked-new { pointer-events: none; }
   .asked-name:focus { outline: none; }
 
+  /* ---------- Low-battery day (WCW-260): the battery fills as you let go of things ---------- */
+  .low-card { scroll-margin-block: 12px; }
+  /* Large text: a long word or a time breaks inside its row, never past the card. */
+  .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
+  .low-card .meta-part { position: relative; }
+  .low-card .meta-part.is-whole { white-space: normal; }
+  .low-card .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  /* Beside the words, not in front of them: a line breaks after a dot, and a long link left the dot a line of its own. */
+  .low-card .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
+  .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
+  .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
+  .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }
+  .low-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .low-battery { position: relative; flex: none; width: 48px; height: 26px; margin-inline-end: 5px; padding: 3px; border-radius: 9px; border: 2px solid var(--color-text-primary); color: var(--color-text-primary); }
+  .low-battery::after { content: ""; position: absolute; inset-block: 6px; inset-inline-end: -6px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
+  .low-cell { display: block; height: 100%; overflow: hidden; border-radius: 4px; }
+  .low-fill { display: block; height: 100%; border-radius: 4px; background: var(--color-border-green); transition: transform var(--dur-move) var(--ease-out), background-color var(--dur-move) var(--ease-out); }
+  .low-battery[data-low] .low-fill { background: var(--color-border-orange); }
+  @media (prefers-reduced-motion: reduce) { .low-fill { transition: background-color var(--dur-quick) linear; } .low-more svg { transition: none; } }
+
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .week-day { display: grid; justify-items: center; gap: 6px; }

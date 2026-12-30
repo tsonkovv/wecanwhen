@@ -1,6 +1,6 @@
 /** Device store for "Did it happen?" answers (WCW-159). Never synced. */
-import { readLog, readPaused, sameWeek, trimLog, type KeptAnswer, type KeptLog } from "@/lib/domain/kept";
-import { todayISO } from "@/lib/dates";
+import { readLog, readPaused, sameWeek, trimLog, type KeptAnswer, type KeptLog } from "./domain/kept";
+import { todayISO } from "./dates";
 
 const KEY = "wcw-kept";
 const SKIP = "wcw-kept-skip";
