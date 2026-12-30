@@ -4088,5 +4088,26 @@
     "few": "спільні бали цього тижня, в усіх просторах",
     "many": "спільних балів цього тижня, в усіх просторах",
     "other": "спільного бала цього тижня, в усіх просторах"
-  }
+  },
+  "Save the picture": "Зберегти картинку",
+  "Whose week?": "Чий тиждень?",
+  "Share your week": "Поділитися тижнем",
+  "Which week": "Який тиждень",
+  "Nothing marked for this week yet: {names}. Until then the picture can’t say when you’re all free.": "На цей тиждень ще нічого не позначено: {names}. Доти картинка не покаже, коли всі вільні.",
+  "You have something in the free time that the others can’t see. The picture doesn’t show it.": "У спільному вільному часі в тебе є щось, чого інші не бачать. На картинці цього немає.",
+  "Write a plan’s name on it": "Дописати назву плану",
+  "Nothing in this week yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.": "На цьому тижні ще нічого немає. Познач вільний і зайнятий час або додай план, і буде чим поділитися.",
+  "Our week": "Наш тиждень",
+  "Somebody’s busy": "Хтось зайнятий",
+  "A plan": "План",
+  "Early shifts": "Ранкові зміни",
+  "Day shifts": "Денні зміни",
+  "Late shifts": "Вечірні зміни",
+  "Night shifts": "Нічні зміни",
+  "24-hour shifts": "Зміни 24 год",
+  "Still free together": "І все одно вільні разом",
+  "Plans together": "Спільні плани",
+  "Our week, {dates}": "Наш тиждень, {dates}",
+  "Our week. When are you all free? {link}": "Наш тиждень. А коли ви всі вільні? {link}",
+  "Made on this phone. It doesn’t say who is busy, and shows a plan’s name only if you tap it.": "Зроблено на цьому телефоні. Не видає, хто саме зайнятий, а назву плану показує, лише якщо її торкнутися."
 }

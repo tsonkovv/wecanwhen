@@ -4088,5 +4088,26 @@
     "few": "společné body tento týden, ve všech prostorech",
     "many": "společného bodu tento týden, ve všech prostorech",
     "other": "společných bodů tento týden, ve všech prostorech"
-  }
+  },
+  "Save the picture": "Uložit obrázek",
+  "Whose week?": "Čí týden?",
+  "Share your week": "Sdílet týden",
+  "Which week": "Který týden",
+  "Nothing marked for this week yet: {names}. Until then the picture can’t say when you’re all free.": "Na tento týden zatím není nic označeno: {names}. Do té doby obrázek neukáže, kdy máte všichni volno.",
+  "You have something in the free time that the others can’t see. The picture doesn’t show it.": "Ve společném volnu máš něco, co ostatní nevidí. Na obrázku to není.",
+  "Write a plan’s name on it": "Napsat na něj název plánu",
+  "Nothing in this week yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.": "V tomto týdnu zatím nic není. Zakresli, kdy máš volno nebo něco máš, nebo přidej plán, a bude co sdílet.",
+  "Our week": "Náš týden",
+  "Somebody’s busy": "Někdo nemůže",
+  "A plan": "Plán",
+  "Early shifts": "Ranní směny",
+  "Day shifts": "Denní směny",
+  "Late shifts": "Odpolední směny",
+  "Night shifts": "Noční směny",
+  "24-hour shifts": "Směny 24 h",
+  "Still free together": "I tak volno spolu",
+  "Plans together": "Plány spolu",
+  "Our week, {dates}": "Náš týden, {dates}",
+  "Our week. When are you all free? {link}": "Náš týden. Kdy máte všichni volno vy? {link}",
+  "Made on this phone. It doesn’t say who is busy, and shows a plan’s name only if you tap it.": "Vytvořeno v tomto telefonu. Neprozradí, kdo kdy nemůže, a název plánu ukáže, jen když na něj klepneš."
 }

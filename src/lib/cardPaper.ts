@@ -121,7 +121,7 @@ export function stamp(ctx: CanvasRenderingContext2D, cx: number, cy: number, wor
   return { w, h };
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+export function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img);

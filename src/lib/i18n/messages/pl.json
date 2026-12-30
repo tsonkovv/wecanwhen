@@ -4088,5 +4088,26 @@
     "few": "wspólne punkty w tym tygodniu, we wszystkich przestrzeniach",
     "many": "wspólnych punktów w tym tygodniu, we wszystkich przestrzeniach",
     "other": "wspólnego punktu w tym tygodniu, we wszystkich przestrzeniach"
-  }
+  },
+  "Save the picture": "Zapisz obraz",
+  "Whose week?": "Czyj tydzień?",
+  "Share your week": "Udostępnij tydzień",
+  "Which week": "Który tydzień",
+  "Nothing marked for this week yet: {names}. Until then the picture can’t say when you’re all free.": "Brak zaznaczonych godzin w tym tygodniu: {names}. Bez nich obraz nie pokaże, kiedy wszyscy macie wolne.",
+  "You have something in the free time that the others can’t see. The picture doesn’t show it.": "W waszym wolnym czasie masz coś, czego inni nie widzą. Na obrazie tego nie ma.",
+  "Write a plan’s name on it": "Dopisz nazwę planu",
+  "Nothing in this week yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.": "W tym tygodniu nic jeszcze nie ma. Zaznacz, kiedy masz wolne lub zajęte, albo dodaj plan, a będzie co udostępnić.",
+  "Our week": "Nasz tydzień",
+  "Somebody’s busy": "Ktoś nie może",
+  "A plan": "Plan",
+  "Early shifts": "Ranne zmiany",
+  "Day shifts": "Dzienne zmiany",
+  "Late shifts": "Popołudniowe zmiany",
+  "Night shifts": "Nocne zmiany",
+  "24-hour shifts": "Zmiany 24 h",
+  "Still free together": "I tak wolni razem",
+  "Plans together": "Wspólne plany",
+  "Our week, {dates}": "Nasz tydzień, {dates}",
+  "Our week. When are you all free? {link}": "Nasz tydzień. A kiedy wy wszyscy macie wolne? {link}",
+  "Made on this phone. It doesn’t say who is busy, and shows a plan’s name only if you tap it.": "Zrobione na tym telefonie. Nie zdradza, kto kiedy nie może, a nazwę planu pokazuje tylko, gdy ją stukniesz."
 }

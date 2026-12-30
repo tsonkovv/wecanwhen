@@ -41,7 +41,10 @@ import { pausedDays } from "@/lib/lowDay";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
 import { offerPro } from "@/lib/proTriggers";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
+import { openWeekPicture } from "@/lib/shareCards";
 import { isLastOpen, usePauseTurn } from "@/lib/weekTogether";
+import { pictureSpaces } from "@/lib/weekPicture";
 
 /** Which screen of the minute is due today, or null; `ahead` = shared plans in the coming week (also used by the weekly card). */
 export function minuteFor(s: State, today: string, prefs: Prefs, justPaused = false) {
@@ -76,7 +79,8 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   useEffect(() => { if (step === "pick") countFunnelStep("sunday_shown"); }, [step]);
   // WCW-189: the minute landed on "This week has a plan"; the registry may offer Pro's next step.
   const setSpace = step === "set" ? (ahead[0]?.spaceId ?? null) : null;
-  useEffect(() => { if (step === "set") offerPro("sunday", setSpace, 1500); }, [step, setSpace]);
+  // With the picture of the week to share on it (WCW-262) that waits until the card is put away: it would open over the button.
+  useEffect(() => { if (step === "set" && !WEEK_PICTURE) offerPro("sunday", setSpace, 1500); }, [step, setSpace]);
   if (!step) return null;
 
   // The week it closes: this one on a Sunday, last week for whoever opens it later (shift workers).
@@ -100,7 +104,11 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const backLine = [weekLine, streakLine].filter(Boolean).join(" ");
   // On a Sunday the week to pause is the one that starts tomorrow, and the card above shows the one that ends today.
   const isNext = TOGETHER_SCORE && weekday === 0;
-  const done = () => { haptic("soft"); setPrefs({ sundayDone: today }); };
+  const done = () => {
+    haptic("soft");
+    setPrefs({ sundayDone: today });
+    if (step === "set" && WEEK_PICTURE) offerPro("sunday", setSpace, 1500);
+  };
   const next = step === "pick" ? nextSharedTime(s) : null;
   const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
   const spaceId = next?.space.id ?? (shared.length === 1 ? shared[0].id : undefined);
@@ -159,11 +167,14 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
               </>
             )}
             {step === "set" && (
-              <VStack gap={1} role="status">
-                <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 3 })}</Text>
-                <Text weight="semibold">{tr("This week has a plan")}</Text>
-                <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}{streakLine ? ` · ${streakLine}` : ""}</Text>
-              </VStack>
+              <>
+                <VStack gap={1} role="status">
+                  <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 3 })}</Text>
+                  <Text weight="semibold">{tr("This week has a plan")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}{streakLine ? ` · ${streakLine}` : ""}</Text>
+                </VStack>
+                {WEEK_PICTURE && pictureSpaces({ ...s, activeSpaceId: ahead[0].spaceId }).length > 0 && <HStack><Button variant="secondary" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(addDays(today, 1)), spaceId: ahead[0].spaceId }); }} /></HStack>}
+              </>
             )}
           </VStack>
           </Reflow>

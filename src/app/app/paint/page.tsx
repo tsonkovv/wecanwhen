@@ -63,7 +63,7 @@ export default function PaintPage() {
 
 function PaintRouter() {
   const q = useSearchParams();
-  return <PaintInner spaceId={q.get("space")} memberId={q.get("member")} openRotas={q.get("open") === "rota"} />;
+  return <PaintInner spaceId={q.get("space")} memberId={q.get("member")} openRotas={q.get("open") === "rota"} day={q.get("day")} />;
 }
 
 /** Who a stroke paints for: you in every space you're in, or one person in one space. Nobody who has joined: their days are theirs (WCW-252). */
@@ -87,14 +87,14 @@ const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–$
 const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
 const shortRange = (st: Stamp) => `${shortTime(st.from)}–${shortTime(st.to)}`;
 
-function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string | null; memberId: string | null; /** from Today's "Shifts": start on the rota list */ openRotas?: boolean }) {
+function PaintInner({ spaceId, memberId, openRotas = false, day }: { spaceId: string | null; memberId: string | null; /** from Today's "Shifts": start on the rota list */ openRotas?: boolean; /** opens on the month it is in */ day?: string | null }) {
   const s = useAppState()!;
   const prefs = usePrefs();
   const stamps = useStamps();
   const ws = weekStartDay(prefs);
   const today = todayISO();
   const [now] = useState(() => Date.now());
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [month, setMonth] = useState((day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : today).slice(0, 7));
   // The side the next month comes in from; none until one is turned.
   const [turned, setTurned] = useState<"end" | "start" | undefined>();
   const turn = (n: 1 | -1) => { setTurned(n > 0 ? "end" : "start"); setMonth(addMonths(month, n)); };

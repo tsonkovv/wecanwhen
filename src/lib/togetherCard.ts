@@ -5,6 +5,7 @@
  * the names as typed (or initials), the week with the shared blocks in lime and
  * where to find your own. Never shows anything the link doesn't already hold.
  */
+import { installBrowser } from "./domain/install";
 import { PARTS, daysOf, rankIdeas, sharedBlocks, verdict, type Together } from "./domain/together";
 import { dayMonth, isThisWeek, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
 import { formatLocale, msg, tr } from "./i18n";
@@ -224,6 +225,24 @@ export async function shareOrSave(file: File, text: string): Promise<"shared" | 
       if ((e as DOMException)?.name === "AbortError") return "cancelled";
     }
   }
+  return download(file);
+}
+
+/** Kept, not sent: an iPhone puts a picture among its photos only from its own share sheet, so there it goes alone; everything else downloads it. */
+export async function savePicture(file: File): Promise<"shared" | "saved" | "cancelled"> {
+  const isApple = installBrowser(navigator.userAgent, navigator.maxTouchPoints).startsWith("ios-");
+  if (isApple && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return "shared";
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return "cancelled";
+    }
+  }
+  return download(file);
+}
+
+function download(file: File): "saved" {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file);
   a.download = file.name;

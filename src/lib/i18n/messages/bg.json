@@ -3760,5 +3760,26 @@
   "points together this week, in all your spaces": {
     "one": "обща точка тази седмица, във всички пространства",
     "other": "общи точки тази седмица, във всички пространства"
-  }
+  },
+  "Save the picture": "Запази картинката",
+  "Whose week?": "Чия седмица?",
+  "Share your week": "Сподели седмицата",
+  "Which week": "Коя седмица",
+  "Nothing marked for this week yet: {names}. Until then the picture can’t say when you’re all free.": "Още няма отбелязано за тази седмица: {names}. Дотогава картинката не може да покаже кога всички сте свободни.",
+  "You have something in the free time that the others can’t see. The picture doesn’t show it.": "В общото свободно време имаш нещо, което другите не виждат. На картинката го няма.",
+  "Write a plan’s name on it": "Напиши името на план",
+  "Nothing in this week yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.": "Тази седмица още е празна. Отбележи кога имаш време и кога не, или добави план, и ще има какво да споделиш.",
+  "Our week": "Нашата седмица",
+  "Somebody’s busy": "Някой е зает",
+  "A plan": "План",
+  "Early shifts": "Ранни смени",
+  "Day shifts": "Дневни смени",
+  "Late shifts": "Късни смени",
+  "Night shifts": "Нощни смени",
+  "24-hour shifts": "Смени 24 ч",
+  "Still free together": "И пак свободни заедно",
+  "Plans together": "Планове заедно",
+  "Our week, {dates}": "Нашата седмица, {dates}",
+  "Our week. When are you all free? {link}": "Нашата седмица. А вие кога сте всички свободни? {link}",
+  "Made on this phone. It doesn’t say who is busy, and shows a plan’s name only if you tap it.": "Направено на този телефон. Не издава кой е зает, а името на план показва само ако го докоснеш."
 }
