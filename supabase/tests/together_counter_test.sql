@@ -122,6 +122,20 @@ insert into public.shopping_items (space_id, title, created_by, created_at, upda
 select pg_temp.check('week-4 retention counts only spaces with a change in days 21-27',
   (select sum(spaces) = 2 and sum(retained_week4) = 1 from private.space_retention));
 
+-- WCW-263: how far groups get on one link.
+set local role anon;
+select public.count_together_step('link_made');
+select public.count_together_step('link_made');
+select public.count_together_step('three_in');
+select public.count_together_step('four_in');
+select public.count_together_step('own_link');
+select pg_temp.fails('anon cannot read how groups do', $q$select * from private.group_links_weekly$q$);
+reset role;
+select pg_temp.check('groups per week: three answers per link made, own links per answer',
+  (select three_in = 1 and four_in = 1 and own_link = 1 and links_made >= 2 and three_answers_per_link = round(1::numeric / links_made, 4)
+      and own_links_per_answer = round(1::numeric / answered, 4)
+     from private.group_links_weekly where week = date_trunc('week', (now() at time zone 'utc')::date)::date));
+
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
     (select string_agg(n || '. ' || test, ' | ' order by n) from results);
