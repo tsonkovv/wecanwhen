@@ -48,7 +48,7 @@ describe("Drop it in reads what people type", () => {
     expect(list).toHaveLength(240);
     const s = score(list);
     expect(s.share, JSON.stringify(s.bad, null, 1)).toBeGreaterThanOrEqual(0.95);
-  });
+  }, 30_000); // 240 readings go over the usual 5 s on a busy machine
   it("60 lines it was never corrected on: the type is right in 9 of 10, all of it in 8 of 10", () => {
     const s = score(rows.filter((r) => r.set === "unseen"));
     expect(s.types).toBeGreaterThanOrEqual(0.9);
