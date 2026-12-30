@@ -109,7 +109,7 @@ export function logsSomething(prev: Lists, next: Lists): boolean {
 interface Stamped { createdAt?: number; by?: string; addedBy?: string; doneBy?: string; doneAt?: number; editedBy?: string; editedAt?: number }
 
 /** In the history, but nothing was put in the planner. */
-const TAKEN_OUT = ["removed", "cleared"];
+const TAKEN_OUT = ["removed", "cleared", "reopened"];
 
 /** Days that carry your name in the planner already, so the streak starts from what you did, on a second device too. */
 export function daysFound(s: { tasks: readonly Stamped[]; shopping: readonly Stamped[]; activity: readonly { by: string; at: number; action: string }[] }, me: string, dayOf: (ms: number) => string): string[] {

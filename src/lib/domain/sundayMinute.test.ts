@@ -1,3 +1,5 @@
+// Local time zone set before any Date is made: a week with a change of clocks in it.
+process.env.TZ = "Europe/Prague";
 import { describe, expect, it } from "vitest";
 import { plansAhead, sundayStep } from "./sundayMinute";
 
@@ -24,5 +26,12 @@ describe("Sunday minute", () => {
     const from = Date.UTC(2026, 11, 21);
     const plans = [{ spaceId: "s", start: from + 3600e3 }, { spaceId: "me", start: from }, { spaceId: "s", start: from + 8 * 86400e3 }];
     expect(plansAhead(plans, new Set(["s"]), from)).toHaveLength(1);
+  });
+  it("ends that week at midnight also when the clocks change in it", () => {
+    const from = new Date(2027, 2, 22).getTime(), monday = new Date(2027, 2, 29).getTime();
+    expect(plansAhead([{ spaceId: "s", start: monday }], new Set(["s"]), from)).toEqual([]);
+    expect(plansAhead([{ spaceId: "s", start: monday - 1000 }], new Set(["s"]), from)).toHaveLength(1);
+    const back = new Date(2027, 9, 25).getTime();
+    expect(plansAhead([{ spaceId: "s", start: new Date(2027, 9, 31, 23, 30).getTime() }], new Set(["s"]), back)).toHaveLength(1);
   });
 });

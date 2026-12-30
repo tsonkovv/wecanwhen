@@ -56,4 +56,11 @@ describe("dayLine: what today holds, under the greeting (WCW-226)", () => {
     const events = [plan("Dinner", at(24, 19), at(24, 20)), plan("Climbing", at(24, 17), at(24, 18), false, "crew")];
     expect(dayLine(state({ events, activeSpaceId: "home" }), today, now)).toBe(`Today at ${t(19)}: Dinner.`);
   });
+  it("leaves out what the card right under it shows, and says nothing rather than “nothing planned” (WCW-261)", () => {
+    const s = state({ events: [plan("Dinner", at(24, 19), at(24, 20)), plan("Dentist", at(24, 17), at(24, 18), false, "mine")], tasks: [todo("Bins", today)] });
+    const under = { plan: (e: { spaceId: string }) => e.spaceId === "home", task: () => true };
+    expect(dayLine(s, today, now, under)).toBe(`Today at ${t(17)}: Dentist.`);
+    expect(dayLine({ ...s, events: s.events.slice(0, 1) }, today, now, under)).toBeNull();
+    expect(dayLine({ ...s, events: [], tasks: [] , polls: [poll("mine", [ME])] }, today, now, under)).toBe("Nothing planned today.");
+  });
 });

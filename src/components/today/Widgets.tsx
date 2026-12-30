@@ -6,7 +6,7 @@
  */
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { nextTogether } from "@/lib/countdown";
 import { Countdown, NextRow } from "./Countdown";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -42,11 +42,13 @@ import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime, planIn } from "@/lib/plan";
-import { inScope, spaceById, ME, type State } from "@/lib/store";
+import { inScope, spaceById, ME, type State, type Task } from "@/lib/store";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
+import { takesTask } from "@/lib/dayRows";
+import { DayTogether, type DayCtx } from "./DayTogether";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineDays } from "./TimelineDays";
 import { TodayReminders } from "./TodayReminders";
@@ -58,7 +60,7 @@ import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
-export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean; /** The timeline is the one card Pro would unlock, so the way to Pro stands in it. */ proAsk: boolean }
+export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean; /** The timeline is the one card Pro would unlock, so the way to Pro stands in it. */ proAsk: boolean; /** "Today together" is on Today (WCW-261), so the lists leave it what is for today. */ day?: DayCtx }
 
 const Section = ({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) => (
   <VStack gap={3} as="section" aria-labelledby={`${id}-h`}>
@@ -166,9 +168,12 @@ function Tonight({ s, now }: WidgetCtx) {
   );
 }
 
-function Upcoming({ s, now, today }: WidgetCtx) {
-  const horizon = atLocal(addDays(today, 7), "00:00");
-  const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
+function Upcoming({ s, now, today, day }: WidgetCtx) {
+  const horizon = atLocal(addDays(today, 7), "00:00"), tomorrow = atLocal(addDays(today, 1), "00:00");
+  // What is on today stands above, in "Today together" or as the next plan (WCW-261): this begins after it.
+  const { left, isEmptied } = leftOver(inScope(s, s.events).filter((e) => e.end > now && e.start < horizon), (e) => !!day?.joined.has(e.spaceId) && e.start < tomorrow && e.rsvp?.[ME] !== "no");
+  const events = left.sort((a, b) => a.start - b.start).slice(0, 5);
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="up" title={tr("Coming up")} action={events.length ? <Button variant="ghost" label={tr("Calendar")} href="/app/calendar" /> : undefined}>
       {events.length === 0 ? (
@@ -230,14 +235,31 @@ function useStillToDo<T extends { id: string; done: boolean }>(items: T[]): T[] 
   return drawn(items, waiting).filter((x) => !sitsDone(x, waiting));
 }
 
-function Tasks({ s, today, choresShown, remindersShown }: WidgetCtx) {
+/** What of a list is left for its own card, and whether "Today together" took all there was (WCW-261): then the card has nothing to say. */
+function leftOver<T>(items: T[], isTaken: (x: T) => boolean): { left: T[]; isEmptied: boolean } {
+  const left = items.filter((x) => !isTaken(x));
+  return { left, isEmptied: !left.length && items.length > 0 };
+}
+/** A card with nothing left to say isn't there when Today opens. One you are adding things in doesn't go away under your thumb. */
+function useStaysPut(isEmptied: boolean, space: string | null | undefined): boolean {
+  const [was, setWas] = useState({ space, isShown: !isEmptied });
+  if (was.space !== space) setWas({ space, isShown: !isEmptied });
+  else if (!isEmptied && !was.isShown) setWas({ space, isShown: true });
+  return !isEmptied || (was.space === space && was.isShown);
+}
+const inDay = ({ day, today }: WidgetCtx) => (t: Task) => !!day && takesTask(t, day.joined, today, day.takes);
+
+function Tasks(ctx: WidgetCtx) {
+  const { s, today, choresShown, remindersShown } = ctx;
   const add = useAdd();
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
   const glide = useGlide();
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
   // A long-term reminder has its own card, and rests until its time (WCW-224).
-  const tasks = useStillToDo(inScope(s, s.tasks)).filter((t) => (remindOf(t) ? !remindersShown && !resting(t, today) : !(choresShown && isRepeat(t.repeat)))).sort(bySoonest).slice(0, 5);
+  const { left, isEmptied } = leftOver(useStillToDo(inScope(s, s.tasks)).filter((t) => (remindOf(t) ? !remindersShown && !resting(t, today) : !(choresShown && isRepeat(t.repeat)))), inDay(ctx));
+  const tasks = left.sort(bySoonest).slice(0, 5);
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="task" title={tr("Tasks")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={tasks.length ? "list" : "empty"}>
@@ -251,12 +273,15 @@ function Tasks({ s, today, choresShown, remindersShown }: WidgetCtx) {
   );
 }
 
-function Chores({ s }: WidgetCtx) {
+function Chores(ctx: WidgetCtx) {
+  const { s } = ctx;
   const add = useAdd();
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
   const glide = useGlide();
-  const chores = useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat) && !remindOf(t)).sort(bySoonest).slice(0, 6);
+  const { left, isEmptied } = leftOver(useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat) && !remindOf(t)), inDay(ctx));
+  const chores = left.sort(bySoonest).slice(0, 6);
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="chore" title={tr("Chores")} action={chores.length ? <Button variant="ghost" label={tr("Add chore")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={chores.length ? "list" : "empty"}>
@@ -270,12 +295,13 @@ function Chores({ s }: WidgetCtx) {
   );
 }
 
-function Shopping({ s }: WidgetCtx) {
+function Shopping({ s, day }: WidgetCtx) {
   const add = useAdd();
   const row = useShopRows(s);
   const menu = useShopMenu();
   const glide = useGlide();
-  const shopping = useStillToDo(inScope(s, s.shopping));
+  const { left: shopping, isEmptied } = leftOver(useStillToDo(inScope(s, s.shopping)), (x) => !!day?.joined.has(x.spaceId));
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="shop" title={tr("Shopping")} action={shopping.length ? <Button variant="ghost" label={tr("Add items")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
       <Swap id={shopping.length === 0 ? "empty" : shopping.length <= 4 ? "list" : "count"}>
@@ -421,6 +447,7 @@ function Timeline({ s, now, today, proAsk }: WidgetCtx) {
 
 const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   next: (c) => <NextTime {...c} />,
+  day: (c) => c.day && <DayTogether s={c.s} now={c.now} today={c.today} day={c.day} />,
   tonight: (c) => <Tonight {...c} />,
   upcoming: (c) => <Upcoming {...c} />,
   polls: (c) => <Polls {...c} />,

@@ -2947,7 +2947,7 @@
   "{amount} ahead": "{amount} напред",
   "{amount} to even out": "{amount} за изравняване",
   "Even out now, if you like": "Изравнете сега, ако искате",
-  "Add what it cost": "Добави колко струваше",
+  "Add what it cost": "Добави разхода",
   "“{title}” is your treat": "Ти черпиш: „{title}“",
   "My treat": "Аз черпя",
   "A gift: it stays out of the balance.": "Подарък: не влиза в сметките.",
@@ -3697,5 +3697,68 @@
   "{n} tasks moved": {
     "one": "{n} задача е преместена",
     "other": "{n} задачи са преместени"
+  },
+  "Today together": "Днес заедно",
+  "Show the score on Today": "Показвай точките в Днес",
+  "Off hides the number and the days. What to tick off stays.": "Ако е изключено, числото и дните се скриват. Това за отмятане остава.",
+  "It happened: {title}": "Случи се: {title}",
+  "This week is paused": "Тази седмица е на пауза",
+  "A new week": "Нова седмица",
+  "Your weeks in a row wait for you.": "Седмиците поред те чакат.",
+  "Tick things off together and your week fills up.": "Отмятайте заедно и седмицата ви ще се напълни.",
+  "Open your week together": "Отвори общата ви седмица",
+  "Pause next week": "Пауза следващата седмица",
+  "Next week is paused": "Следващата седмица е на пауза",
+  "A plan that happened": "План, който се случи",
+  "A task or a chore ticked off": "Отметната задача или домакинска работа",
+  "Answer": "Отговори",
+  "Take the answer back": "Оттегли отговора",
+  "Your week together": "Общата ви седмица",
+  "Only for you: what you all tick off still counts for the others.": "Само за теб: на другите продължава да се брои всичко, което отмятате.",
+  "Every Monday starts a new week.": "Всеки понеделник започва нова седмица.",
+  "How it counts": "Как се брои",
+  "Something bought, up to {n} a day": "Нещо купено, до {n} на ден",
+  "Something bought, up to {n} a day in each space": "Нещо купено, до {n} на ден във всяко пространство",
+  "Nothing is ever taken away. A plan that moved counts once it happens.": "Нищо никога не се отнема. Преместен план се брои, когато се случи.",
+  "Did it happen?": "Случи ли се?",
+  "Weeks in a row": "Седмици поред",
+  "A week counts when one plan together happened. A quiet week is covered once.": "Седмицата се брои, когато се случи един общ план. Една спокойна седмица не прекъсва серията.",
+  "Carry on this week": "Продължи тази седмица",
+  "Tap the top of “Today together” to see how it counts, change what you said about a plan, or pause a week.": "Докосни горе картата „Днес заедно“: ще видиш как се броят точките, ще промениш отговора си за план или ще сложиш седмица на пауза.",
+  "Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up.": "Всеки ден със запис допечатва още малко от следващата марка. Докосни серията си в профила, за да видиш всички марки и почивните дни, които имаш в запас.",
+  "What’s shared today to tick off, and your week’s points": "Какво да отметнете днес заедно и точките ви за седмицата",
+  "{n} points": {
+    "one": "{n} точка",
+    "other": "{n} точки"
+  },
+  "Last week: {n} points": {
+    "one": "Миналата седмица: {n} точка",
+    "other": "Миналата седмица: {n} точки"
+  },
+  "Last week: {n} points together.": {
+    "one": "Миналата седмица: {n} обща точка.",
+    "other": "Миналата седмица: {n} общи точки."
+  },
+  "Last week: {n} plans kept.": {
+    "one": "Миналата седмица: {n} спазен план.",
+    "other": "Миналата седмица: {n} спазени плана."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "Миналата седмица нямаше спазен план, затова серията ти изчака. Спази един тази седмица и тя продължава.",
+  "No plan was kept last week, so your streak waited.": "Миналата седмица нямаше спазен план, затова серията ти изчака.",
+  "This week: {n} points together.": {
+    "one": "Тази седмица: {n} обща точка.",
+    "other": "Тази седмица: {n} общи точки."
+  },
+  "{n} weeks in a row": {
+    "one": "{n} седмица поред",
+    "other": "{n} седмици поред"
+  },
+  "points together this week": {
+    "one": "обща точка тази седмица",
+    "other": "общи точки тази седмица"
+  },
+  "points together this week, in all your spaces": {
+    "one": "обща точка тази седмица, във всички пространства",
+    "other": "общи точки тази седмица, във всички пространства"
   }
 }

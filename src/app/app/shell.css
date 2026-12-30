@@ -386,6 +386,7 @@
   .shell .astryx-switch-thumb[data-checked] { background-color: var(--color-on-accent); }
 
   .btn-wrap .nobr { white-space: nowrap; }
+  .row-title.is-long { min-width: 0; overflow-wrap: anywhere; } /* a link as a title goes on below, not under the menu */
   .astryx-button.wrap-label { height: auto; min-height: 44px; }
   .astryx-button.wrap-label * { white-space: normal; text-overflow: clip; overflow: visible; text-wrap: balance; }
   /* Three answers on one line of a small phone; where the words are longer the third goes below, whole (WCW-252). */

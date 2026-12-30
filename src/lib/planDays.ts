@@ -3,19 +3,19 @@
  * week it left never counts against a streak. Ids and days only, on this device only, never synced or sent.
  */
 import { isoFromMs, startOfWeek } from "./dates";
-import { sameWeek, weeksAgo } from "./domain/kept";
+import { RUN_WEEKS, sameWeek, weeksAgo } from "./domain/kept";
 import type { State } from "./store";
 
-const KEY = "wcw-plan-days";
-/** Weeks a plan is remembered after its last day: as long as the answers to "Did it happen?". */
-const KEEP = 26;
+export const PLAN_DAYS = "wcw-plan-days";
+/** Weeks a plan is remembered after its last day: as long as a run is counted. */
+const KEEP = RUN_WEEKS;
 /** By plan, the day it stands at now last. */
 type Days = Record<string, string[]>;
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 function load(): Days {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const v: unknown = JSON.parse(localStorage.getItem(PLAN_DAYS) ?? "null");
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     return Object.fromEntries(Object.entries(v).flatMap(([id, days]) => { const ok = Array.isArray(days) ? days.filter(isDay) : []; return ok.length ? [[id, ok]] : []; }));
   } catch { return {}; }
@@ -32,10 +32,10 @@ export function notePlanDays(s: Pick<State, "spaces" | "events">, today: string)
   }
   const raw = JSON.stringify(now);
   if (raw === JSON.stringify(was)) return;
-  try { localStorage.setItem(KEY, raw); } catch { /* blocked storage: the week then counts as it did */ }
+  try { localStorage.setItem(PLAN_DAYS, raw); } catch { /* blocked storage: the week then counts as it did */ }
 }
 /** A day of every week that a plan has left. */
 export const leftDays = (): string[] => Object.values(load()).flatMap((days) => days.slice(0, -1));
 export function forgetPlanDays() {
-  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  try { localStorage.removeItem(PLAN_DAYS); } catch { /* nothing kept */ }
 }

@@ -31,7 +31,8 @@ async function run(b, opts, tag) {
   await card.waitFor();
   const t = await card.innerText();
   ok(/December together/.test(t), `${tag}: last month's recap on Today`);
-  ok(/3 plans together/.test(t) && /2 kept/.test(t) && /6 h of time together/.test(t) , `${tag}: plans, kept, hours (${t.replace(/\n/g, ' ')})`);
+  // The walk was moved: that evening wasn't time together (WCW-261).
+  ok(/3 plans together/.test(t) && /2 kept/.test(t) && /4 h of time together/.test(t) , `${tag}: plans, kept, hours (${t.replace(/\n/g, ' ')})`);
   ok(!/Dinner|Cinema|Walk/.test(t), `${tag}: no plan titles in the recap`);
   // Simplify item 7 (WCW-185): one weekly card. 3 Jan is a Sunday, so the minute waits for the next visit.
   ok(!(await p.getByTestId('sunday-minute').count()) && !(await p.getByTestId('kept-prompt').count()), `${tag}: one weekly card on Today, not three`);

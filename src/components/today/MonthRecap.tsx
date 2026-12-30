@@ -20,8 +20,9 @@ import { Tile } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { fmtHours } from "@/lib/dates";
 import { monthRecap, recapMonthFor, type MonthRecap as Recap } from "@/lib/domain/kept";
-import { loadKept } from "@/lib/kept";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { pausedDays } from "@/lib/lowDay";
+import { keptLog } from "@/lib/planAnswer";
 import { recapCardFile } from "@/lib/pollCard";
 import { shareOrSave } from "@/lib/togetherCard";
 import { haptic } from "@/lib/prefs";
@@ -40,9 +41,16 @@ function rowsOf(r: Recap) {
   return [
     { big: String(r.plans), label: trn(r.plans, "plan together", "plans together") },
     { big: String(r.kept), label: trn(r.kept, "kept", "kept") },
-    { big: fmtHours(r.hours * 3_600_000), label: tr("of time together") },
+    ...(r.hours > 0 ? [{ big: fmtHours(r.hours * 3_600_000), label: tr("of time together") }] : []), // whole days have no hours
     ...(r.streak >= 2 ? [{ big: String(r.streak), label: trn(r.streak, "week in a row", "weeks in a row") }] : []),
   ];
+}
+
+/** A month in numbers. All-day entries are no plans of their own, unless somebody said that one happened; one I couldn't come to is not mine (WCW-261). */
+function recapOf(s: State, month: string): Recap {
+  const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
+  const log = keptLog(s);
+  return monthRecap(s.events.filter((e) => (TOGETHER_SCORE ? (!e.allDay || log[e.id]?.a === "kept") && e.rsvp?.[ME] !== "no" : !e.allDay)), shared, log, month, pausedDays(log, s));
 }
 
 /** Last month's recap when it is due and not seen on this device, or null (also used by the weekly card). */
@@ -50,8 +58,7 @@ export function recapFor(s: State, today: string): Recap | null {
   const month = recapMonthFor(today);
   if (!month) return null;
   try { if (localStorage.getItem(SEEN) === month) return null; } catch {}
-  const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
-  const log = loadKept(), r = monthRecap(s.events.filter((e) => !e.allDay), shared, log, month, pausedDays(log));
+  const r = recapOf(s, month);
   return r.plans > 0 ? r : null;
 }
 
@@ -62,10 +69,13 @@ export function MonthRecap(props: { s: State; today: string }) {
 /** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
 function useCard({ s, today }: { s: State; today: string }) {
   const showToast = useToast();
-  const [recap] = useState(() => recapFor(s, today));
+  // Decided once; the numbers follow what is said about its plans meanwhile.
+  const [month] = useState(() => recapFor(s, today)?.month);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!recap || gone) return null;
+  if (!month || gone) return null;
+  const recap = recapOf(s, month);
+  if (!recap.plans) return null;
   const title = tr("Your {month} together", { month: monthName(recap.month) });
   const rows = rowsOf(recap);
 

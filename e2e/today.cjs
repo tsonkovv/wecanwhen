@@ -38,13 +38,15 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   });
   await p.reload();
   await p.waitForSelector('main .today-widget');
-  await p.getByTestId('log-streak').waitFor();
-  const at = await p.evaluate(() => Object.fromEntries([['next', '[data-widget="next"]'], ['days', '[data-widget="shifts"]'], ['streak', '[data-testid="log-streak"]'], ['chores', '[data-widget="chores"]'], ['ideas', '[data-testid="remind-start"]']].map(([k, q]) => [k, Math.round(document.querySelector('main ' + q).getBoundingClientRect().top + scrollY)])));
+  // With "Today together" switched on (WCW-261) its card stands under what comes next, and the days in a row are on You.
+  const DAY = first.includes('day');
+  await p.getByTestId(DAY ? 'day-together' : 'log-streak').waitFor();
+  const at = await p.evaluate((DAY) => Object.fromEntries([['next', '[data-widget="next"]'], ['days', '[data-widget="shifts"]'], ['streak', DAY ? '[data-widget="day"]' : '[data-testid="log-streak"]'], ['chores', '[data-widget="chores"]'], ['ideas', '[data-testid="remind-start"]']].map(([k, q]) => [k, Math.round(document.querySelector('main ' + q).getBoundingClientRect().top + scrollY)])), DAY);
   const lastCard = await p.evaluate(() => Math.max(...[...document.querySelectorAll('main .today-widget')].map((e) => e.getBoundingClientRect().top + scrollY)));
-  ok(at.next < at.days && at.days < at.streak && at.streak < at.chores && at.ideas > lastCard, `the streak stands under your days, the ideas after every card ${JSON.stringify(at)}`);
+  ok(at.next < at.days && at.days < at.chores && (DAY ? at.next < at.streak && at.streak < at.days : at.days < at.streak && at.streak < at.chores) && at.ideas > lastCard, `${DAY ? 'today together stands under what comes next' : 'the streak stands under your days'}, the ideas after every card ${JSON.stringify(at)}`);
 
   // Timeline (WCW-066): second card, your week over a strip that swipes sideways and opens near now.
-  ok(first[1] === 'shifts', 'the Timeline sits under the next shared time');
+  ok(first[DAY ? 2 : 1] === 'shifts', 'the Timeline sits under the next shared time');
   ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the card is called Timeline');
   ok(await p.locator('.today-widget[data-widget="shifts"]').getByRole('link', { name: 'Paint my days' }).isVisible(), 'its action is Paint my days');
   ok(await p.locator('.today-widget[data-widget="shifts"] .week-strip').isVisible(), 'your week sits on top of the Timeline');

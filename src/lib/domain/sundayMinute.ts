@@ -23,6 +23,6 @@ export function sundayStep(o: { today: string; weekday: number; pref: boolean | 
 
 /** Plans in shared spaces from tomorrow (Monday) through the next Sunday. */
 export function plansAhead<P extends { spaceId: string; start: number }>(plans: P[], shared: Set<string>, from: number, days = 7): P[] {
-  const to = from + days * 86_400_000;
+  const to = new Date(from).setDate(new Date(from).getDate() + days); // days of the calendar: one of them may have 23 hours
   return plans.filter((p) => shared.has(p.spaceId) && p.start >= from && p.start < to).sort((a, b) => a.start - b.start);
 }

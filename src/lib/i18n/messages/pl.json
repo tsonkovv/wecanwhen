@@ -3187,7 +3187,7 @@
   "{amount} ahead": "{amount} do przodu",
   "{amount} to even out": "{amount} do wyrównania",
   "Even out now, if you like": "Wyrównajcie teraz, jeśli chcecie",
-  "Add what it cost": "Dodaj, ile to kosztowało",
+  "Add what it cost": "Dodaj koszt",
   "“{title}” is your treat": "Ty stawiasz: „{title}”",
   "My treat": "Ja stawiam",
   "A gift: it stays out of the balance.": "Prezent: nie wchodzi do rozliczeń.",
@@ -3789,7 +3789,7 @@
   "Only {name} can mark these days": "Te dni może zaznaczyć tylko {name}",
   "When are you free? Mark your days in WeCanWhen so we can find time together.": "Kiedy masz wolne? Zaznacz swoje dni w WeCanWhen, żebyśmy znaleźli wspólny czas.",
   "Some days aren’t marked yet. Unknown never counts as free.": "Niektóre dni nie są jeszcze zaznaczone. Nieznane nigdy nie liczy się jako wolne.",
-  "No answer yet": "Jeszcze bez odpowiedzi",
+  "No answer yet": "Bez odpowiedzi",
   "The {n} hours after a night shift are left out for sleep, so they are never offered as time together.": {
     "one": "Po nocnej zmianie zostawiamy {n} godzinę na sen, więc nigdy nie jest proponowana jako wspólny czas.",
     "few": "Po nocnej zmianie zostawiamy {n} godziny na sen, więc nigdy nie są proponowane jako wspólny czas.",
@@ -4009,5 +4009,84 @@
     "few": "Przeniesiono {n} zadania",
     "many": "Przeniesiono {n} zadań",
     "other": "Przeniesiono {n} zadania"
+  },
+  "Today together": "Dziś razem",
+  "Show the score on Today": "Pokazuj punkty na ekranie Dziś",
+  "Off hides the number and the days. What to tick off stays.": "Wyłączenie ukrywa liczbę i dni. To, co do odhaczenia, zostaje.",
+  "It happened: {title}": "Udało się: {title}",
+  "This week is paused": "W tym tygodniu przerwa",
+  "A new week": "Nowy tydzień",
+  "Your weeks in a row wait for you.": "Tygodnie z rzędu na ciebie poczekają.",
+  "Tick things off together and your week fills up.": "Odhaczajcie razem, a wasz tydzień się zapełni.",
+  "Open your week together": "Otwórz wasz wspólny tydzień",
+  "Pause next week": "Przerwa w przyszłym tygodniu",
+  "Next week is paused": "W przyszłym tygodniu przerwa",
+  "A plan that happened": "Plan, który się udał",
+  "A task or a chore ticked off": "Odhaczone zadanie lub obowiązek",
+  "Answer": "Odpowiedz",
+  "Take the answer back": "Cofnij odpowiedź",
+  "Your week together": "Wasz wspólny tydzień",
+  "Only for you: what you all tick off still counts for the others.": "Tylko dla ciebie: innym nadal liczy się wszystko, co razem odhaczacie.",
+  "Every Monday starts a new week.": "W każdy poniedziałek zaczyna się nowy tydzień.",
+  "How it counts": "Jak to się liczy",
+  "Something bought, up to {n} a day": "Coś kupionego, najwyżej {n} dziennie",
+  "Something bought, up to {n} a day in each space": "Coś kupionego, w każdej przestrzeni najwyżej {n} dziennie",
+  "Nothing is ever taken away. A plan that moved counts once it happens.": "Nic nigdy nie jest odejmowane. Przełożony plan liczy się, gdy się uda.",
+  "Did it happen?": "Udało się?",
+  "Weeks in a row": "Tygodnie z rzędu",
+  "A week counts when one plan together happened. A quiet week is covered once.": "Tydzień się liczy, gdy uda się jeden wspólny plan. Jeden spokojny tydzień nie przerywa serii.",
+  "Carry on this week": "Kontynuuj w tym tygodniu",
+  "Tap the top of “Today together” to see how it counts, change what you said about a plan, or pause a week.": "Stuknij górę karty „Dziś razem”: zobaczysz, jak liczą się punkty, zmienisz odpowiedź o planie albo zrobisz tydzień przerwy.",
+  "Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up.": "Każdy dzień z wpisem dodrukowuje kawałek następnego znaczka. Stuknij swoją serię w profilu, by zobaczyć wszystkie i dni wolne, które masz w zapasie.",
+  "What’s shared today to tick off, and your week’s points": "Co dziś razem odhaczyć i wasze punkty za tydzień",
+  "{n} points": {
+    "one": "{n} punkt",
+    "few": "{n} punkty",
+    "many": "{n} punktów",
+    "other": "{n} punktu"
+  },
+  "Last week: {n} points": {
+    "one": "Poprzedni tydzień: {n} punkt",
+    "few": "Poprzedni tydzień: {n} punkty",
+    "many": "Poprzedni tydzień: {n} punktów",
+    "other": "Poprzedni tydzień: {n} punktu"
+  },
+  "Last week: {n} points together.": {
+    "one": "Poprzedni tydzień: {n} wspólny punkt.",
+    "few": "Poprzedni tydzień: {n} wspólne punkty.",
+    "many": "Poprzedni tydzień: {n} wspólnych punktów.",
+    "other": "Poprzedni tydzień: {n} wspólnego punktu."
+  },
+  "Last week: {n} plans kept.": {
+    "one": "W zeszłym tygodniu: {n} plan dotrzymany.",
+    "few": "W zeszłym tygodniu: {n} plany dotrzymane.",
+    "many": "W zeszłym tygodniu: {n} planów dotrzymanych.",
+    "other": "W zeszłym tygodniu: {n} planu dotrzymanego."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "W zeszłym tygodniu żaden plan nie doszedł do skutku, więc twoja seria poczekała. Dotrzymaj w tym tygodniu jednego, a pójdzie dalej.",
+  "No plan was kept last week, so your streak waited.": "W zeszłym tygodniu żaden plan nie doszedł do skutku, więc twoja seria poczekała.",
+  "This week: {n} points together.": {
+    "one": "Ten tydzień: {n} wspólny punkt.",
+    "few": "Ten tydzień: {n} wspólne punkty.",
+    "many": "Ten tydzień: {n} wspólnych punktów.",
+    "other": "Ten tydzień: {n} wspólnego punktu."
+  },
+  "{n} weeks in a row": {
+    "one": "{n} tydzień z rzędu",
+    "few": "{n} tygodnie z rzędu",
+    "many": "{n} tygodni z rzędu",
+    "other": "{n} tygodnia z rzędu"
+  },
+  "points together this week": {
+    "one": "wspólny punkt w tym tygodniu",
+    "few": "wspólne punkty w tym tygodniu",
+    "many": "wspólnych punktów w tym tygodniu",
+    "other": "wspólnego punktu w tym tygodniu"
+  },
+  "points together this week, in all your spaces": {
+    "one": "wspólny punkt w tym tygodniu, we wszystkich przestrzeniach",
+    "few": "wspólne punkty w tym tygodniu, we wszystkich przestrzeniach",
+    "many": "wspólnych punktów w tym tygodniu, we wszystkich przestrzeniach",
+    "other": "wspólnego punktu w tym tygodniu, we wszystkich przestrzeniach"
   }
 }

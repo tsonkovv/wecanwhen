@@ -10,15 +10,19 @@
  */
 
 import type { CardLayout } from "./cardLayout";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 
-export const WIDGETS = [
-  "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "budget", "reminders",
+const ALL = [
+  "next", "day", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "budget", "reminders",
 ] as const;
-export type Widget = (typeof WIDGETS)[number];
+export type Widget = (typeof ALL)[number];
+/** "Today together" (WCW-261) is there with its switch only. */
+export const WIDGETS: readonly Widget[] = TOGETHER_SCORE ? ALL : ALL.filter((w) => w !== "day");
 
 export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   next: { label: msg("Next shared time"), hint: msg("Your next confirmed time together") },
+  day: { label: msg("Today together"), hint: msg("What’s shared today to tick off, and your week’s points") },
   tonight: { label: msg("Who’s free tonight"), hint: msg("Who has marked this evening free") },
   upcoming: { label: msg("Coming up this week"), hint: msg("Plans for the next seven days") },
   polls: { label: msg("Polls to decide"), hint: msg("Votes waiting for you or a final pick") },
@@ -38,13 +42,16 @@ export type TodayLayout = CardLayout<Widget>;
 /** Which default to start from. "none" = no shared space yet. */
 export type LayoutKind = "couple" | "household" | "friends" | "none";
 
-const D = (show: Widget[]): TodayLayout => ({ order: [...show, ...WIDGETS.filter((w) => !show.includes(w))], hidden: WIDGETS.filter((w) => !show.includes(w)) });
+const D = (cards: Widget[]): TodayLayout => {
+  const show = cards.filter((w) => WIDGETS.includes(w)), hidden = WIDGETS.filter((w) => !show.includes(w));
+  return { order: [...show, ...hidden], hidden };
+};
 
 export const DEFAULT_LAYOUTS: Record<LayoutKind, TodayLayout> = {
-  couple: D(["next", "shifts", "reminders", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping", "balances"]),
-  household: D(["next", "shifts", "reminders", "chores", "shopping", "budget", "photos", "tasks", "upcoming", "balances"]),
-  friends: D(["next", "shifts", "reminders", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
-  none: D(["next", "shifts", "reminders", "together", "upcoming", "tasks", "shopping", "balances"]),
+  couple: D(["next", "day", "shifts", "reminders", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping", "balances"]),
+  household: D(["next", "day", "shifts", "reminders", "chores", "shopping", "budget", "photos", "tasks", "upcoming", "balances"]),
+  friends: D(["next", "day", "shifts", "reminders", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
+  none: D(["next", "day", "shifts", "reminders", "together", "upcoming", "tasks", "shopping", "balances"]),
 };
 
 /** couple → couple; household and family → household; friends, travel and custom → friends. */
@@ -74,6 +81,9 @@ export function dominantKind(spaces: { id: string; kind: string; createdAt: numb
 /** New cards that start shown in a Today someone already arranged, placed after the first of these cards found. */
 const SHOWN_WHEN_NEW: Partial<Record<Widget, readonly Widget[]>> = { budget: ["shifts", "next"], reminders: ["shifts", "next"] };
 
+/** The cards whose rows for today "Today together" shows instead. */
+const TAKES: readonly Widget[] = ["tasks", "chores", "shopping"];
+
 const isWidget = (v: unknown): v is Widget => WIDGETS.includes(v as Widget);
 
 /** Repair a stored layout: unknown ids dropped, duplicates removed, new widgets appended hidden. */
@@ -93,6 +103,13 @@ export function parseLayout(v: unknown): TodayLayout | null {
   }
   for (const w of WIDGETS) {
     if (order.includes(w)) continue;
+    if (w === "day") {
+      // Where the rows it takes over used to stand, or under the next time together, whichever comes first.
+      const at = order.findIndex((x) => !hidden.has(x) && (x === "next" || TAKES.includes(x)));
+      order.splice(at < 0 ? order.length : order[at] === "next" ? at + 1 : at, 0, w);
+      if (at < 0) hidden.add(w);
+      continue;
+    }
     // A new card meant for most Todays joins an arranged Today shown, after its anchor card.
     const after = SHOWN_WHEN_NEW[w];
     if (after) {
@@ -115,8 +132,8 @@ export function effectiveLayout(saved: TodayLayout | null, kind: LayoutKind, leg
   let d = DEFAULT_LAYOUTS[kind];
   // Shift and night workers see their own week right under the next shared time.
   if (work === "shifts" || work === "nights") {
-    const rest = d.order.filter((w) => w !== "next" && w !== "shifts");
-    d = { order: ["next", "shifts", ...rest], hidden: d.hidden.filter((w) => w !== "shifts") };
+    const first = (["next", "day", "shifts"] as const).filter((w) => WIDGETS.includes(w));
+    d = { order: [...first, ...d.order.filter((w) => !first.some((x) => x === w))], hidden: d.hidden.filter((w) => w !== "shifts") };
   }
   const hidden = [...new Set([...d.hidden.filter((w) => !open.includes(w)), ...legacyHidden.filter(isWidget)])];
   return { order: d.order, hidden: d.order.filter((w) => hidden.includes(w)) };
