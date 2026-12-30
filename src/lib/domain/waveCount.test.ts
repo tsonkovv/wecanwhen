@@ -11,8 +11,8 @@ describe("Wave 1 counts (WCW-259)", () => {
       expect(eventOfStep(s)).toBeNull();
     }
   });
-  it("wait for the founder's yes to the sentence on the privacy page, which follows the same switch", () => {
-    expect(WAVE1_COUNT_ON).toBe(false);
+  it("are on together with their sentence on the privacy page, which follows the same switch", () => {
+    expect(WAVE1_COUNT_ON).toBe(true);
     expect(readFileSync("src/app/privacy/page.tsx", "utf8")).toContain("FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (");
   });
 });

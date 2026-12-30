@@ -3949,5 +3949,8 @@
   "Can’t answer yet: {names}": "Na razie bez dostępu: {names}",
   "Starting on": "Początek",
   "What should be on the list?": "Co kupić?",
-  "“{title}”: {answer}. {name} will see it.": "„{title}”: {answer}. {name} to zobaczy."
+  "“{title}”: {answer}. {name} will see it.": "„{title}”: {answer}. {name} to zobaczy.",
+  "Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.": "Stuknij Dodaj i napisz jeden wiersz: „Pizza w piątek?”, „mleko” albo „czynsz 2500”. Sprawdź kartę i ją dodaj.",
+  "One tap to answer": "Odpowiedź jednym stuknięciem",
+  "Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.": "Zapytaj o plan, zadanie, zakupy albo koszt. Inni odpowiadają na ekranie Dziś: Tak, Zmień albo Nie."
 }

@@ -1,5 +1,6 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 import type { InstallBrowser } from "./domain/install";
+import { DROP_IT_IN } from "./domain/dropFlag";
 import { msg } from "./i18n/msg";
 
 /**
@@ -110,6 +111,15 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  * translation in the language files is used when there is one; new notes may stay English.
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  ...(DROP_IT_IN
+    ? [{
+        version: "0.8.0",
+        highlights: [
+          { target: "add", title: msg("Type it the way you’d say it"), body: msg("Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.") },
+          { target: "nav-today", title: msg("One tap to answer"), body: msg("Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.") },
+        ],
+      }]
+    : []),
   {
     version: "0.7.4",
     highlights: [

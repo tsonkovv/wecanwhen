@@ -3949,5 +3949,8 @@
   "Can’t answer yet: {names}": "Поки без доступу: {names}",
   "Starting on": "Початок",
   "What should be on the list?": "Що купити?",
-  "“{title}”: {answer}. {name} will see it.": "«{title}»: {answer}. {name} це побачить."
+  "“{title}”: {answer}. {name} will see it.": "«{title}»: {answer}. {name} це побачить.",
+  "Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.": "Торкнися «Додати» й напиши один рядок: «Піца 19:00?», «молоко» або «оренда 4500». Переглянь картку й додай її.",
+  "One tap to answer": "Відповідь одним дотиком",
+  "Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.": "Запитай про план, справу, покупки чи витрату. Інші відповідають на екрані «Сьогодні»: Так, Змінити або Ні."
 }
