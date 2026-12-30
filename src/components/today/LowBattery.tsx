@@ -30,7 +30,7 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import { addDays, atLocal, fmtDateShort, fmtTime, fmtTimeRange, isoFromMs } from "@/lib/dates";
 import { viewOf } from "@/lib/domain/asks";
 import { namesOf, whenText, whyText } from "@/lib/dropText";
-import { tr, trn } from "@/lib/i18n";
+import { capital, tr, trn } from "@/lib/i18n";
 import { logOwner } from "@/lib/logWatch";
 import { goesTo, hasMore, lighterDay, makeLighter, planWord, putBack, suggested, type Choice, type LightPlan, type LightTask, type LowDay, type PlanChoice } from "@/lib/lowBattery";
 import { dropLow, noteLow, useLowDay } from "@/lib/lowDay";
@@ -53,7 +53,7 @@ function Battery({ level }: { level: number }) {
 }
 
 const oneLine = (text: string) => text.replace(/ /g, "\u00a0");
-const dayText = (day: string, today: string) => (day === addDays(today, 1) ? tr("Tomorrow") : oneLine(fmtDateShort(day)));
+const dayText = (day: string, today: string) => (day === addDays(today, 1) ? tr("Tomorrow") : capital(oneLine(fmtDateShort(day))));
 
 /** One thing that would change: ticked it does, and what it is exactly unfolds under it. */
 function Row({ label, text, isOn, onTick, choose, isOpen, onOpen, children }: { label: string; text?: string; isOn: boolean; onTick: (on: boolean) => void; /** What the arrow at its end is called. */ choose?: string; isOpen?: boolean; onOpen?: () => void; children?: ReactNode }) {
@@ -108,7 +108,7 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
   return (
     <VStack gap={4}>
       {tasks.length > 0 && (
-        <Row label={going.length ? trn(going.length, "{n} task can wait", "{n} tasks can wait") : tr("My tasks can wait")} text={going.length ? tr("To {day}: {tasks}", { day: dayText(c.to, today), tasks: `${going.slice(0, NAMED).join(", ")}${going.length > NAMED ? "…" : ""}` }) : undefined}
+        <Row label={going.length ? trn(going.length, "{n} task can wait", "{n} tasks can wait") : tr("My tasks can wait")} text={going.length ? `${dayText(c.to, today)}: ${going.slice(0, NAMED).join(", ")}${going.length > NAMED ? "…" : ""}` : undefined}
           isOn={going.length > 0} choose={tr("Choose the tasks and the day")} isOpen={open === "tasks"} onOpen={toggle("tasks")}
           onTick={(on) => { if (on && !app.tasks.length) setOpen("tasks"); else pickTasks(on ? app.tasks : [], tasks); }}>
           <VStack gap={3}>
