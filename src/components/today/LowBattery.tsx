@@ -235,7 +235,7 @@ export function LowBattery({ s, now }: { s: State; now: number }) {
     : { title: isLight && !isOn ? tr("Your day is light already") : tr("A lighter day"), text: !isLight ? tr("Nothing changes until you say yes.") : isOn ? tr("Nothing else here needs you today.") : tr("Nothing here needs you today.") };
   return (
     <>
-      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" className="wrap-label" label={tr("Take it easy today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" /></HStack>}</Fold>
+      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" className="wrap-label" label={tr("Take it easy today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" data-tour="low-battery" /></HStack>}</Fold>
       <Fold>
         {phase !== "idle" && (
           <Card padding={4} elevation={phase === "done" ? "low" : "med"} data-testid="low-card" data-phase={phase} ref={card} className="low-card">
