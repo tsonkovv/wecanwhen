@@ -58,7 +58,7 @@ async function login(email) {
     const t = Date.now();
     await low.getByRole('button', { name: 'Make it lighter' }).click();
     await q.waitFor({ timeout: 20000 });
-    ok(/has a low battery today and still wants this time together/.test(await says(q)) && /Does the short version work for you\?/.test(await says(q)), `Robin reads why, without a reload (${Date.now() - t} ms after the yes)`);
+    ok(/is taking it easy today and still wants this time together/.test(await says(q)) && /Does the short version work for you\?/.test(await says(q)), `Robin reads why, without a reload (${Date.now() - t} ms after the yes)`);
     await shot(R, 'asked');
     await until(async () => await due() !== today, 'the task has moved in the account');
     ok(await ends(alex) === start + 3 * H, 'dinner hasn’t: it waits for Robin');
@@ -75,7 +75,7 @@ async function login(email) {
     await A.getByTestId('low-battery').waitFor();
     await until(async () => await ends(robin) === start + 3 * H && await due() === today, 'one tap on Undo: dinner and the task are back, in the account too');
     await q.waitFor({ timeout: 20000 });
-    ok(/Are you coming\?/.test(await says(q)) && !/low battery/.test(await says(q)), 'and Robin is asked about the whole evening again');
+    ok(/Are you coming\?/.test(await says(q)) && !/taking it easy|low battery/.test(await says(q)), 'and Robin is asked about the whole evening again');
     ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   } catch (e) {
     await shot(A, 'fail-a'); await shot(R, 'fail-b');

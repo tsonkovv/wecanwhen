@@ -33,7 +33,7 @@ const shot = async (p, name) => {
 const says = async (el) => (await el.innerText()).replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
 const until = async (fn, what) => { for (const t = Date.now(); Date.now() - t < 6000; await new Promise((r) => setTimeout(r, 50))) if (await fn()) return ok(true, what); throw new Error('FAIL (timeout): ' + what); };
 /** Yes, and the moment after it in which a second tap does nothing. */
-const lighter = async (p) => { await card(p).getByRole('button', { name: 'Make it lighter' }).click(); await card(p).getByText('Low-battery day').waitFor(); await p.waitForTimeout(700); };
+const lighter = async (p) => { await card(p).getByRole('button', { name: 'Make it lighter' }).click(); await card(p).getByText('You’re taking it easy today').waitFor(); await p.waitForTimeout(700); };
 /** The button is back, and the moment has passed in which a second tap does nothing. */
 const back = async (p) => { await pill(p).waitFor(); await p.waitForTimeout(700); };
 const inView = (el) => el.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; });
@@ -100,7 +100,7 @@ const dinner = (s) => s.events.find((e) => e.id === 'l-e');
 async function off(b) {
   const { p, errors } = await open(b, devices['iPhone 13']);
   await seed(p);
-  ok(!(await pill(p).count()) && !(await card(p).count()) && !(await p.getByText(/low battery/i).count()), 'a normal build says nothing of a low battery');
+  ok(!(await pill(p).count()) && !(await card(p).count()) && !(await p.getByText(/tak(e|ing) it easy|low battery/i).count()), 'a normal build says nothing of it');
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
 }
 
@@ -117,7 +117,7 @@ async function mine(b) {
   ok(/3 tasks can wait/.test(text) && !/Pay the rent/.test(text), 'three tasks can wait; the rent isn’t among them');
   ok(/30 minutes of it: 19:00–19:30/.test(text) && /changes only when Jamie says yes/.test(text), 'tonight’s plan: 30 minutes of it, and only with Jamie’s yes');
   ok(/Thu 11 Mar 6:30–13:30, after your night shift/.test(text), 'the sleep after the night shift is kept free');
-  ok(/“Alex has a low battery today and still wants this time together.”/.test(text), 'what Jamie would read is there word for word');
+  ok(/“Alex is taking it easy today and still wants this time together.”/.test(text), 'what Jamie would read is there word for word');
   ok(!/sorry|fail|missed|should have|lazy|behind/i.test(text), 'and nothing in it blames anybody');
   await shot(p, 'offer');
   ok(all(await store(p)) === all(before), 'nothing has changed yet');
@@ -139,7 +139,7 @@ async function mine(b) {
   ok(/Moved isn’t missed, and your streaks stay/.test(await says(card(p))), 'and that moved isn’t missed');
   await shot(p, 'done');
   await p.reload();
-  await card(p).getByText('Low-battery day').waitFor();
+  await card(p).getByText('You’re taking it easy today').waitFor();
   ok(true, 'it is still there after a reload');
   await press('Undo');
   await back(p);
@@ -180,7 +180,7 @@ async function mine(b) {
   // Nothing ticked is a fine answer too.
   await pill(p).click();
   for (const name of [/tasks can wait/, 'Dinner at ours', 'Keep my sleep free']) await row(name).click();
-  await card(p).getByRole('button', { name: 'Take it easy' }).click();
+  await card(p).getByRole('button', { name: 'Take it easy today' }).click();
   await card(p).getByText('Rest well. Your streaks stay.').waitFor();
   await p.waitForTimeout(700);
   ok(due(await store(p)).l0 === '2027-03-10', 'nothing ticked: nothing moves, and the day counts as low battery all the same');
@@ -192,7 +192,7 @@ async function mine(b) {
   await ctx.close();
 }
 
-/** The other side: Jamie is the one with the low battery. */
+/** The other side: Jamie is the one taking it easy. */
 async function theirs(b) {
   const { ctx, p, errors } = await open(b, devices['iPhone 13']);
   await seed(p);
@@ -209,7 +209,7 @@ async function theirs(b) {
   await askMe();
   const q = p.getByTestId('asked-card'), text = await says(q);
   ok(/Jamie suggests a shorter version/.test(text), 'Jamie suggests a shorter version, not another time');
-  ok(/Jamie has a low battery today and still wants this time together\./.test(text), 'the question says why, in a warm voice');
+  ok(/Jamie is taking it easy today and still wants this time together\./.test(text), 'the question says why, in a warm voice');
   ok(/19:00–19:30/.test(text) && /Instead of Wed 10 Mar · 19:00–22:00/.test(text) && /Does the short version work for you\?/.test(text), 'and what would change');
   ok(dinner(await store(p)).end === at(10, '22:00'), 'nothing has changed before my answer');
   await shot(p, 'asked');
@@ -256,10 +256,10 @@ async function many(b) {
   ok(Math.abs((await more.boundingBox()).y - y) < 2, 'a second row opens where I tapped, and the list above stays open');
   await card(p).getByRole('radio', { name: 'Another day' }).click();
   await card(p).getByRole('button', { name: 'Make it lighter' }).dblclick({ delay: 40 });
-  await card(p).getByText('Low-battery day').waitFor();
+  await card(p).getByText('You’re taking it easy today').waitFor();
   await p.waitForTimeout(1200);
   ok(await card(p).getAttribute('data-phase') === 'done' && new URL(p.url()).pathname === '/app', 'a double tap on yes is one yes: no Undo, no link');
-  ok(await inView(card(p).getByText('Low-battery day')), 'what became of it is in view');
+  ok(await inView(card(p).getByText('You’re taking it easy today')), 'what became of it is in view');
   await shot(p, 'many-done');
 
   // They said yes to Friday, and it is late: what can't be asked any more isn't undone.
@@ -359,7 +359,7 @@ async function quick(b) {
   ok(true, 'the keyboard is as fast as you like: Not now, and open again at once');
   await p.waitForTimeout(700);
   await press('Make it lighter');
-  await card(p).getByText('Low-battery day').waitFor();
+  await card(p).getByText('You’re taking it easy today').waitFor();
   await press('Undo');
   await pill(p).waitFor();
   ok(!(await store(p)).tasks.some((t) => /^l\d$/.test(t.id) && t.due !== '2027-03-10'), 'and Undo right after the yes');
@@ -384,7 +384,7 @@ async function light(b) {
   ok(!(await card(p).getByRole('checkbox').count()), 'a day that is light already says so, with nothing to tick');
   ok(!/transform/.test(await card(p).locator('.low-fill').evaluate((el) => getComputedStyle(el).transitionProperty)), 'with less motion the battery only changes colour');
   await shot(p, 'light-day');
-  await card(p).getByRole('button', { name: 'Take it easy' }).click();
+  await card(p).getByRole('button', { name: 'Take it easy today' }).click();
   await card(p).getByRole('button', { name: 'Tell someone' }).waitFor();
   await p.waitForTimeout(700);
   ok(/Rest well\. Your streaks stay\./.test(await says(card(p))), 'and it wishes a good rest; somebody can be told in the chat');
@@ -420,7 +420,7 @@ async function fits(b, lang, width = 320) {
   await check('the button');
   await pill(p).click();
   await check('the lighter day');
-  ok(!/low battery|lighter|can wait|minutes of it/i.test(await says(card(p))), `${lang}: nothing in English`);
+  ok(!/easy today|low battery|lighter|can wait|minutes of it/i.test(await says(card(p))), `${lang}: nothing in English`);
   await card(p).locator('.low-more').nth(0).click();
   await check('the tasks to choose');
   await card(p).locator('.low-more').nth(1).click();

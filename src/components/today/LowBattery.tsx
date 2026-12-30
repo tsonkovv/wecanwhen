@@ -1,6 +1,6 @@
 "use client";
 /**
- * "Low battery today" (WCW-260, Wave 1 slice 2): one tap, and the app proposes a lighter day. What is ticked is what would
+ * "Take it easy today" (WCW-260, Wave 1 slice 2; Plamen's name for the low-battery day, for now): one tap, and the app proposes a lighter day. What is ticked is what would
  * change, and nothing does before "Make it lighter"; a plan with somebody in it is only asked about. Afterwards the card
  * says what became of it for the rest of the day, with Undo for all of it at once.
  *
@@ -156,7 +156,7 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
       {l.running && <Text type="supporting" color="secondary" textWrap="pretty">{tr("“{plan}” is on until {time}.", { plan: l.running.title, time: fmtTime(l.running.end) })}</Text>}
       {l.next && nextIn && metaLine([otherText(nextIn, { ...l.next, kind: "confirmed", missing: [], busy: [], over: [] }), s.spaces.filter((x) => x.kind !== "personal").length > 1 ? spaceLabel(nextIn) : ""].filter(Boolean).join(" · "))}
       <HStack gap={2} wrap="wrap">
-        <Button variant="primary" size="lg" className="wrap-label" label={count ? tr("Make it lighter") : tr("Take it easy")} onClick={() => onYes(makeLighter(l, c, Date.now()))} />
+        <Button variant="primary" size="lg" className="wrap-label" label={count ? tr("Make it lighter") : tr("Take it easy today")} onClick={() => onYes(makeLighter(l, c, Date.now()))} />
         <Button variant="secondary" size="lg" className="wrap-label" label={tr("Not now")} onClick={onNo} />
       </HStack>
     </VStack>
@@ -181,7 +181,7 @@ function Lightened({ s, low, now, onUndo }: { s: State; low: LowDay; now: number
   });
   // Nobody reads why in the app: one tap says it in the chat they have anyway.
   const isTold = plans.some((p) => p.tells), others = [...new Set(s.spaces.filter((x) => x.kind !== "personal").flatMap((x) => x.members.filter((m) => m.id !== ME).map((m) => m.name)))];
-  const tell = () => { haptic("tap"); void sayInChat(tr("My battery is low today, so I’m taking it slow. I’m looking forward to our next time together."), () => showToast({ body: tr("Copied. Paste it in your chat.") })); };
+  const tell = () => { haptic("tap"); void sayInChat(tr("I’m taking it easy today. I’m looking forward to our next time together."), () => showToast({ body: tr("Copied. Paste it in your chat.") })); };
   const untold = plans.filter((p) => p.untold), tasks = low.tasks.flatMap((x) => s.tasks.filter((t) => t.id === x.id).map((t) => t.title));
   return (
     <VStack gap={3}>
@@ -231,11 +231,11 @@ export function LowBattery({ s, now }: { s: State; now: number }) {
   });
 
   const l = phase === "offer" ? lighterDay(s, now) : undefined, isLight = !!l && !hasMore(l), isOn = !!l?.running;
-  const words = phase === "done" ? { title: tr("Low-battery day"), text: low && (low.tasks.length || low.plans.length) ? tr("Rest well. Moved isn’t missed, and your streaks stay.") : tr("Rest well. Your streaks stay.") }
+  const words = phase === "done" ? { title: tr("You’re taking it easy today"), text: low && (low.tasks.length || low.plans.length) ? tr("Rest well. Moved isn’t missed, and your streaks stay.") : tr("Rest well. Your streaks stay.") }
     : { title: isLight && !isOn ? tr("Your day is light already") : tr("A lighter day"), text: !isLight ? tr("Nothing changes until you say yes.") : isOn ? tr("Nothing else here needs you today.") : tr("Nothing here needs you today.") };
   return (
     <>
-      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" className="wrap-label" label={tr("Low battery today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" /></HStack>}</Fold>
+      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" className="wrap-label" label={tr("Take it easy today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" /></HStack>}</Fold>
       <Fold>
         {phase !== "idle" && (
           <Card padding={4} elevation={phase === "done" ? "low" : "med"} data-testid="low-card" data-phase={phase} ref={card} className="low-card">
