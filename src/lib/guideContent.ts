@@ -1,6 +1,7 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 import type { InstallBrowser } from "./domain/install";
 import { DROP_IT_IN } from "./domain/dropFlag";
+import { LOW_BATTERY } from "./domain/lowBatteryFlag";
 import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 
@@ -16,7 +17,7 @@ import { msg } from "./i18n/msg";
  *     if it lives on another page, `route`. If the target isn't on screen the card
  *     is simply centred, so a highlight never breaks.
  * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
- * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
+ * settings, day-together, low-battery and, without Today together, log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
  * spend-goals (Budget page: the goals, or the card that says what they come with).
  */
 
@@ -112,6 +113,15 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  * translation in the language files is used when there is one; new notes may stay English.
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  ...(TOGETHER_SCORE || LOW_BATTERY
+    ? [{
+        version: "0.9.0",
+        highlights: [
+          ...(TOGETHER_SCORE ? [{ route: "/app", target: "day-together", title: msg("Today together"), body: msg("Everything shared today is on one card. Tick it off and the week’s points go up for all of you.") }] : []),
+          ...(LOW_BATTERY ? [{ route: "/app", target: "low-battery", title: msg("Take it easy today"), body: msg("Tired? See what can wait and ask for a shorter evening. Nothing changes before your yes.") }] : []),
+        ],
+      }]
+    : []),
   ...(DROP_IT_IN
     ? [{
         version: "0.8.0",
