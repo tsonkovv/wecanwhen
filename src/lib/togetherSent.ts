@@ -114,6 +114,8 @@ export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m)
 }));
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Who says what in a link, in one line. */
+const said = (t: Together, p: Person) => JSON.stringify([p.name.toLowerCase(), p.free, (t.ideas ?? []).filter((_, i) => p.votes?.[i])]);
 /** Nothing in `t` is new to `x`: its ideas are there, and everybody (`people`) with the same times and votes. */
 function holds(x: Together, t: Together, people = t.people): boolean {
   const at = (t.ideas ?? []).map((idea) => (x.ideas ?? []).indexOf(idea));
@@ -197,21 +199,22 @@ export function withMyNewest(code: string): string | null {
 }
 
 /**
- * Everybody in these links (the newest first) with the times they gave last, each as a link of their own with its sender.
- * A link says who made it: the last one in it with anything new. Whoever else it brings has the times of the link it was
- * made from, so those don't count as newer than their own answer.
+ * Everybody in these links (the newest first) with the times that came last, each as a link of their own with its sender.
+ * Times that were in an older link too only came along: somebody answered that one after they had been changed.
+ * `me`: this phone's owner in a link that was made here. Their own times are those of the last one made, whichever was opened since.
  */
-function newestOf(every: Together[], first: string[]): Together[] {
-  const seen = new Set<string>(), last = new Map<string, { k: Together; p: Person; own: boolean }>(), id = (n: string) => n.toLowerCase();
+function newestOf(every: (Together & { me?: string })[], first: string[]): Together[] {
+  const seen = new Set<string>(), last = new Map<string, Together>(), id = (n: string) => n.toLowerCase();
+  const only = (k: Together, p: Person) => ({ ...k, people: [k.people[0], p] });
   for (const k of [...every].reverse()) {
-    const said = (p: Person) => JSON.stringify([id(p.name), p.free, (k.ideas ?? []).filter((_, i) => p.votes?.[i])]), news = k.people.slice(1).filter((p) => !seen.has(said(p)));
-    news.forEach((p, i) => {
-      const own = i === news.length - 1;
-      seen.add(said(p));
-      if (own || !last.get(id(p.name))?.own) last.set(id(p.name), { k, p, own });
-    });
+    for (const p of k.people.slice(1)) {
+      if (!seen.has(said(k, p))) last.set(id(p.name), only(k, p));
+      seen.add(said(k, p));
+    }
   }
-  return [...new Set([...first, ...every.flatMap((k) => k.people.slice(1).map((p) => p.name))].map(id))].map((n) => { const { k, p } = last.get(n)!; return { ...k, people: [k.people[0], p] }; });
+  const own = every.flatMap((k) => k.people.slice(1).filter((p) => k.me && same(p.name, k.me)).map((p) => only(k, p)))[0];
+  if (own) last.set(id(own.people[1].name), own);
+  return [...new Set([...first, ...every.flatMap((k) => k.people.slice(1).map((p) => p.name))].map(id))].map((n) => last.get(n)!);
 }
 /**
  * In a group chat everybody taps the first link, so each answer comes back as a link of its own and nobody ever saw all of
@@ -239,7 +242,7 @@ export function othersWhoAnswered(t: Together): Others | null {
   const every = (codes.includes(here) ? codes : [here, ...codes]).flatMap((c) => {
     const k = decodeTogether(c);
     if (!k || k.people.length < 2 || !keys.has(linkKey(k)) || !days.every((d) => daysOf(k).includes(d))) return [];
-    return [{ ...k, people: k.people.map((p) => ({ ...p, free: marksOf(withMarks({}, daysOf(k), p.free), days) })) }];
+    return [{ ...k, me: made.find((m) => m.code === c)?.me, people: k.people.map((p) => ({ ...p, free: marksOf(withMarks({}, daysOf(k), p.free), days) })) }];
   });
   // Whoever is on screen first, and in the order they are there.
   const all = joinTogether({ ...t, people: t.people.slice(0, 1) }, newestOf(every, t.people.slice(1).map((p) => p.name)));
@@ -267,8 +270,9 @@ export function takeApart(code: string): string | null {
   saveMade(made ? [made, ...rest] : rest);
   save(loadSent().map((s) => ({ ...s, ...(gone.includes(s.code) ? { code: back } : {}), ...(s.answers ? { answers: s.answers.filter((c) => !gone.includes(c)) } : {}) })));
   // Times changed in between were meant for this one just as well, and somebody added in between is nowhere else.
-  const all = decodeTogether(code)!, one = decodeTogether(back)!;
-  const next = all.people.filter((p, i) => i >= n || (m.me && same(p.name, m.me) && one.people.some((q) => same(q.name, p.name)))).reduce((t, p) => {
+  const all = decodeTogether(code)!, one = decodeTogether(back)!, was = decodeTogether(gone[gone.length - 1])!;
+  const changed = (p: Person, i: number) => !!m.me && same(p.name, m.me) && one.people.some((q) => same(q.name, p.name)) && said(all, p) !== said(was, was.people[i]);
+  const next = all.people.filter((p, i) => i >= n || changed(p, i)).reduce((t, p) => {
     const said = (all.ideas ?? []).filter((_, i) => p.votes?.[i]), wide = withIdeas(t, said);
     return withPerson(wide, { name: p.name, free: p.free, votes: votesWith(wide.ideas ?? [], [], said) });
   }, one), c = encodeTogether(next);

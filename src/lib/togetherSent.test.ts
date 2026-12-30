@@ -521,19 +521,26 @@ describe("a group answers one link, each with a link of their own (WCW-263)", ()
     // Whoever is on screen keeps their place in it.
     expect(decodeTogether(othersWhoAnswered(sam)!.code)!.people.map((p) => p.name)).toEqual(["Ana", "Sam", "Robin"]);
   });
-  it("times that only came along in somebody else's answer aren't newer than one's own", () => {
+  it("times that only came along in somebody else's answer aren't newer than those that came after them", () => {
     const newer = plus(ana, "Sam", 2), onOld = plus(sam, "Robin", 6), free = (t: Together, n: string) => decodeTogether(othersWhoAnswered(t)!.code)!.people.find((p) => p.name === n)!.free;
-    // Robin answered on Sam's first answer; that one was opened here before, or never.
-    for (const before of [[sam, newer, kim], [newer, kim]]) {
-      vi.stubGlobal("localStorage", storage());
-      sent();
-      for (const t of [...before, onOld]) noteOpened(t, code(t));
-      for (const t of [onOld, newer, kim]) expect([before.length, free(t, "Sam")]).toEqual([before.length, on7(2)]);
-      // Changed in a link with others in it: Sam made that one.
-      const again = { ...onOld, people: onOld.people.map((p) => (p.name === "Sam" ? { ...p, free: on7(14) } : p)) };
-      noteOpened(again, code(again));
-      for (const t of [again, onOld, newer]) expect(free(t, "Sam")).toEqual(on7(14));
-    }
+    sent();
+    // Robin answered Sam's first answer.
+    for (const t of [sam, newer, kim, onOld]) noteOpened(t, code(t));
+    for (const t of [onOld, newer, kim]) expect(free(t, "Sam")).toEqual(on7(2));
+    // Changed in a link with others in it, they are the newest.
+    const again = { ...onOld, people: onOld.people.map((p) => (p.name === "Sam" ? { ...p, free: on7(14) } : p)) };
+    noteOpened(again, code(again));
+    for (const t of [again, onOld, newer]) expect(free(t, "Sam")).toEqual(on7(14));
+  });
+  it("one's own times are those given last, also from an older answer of one's own", () => {
+    noteMade(code(kim), code(ana), { me: "Kim", isNew: true });
+    noteWent(code(kim), "shared");
+    // On Robin's answer Kim says something else, and that goes too; then their first answer is opened again.
+    const later = plus(robin, "Kim", 14);
+    noteMade(code(later), code(robin), { me: "Kim", isNew: true });
+    noteWent(code(later), "shared");
+    const all = othersWhoAnswered(kim)!;
+    expect([names(all.code), decodeTogether(all.code)!.people[1].free]).toEqual(["Ana,Kim,Robin", on7(14)]);
   });
   it("a name put right after the answers were put together doesn't stand in the first link twice", () => {
     const more = plus(sam, "Robin", 6);
