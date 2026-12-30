@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { addDays, atLocal, intervalFrom } from "./dates";
 import type { KeptLog } from "./domain/kept";
 import { emptyState, ME, type AvailabilityEntry, type CalEvent, type Space, type State } from "./store";
-import { weekPictureOf, type WeekPicture } from "./weekPicture";
+import { isAhead, pictureSpaces, weekPictureOf, type WeekPicture } from "./weekPicture";
 
 const HOME = "home";
 const WEEK = "2027-05-17"; // a Monday
@@ -242,6 +242,33 @@ describe("over a clock change", () => {
       expect(p.busy.map(at)).toEqual(["5 22-30"]);
       expect(p.free.map(at)).toEqual(["6 16-22"]);
       expect(p.shifts).toEqual([{ kind: "night", count: 1 }]);
+    }
+  });
+});
+
+describe("whose week there is to share", () => {
+  const mine: Space = { ...couple, id: "me", kind: "personal", members: [{ id: ME, name: "Alex" }] };
+  const trip: Space = { ...couple, id: "trip", kind: "travel" };
+  const alone: Space = { ...couple, id: "alone", members: [{ id: ME, name: "Alex" }] };
+  const left: Space = { ...couple, id: "left", members: [{ id: ME, name: "Alex" }, { id: "gone", name: "Former member" }] };
+  const names = (activeSpaceId: string | null) => pictureSpaces({ spaces: [mine, couple, trip, alone, left], activeSpaceId }).map((x) => x.id);
+  it("every space with somebody else in it, or the one in view", () => {
+    expect(names(null)).toEqual(["home", "trip"]);
+    expect(names("trip")).toEqual(["trip"]);
+  });
+  it("none in a space of my own, one nobody has joined and one everybody has left", () => {
+    for (const id of ["me", "alone", "left"]) expect(names(id)).toEqual([]);
+  });
+});
+
+describe("is there something ahead in it", () => {
+  const evening = { availability: both(day(2), "18:00", "22:00") }, pizza = { events: [plan("Pizza", day(2), "18:00", "20:00")] };
+  it("free time or a plan that is still to come", () => {
+    expect(isAhead(of({}))).toBe(false);
+    for (const x of [evening, pizza]) {
+      expect(isAhead(of(x))).toBe(true);
+      expect(isAhead(of(x, { now: atLocal(day(1), "12:00") }))).toBe(true);
+      expect(isAhead(of(x, { now: atLocal(day(4), "12:00") }))).toBe(false);
     }
   });
 });

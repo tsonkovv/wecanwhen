@@ -18,6 +18,16 @@ const PALETTE = {
 };
 const PART_SHORT = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
 
+/**
+ * Waits for the letters a card is drawn with; `letters` brings the parts of a font its words need. Next.js names a stand-in made of
+ * the phone's own Arial beside each font, and a phone without Arial (Android) refuses that one at once: one refusal must not end
+ * the wait for the others, or the card is drawn in the phone's own letters (WCW-262).
+ */
+export async function cardFonts(fonts: string[], letters?: string): Promise<void> {
+  await Promise.allSettled(fonts.map((f) => document.fonts.load(f, letters)));
+  await document.fonts.ready;
+}
+
 export function fontOf(cssVar: string): string {
   const probe = document.createElement("span");
   probe.style.fontFamily = `var(${cssVar})`;
@@ -74,9 +84,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   const p = opts.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 80px ${display}`), document.fonts.load(`600 32px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 80px ${display}`, `600 32px ${ui}`]);
 
   const days = daysOf(t);
   const DAYS = days.length;

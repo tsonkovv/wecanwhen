@@ -9,7 +9,7 @@ import { BRAND_MARK_RATIO, brandMarkSrc } from "./brandMark";
 import { backdrop, cardFile, ellipsize, highlighter, loadImage, PALETTE, seeded, slip, tally, type CardPalette } from "./cardPaper";
 import { fmtWeekdayShort } from "./dates";
 import { tr } from "./i18n";
-import { fontOf, wrap } from "./togetherCard";
+import { cardFonts, fontOf, wrap } from "./togetherCard";
 import { bigLine, namesOf, shiftWord, weekFileName, weekRange } from "./weekCardText";
 import type { Stretch, WeekPicture } from "./weekPicture";
 
@@ -165,9 +165,7 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
   const day = (col: number) => ({ name: fmtWeekdayShort(week.days[col]), date: String(+week.days[col].slice(8)) });
   // The letters that will be drawn, so that a font that comes in parts brings the ones for this language too.
   const all = [...Object.values(texts), ...week.shifts.map((x) => shiftWord(x.kind)), ...(big ? [namesOf(week, big.days, "long"), namesOf(week, big.days, "short")] : []), ...week.days.map((_, c) => day(c).name), ...plans.map((p) => p.title), "0123456789…+"].join(" ");
-  // Where the phone has no Arial the stand-in font refuses at once (Android), so the real ones are waited for after that.
-  await Promise.allSettled([document.fonts.load(`800 64px ${display}`, all), ...[600, 700, 800].map((w) => document.fonts.load(`${w} 36px ${ui}`, all))]);
-  await document.fonts.ready;
+  await cardFonts([`800 64px ${display}`, `600 36px ${ui}`, `700 36px ${ui}`, `800 36px ${ui}`], all);
   const mark = await loadImage(brandMarkSrc());
   if (!mark) throw new Error("The mark can't be drawn."); // it doesn't leave without it
 
@@ -215,14 +213,20 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
 
   // The shifts between us, as somebody keeps count.
   if (tallyRows) {
-    const cell = INNER / 3;
+    const marks = week.shifts.map(({ count }) => tally(scratch, 0, 0, count, pal.accent, () => 0.5, `800 40px ${ui}`));
+    // Three columns: even ones, unless a word is too long for its own ("Popołudniowe zmiany"); then each is as wide as its words.
+    let size = 33, cols: number[];
+    do {
+      ctx.font = `600 ${--size}px ${ui}`;
+      cols = [0, 1, 2].map((c) => Math.max(0, ...week.shifts.flatMap((x, i) => (i % 3 === c ? [marks[i], ctx.measureText(shiftWord(x.kind)).width] : []))));
+    } while (size > 24 && cols[0] + cols[1] + cols[2] + 2 * 36 > INNER);
+    const isEven = cols.every((w) => w <= INNER / 3 - 18), gap = (INNER - cols[0] - cols[1] - cols[2]) / 2;
     week.shifts.forEach(({ kind, count }, i) => {
-      const x = LEFT + (i % 3) * cell, at = y + Math.floor(i / 3) * tallyRow;
-      const width = tally(scratch, 0, 0, count, pal.accent, () => 0.5, `800 40px ${ui}`);
-      tally(ctx, x + width, at + 28, count, pal.accent, rnd, `800 40px ${ui}`);
+      const k = i % 3, x = LEFT + (isEven ? (k * INNER) / 3 : cols.slice(0, k).reduce((sum, w) => sum + w + gap, 0)), at = y + Math.floor(i / 3) * tallyRow;
+      tally(ctx, x + marks[i], at + 28, count, pal.accent, rnd, `800 40px ${ui}`);
       ctx.fillStyle = pal.ink;
-      ctx.font = `600 32px ${ui}`;
-      ctx.fillText(ellipsize(ctx, shiftWord(kind), cell - 18), x, at + 88);
+      ctx.font = `600 ${size}px ${ui}`;
+      ctx.fillText(ellipsize(ctx, shiftWord(kind), cols[k] + 1), x, at + 88);
     });
     y += h.shifts;
   }

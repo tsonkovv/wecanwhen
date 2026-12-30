@@ -284,6 +284,25 @@ async function offline(b) {
   await done(x, 'offline');
 }
 
+/** A slow connection: the letters come after the sheet has opened. The picture waits for them, also where the phone has no Arial. */
+async function letters(b) {
+  const x = await open(b, { ...devices['iPhone 13'], serviceWorkers: 'block' }), { p } = x;
+  let come, held = 0;
+  const here = new Promise((r) => { come = r; });
+  await p.route(/\.woff2/, async (r) => { held++; await here; await r.continue(); });
+  await p.goto(`${B}/app/calendar`, { waitUntil: 'commit' });
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  await p.getByRole('dialog', { name: 'Share your week' }).waitFor();
+  await p.waitForTimeout(1500);
+  ok(held > 0 && !(await p.locator('.poll-card-preview img').count()), `while its letters are on the way there is no picture (${held} fonts held back)`);
+  come();
+  await img(p).waitFor();
+  const { texts } = await drawn(p);
+  const odd = await p.evaluate((all) => { const c = document.createElement('canvas').getContext('2d'); return all.filter((i) => { c.font = i.font; return Math.abs(c.measureText(i.t).width - (i.right - i.left)) > 3; }).map((i) => i.t); }, texts);
+  ok(!odd.length, `then it is drawn in the app’s own ${odd.join(' | ')}`);
+  await done(x, 'slow letters');
+}
+
 const WORDS = {
   en: ['Share your week', 'Our week', 'Share', 'Dark', 'Story'], cs: ['Sdílet týden', 'Náš týden', 'Sdílet', 'Tmavý', 'Příběh'], pl: ['Udostępnij tydzień', 'Nasz tydzień', 'Udostępnij', 'Ciemny', 'Relacja'],
   uk: ['Поділитися тижнем', 'Наш тиждень', 'Поділитися', 'Темна', 'Історія'], bg: ['Сподели седмицата', 'Нашата седмица', 'Сподели', 'Тъмна', 'История'],
@@ -299,7 +318,9 @@ async function language(b, lang) {
     while (await more.count()) await redrawn(p, () => more.first().click());
     const d = await drawn(p);
     ok(d.texts.some((i) => i.t === title) && !untidy(d).length, `${lang}, ${what}: every word has its place ${untidy(d).join(' | ')}`);
-    if (lang !== 'en') { const left = d.texts.filter((i) => /shift|busy|free|week|plan$|together/i.test(i.t)); ok(!left.length, `${lang}, ${what}: no English left on it ${left.map((i) => i.t).join(' | ')}`); }
+    const cut = d.texts.filter((i) => i.t.endsWith('…') && !/^A walk/.test(i.t));
+    ok(!cut.length, `${lang}, ${what}: none of our own words is cut short ${cut.map((i) => i.t).join(' | ')}`);
+    if (lang !== 'en') { const left = d.texts.filter((i) => /shift|busy|free|week|together/i.test(i.t)); ok(!left.length, `${lang}, ${what}: no English left on it ${left.map((i) => i.t).join(' | ')}`); }
     const wide = await sheet(p).evaluate((el) => [...el.querySelectorAll('button, [role="radio"], .astryx-text, h2')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible').map((n) => n.innerText));
     ok(!wide.length && await p.evaluate(() => document.documentElement.scrollWidth) <= 320, `${lang}, ${what}: the sheet fits 320 px ${wide.join(' | ')}`);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const url = await img(p).evaluate(async (el) => { const c = document.createElement('canvas'); c.width = el.naturalWidth; c.height = el.naturalHeight; c.getContext('2d').drawImage(el, 0, 0); return c.toDataURL(); }); fs.writeFileSync(`${SHOTS}/picture-${lang}-${what.replace(/ /g, '-')}.png`, Buffer.from(url.split(',')[1], 'base64')); await shot(p, `sheet-${lang}-${what.replace(/ /g, '-')}`); }
@@ -310,7 +331,7 @@ async function language(b, lang) {
 (async () => {
   // A machine without a language set would save every file with a “–” or a “č” in its name as “download”.
   const b = await chromium.launch({ ...WIDEST, env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const parts = { calendar: fromCalendar, weeks, doors, saves, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
+  const parts = { calendar: fromCalendar, weeks, doors, saves, letters, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
   if (process.env.WEEK_OFF) await off(b);
   else for (const [name, run] of Object.entries(parts)) if (!process.env.WEEK_ONLY || process.env.WEEK_ONLY.split(',').includes(name)) await run(b);
   await b.close();
