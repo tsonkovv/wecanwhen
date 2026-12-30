@@ -121,7 +121,7 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
       if (!t || t.private) return undefined;
       // Given to one person, it is that person's to answer.
       const asked = t.assignee && t.assignee !== ask.by && !own[t.assignee] ? others.filter((id) => id === t.assignee) : others;
-      return make({ titles: [t.title], asked, said: own, over: old || t.done, settled: Object.values(own).includes("yes"), when: t.due ? Date.parse(`${t.due}T12:00`) : undefined });
+      return make({ titles: [t.title], asked, said: own, over: old || t.done, settled: Object.values(own).some((a) => a !== "no"), when: t.due ? Date.parse(`${t.due}T12:00`) : undefined });
     }
     case "shopping": {
       const items = ask.items.map((id) => here(byId(s.shopping, id))).filter((x): x is ShopLike => !!x);

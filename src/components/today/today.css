@@ -6,6 +6,9 @@
   .today-widget:empty { display: none; }
 
 
+  /* ---------- What the others asked (WCW-259): the answers share the width, each a thumb wide ---------- */
+  .asked-answers > * { flex: 1 1 auto; }
+
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .week-day { display: grid; justify-items: center; gap: 6px; }

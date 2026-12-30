@@ -7,6 +7,7 @@
  */
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
+import { forgetAsk } from "./dropAsk";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -1299,6 +1300,7 @@ export const actions = {
     forgetInvitesSent();
     forgetJoinedLinks();
     forgetLog();
+    forgetAsk();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

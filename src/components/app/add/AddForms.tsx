@@ -32,7 +32,7 @@ import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
-import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
+import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan, type RepeatPick } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { costLine, lineByKey, MAX_LINES, missingPresets, monthOf, OTHER_ID, sameLine, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
 import { costsIn } from "@/lib/domain/budgetInsights";
@@ -54,6 +54,7 @@ import { addPlan, answersAt, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
+import { CURRENCY_OPTIONS } from "./currencies";
 import { fullText, NewCategoryField, readNew, type NewCategory } from "./NewCategory";
 import { nobodyYet, SplitWith, withPeople, type Newcomer } from "./SplitWith";
 import { PaidByRow, usePersonLabel, useTakers, WhenRow } from "./CostParts";
@@ -110,6 +111,15 @@ export type AddOptions = {
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
+  /** What Drop it in read (WCW-259), so "More options" opens the form filled in. */
+  allDay?: boolean;
+  repeat?: RepeatPick;
+  who?: string;
+  time?: string;
+  items?: string;
+  answers?: Omit<OptionDraft, "from">[];
+  amount?: string;
+  currency?: Currency;
   /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
   fromOverlap?: boolean;
 };
@@ -146,7 +156,7 @@ const clockText = (hhmm: string) => fmtTime(atLocal("2026-01-05", hhmm));
 const typedTime = (x: QuickPlan) => (x.allDay ? "all day" : x.timeGuessed || !x.from ? "" : `${x.from}-${x.to}`);
 const typedDay = (x: QuickPlan) => (x.dateGuessed ? undefined : x.date);
 type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
-const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
+export const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
   { label: msg("Morning"), from: "09:00", to: "12:00" },
   { label: msg("Lunch"), from: "12:30", to: "13:30" },
   { label: msg("Afternoon"), from: "15:00", to: "17:00" },
@@ -172,7 +182,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const [line, setLine] = useState(editing?.title ?? opts.title ?? idea);
   const [pick, setPick] = useState<Pick>(() => editing
     ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
-    : { date: opts.date === today && !idea ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
+    : { date: opts.date === today && !idea ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}), ...(opts.allDay ? { allDay: true } : {}) });
   const [err, setErr] = useState("");
   const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
   const q: QuickPlan = editing ? { title: line, spans: [] } : parsed;
@@ -317,18 +327,18 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   // Like a plan's day: a time typed on its own leaves the day it was opened for alone (WCW-247).
   const dueOf = (x?: QuickTask) => dayOf({ date: x?.due, dateGuessed: x?.dueGuessed }, opts.date ?? opts.day, today);
   const [due, setDue] = useState<string | undefined>(editing ? editing.due : dueOf(given));
-  const [who, setWho] = useState(editing?.assignee ?? given?.who ?? "");
-  const [repeat, setRepeat] = useState(given?.repeat ?? "never");
+  const [who, setWho] = useState(editing?.assignee ?? opts.who ?? given?.who ?? "");
+  const [repeat, setRepeat] = useState(opts.repeat ?? given?.repeat ?? "never");
   const [turns, setTurns] = useState(false);
   const [kind, setKind] = useState<TaskKind | undefined>(d.kind);
-  const [timed, setTimed] = useState(!!d.time || !!given?.time);
-  const [time, setTime] = useState(d.time ?? given?.time ?? "09:00");
+  const [timed, setTimed] = useState(!!d.time || !!opts.time || !!given?.time);
+  const [time, setTime] = useState(d.time ?? opts.time ?? given?.time ?? "09:00");
   const [mins, setMins] = useState(d.mins ?? DEFAULT_MINS);
   const [place, setPlace] = useState(d.place ?? "");
   const [note, setNote] = useState(d.note ?? "");
   const [onlyMe, setOnlyMe] = useState(!!d.private);
   // Rarely used fields wait behind one row; an edit that already has them opens it.
-  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private || given?.time));
+  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private || opts.time || given?.time));
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const sp = spaceById(s, spaceId);
@@ -582,7 +592,7 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
 
 function ShoppingForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [text, setText] = useState("");
+  const [text, setText] = useState(opts.items ?? "");
   const [err, setErr] = useState("");
   const typed = text.split(/\n|,/).map((x) => x.trim().replace(/^\d+\s*(x\s+)?/i, "")).filter(Boolean);
   const onList = [...s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), ...typed];
@@ -653,7 +663,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? (opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? ""));
   const [q, setQ] = useState(editing?.question ?? opts.title ?? "");
   const [options, setOptions] = useState<OptionDraft[]>(() => {
-    const was: OptionDraft[] = editing ? editing.options.map((o) => ({ from: o.id, label: o.label })) : [{ label: "" }, { label: "" }];
+    const was: OptionDraft[] = editing ? editing.options.map((o) => ({ from: o.id, label: o.label })) : [...(opts.answers ?? []), { label: "" }, { label: "" }].slice(0, Math.min(8, Math.max(2, (opts.answers?.length ?? 0) + 1)));
     return editing && was.length < 8 ? [...was, { label: "" }] : was;
   });
   const [deadline, setDeadline] = useState<string | undefined>(editing?.deadline);
@@ -709,7 +719,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
             onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.putPollBack(editing, after) });
             return;
           }
-          const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);
+          const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label, ...(o.start !== undefined ? { start: o.start, end: o.end } : {}) })), deadline, hidden);
           notifyMoment("poll");
           onDone({ message: hidden ? tr("Hidden poll added") : pollAdded(spaceById(getState(), spaceId)), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
@@ -764,13 +774,6 @@ function PollForm({ s, opts, onDone }: FormProps) {
   );
 }
 
-const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[] = [
-  { value: "EUR", label: "€ EUR", description: msg("Euro") },
-  { value: "CZK", label: "Kč CZK", description: msg("Czech koruna") },
-  { value: "GBP", label: "£ GBP", description: msg("Pound sterling") },
-  { value: "USD", label: "$ USD", description: msg("US dollar") },
-];
-
 /** How a saved cost was split: equally between some people, or by what each had. */
 function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: true; items: Record<string, string> } {
   const among = e.shares.filter((x) => x.amountMinor > 0).map((x) => x.memberId);
@@ -804,7 +807,7 @@ function CategoryNote({ s, spaceId, lines, id, day, minor, currency, except }: {
   return <Text type="supporting" color={left < 0 ? "inherit" : "secondary"} className={left < 0 ? "money-neg" : undefined} hasTabularNumbers aria-live="polite">{text}</Text>;
 }
 
-function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = "" }: FormProps & { amount?: string }) {
+function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = opts.amount ?? "" }: FormProps & { amount?: string }) {
   const { onlyHere } = useSyncStatus();
   // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
   const spaces = [...stored.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
@@ -831,9 +834,9 @@ function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = "" }: F
   const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
   const [amount, setAmount] = useState(editing && !was?.byItem ? amountText(editing.totalMinor) : given);
   // Starts in the currency this space already uses, else your own; a pick or a typed "Kč" wins.
-  const [pickedCurrency, setCurrency] = useState<Currency | null>(editing?.currency ?? null);
+  const [pickedCurrency, setCurrency] = useState<Currency | null>(editing?.currency ?? opts.currency ?? null);
   const currency = pickedCurrency ?? spaceCurrency(s.expenses, spaceId, s.profile.currency);
-  const [payer, setPaidBy] = useState(editing?.paidBy ?? ME);
+  const [payer, setPaidBy] = useState(editing?.paidBy ?? opts.who ?? ME);
   // Someone typed in who isn't there any more (no name, not split) didn't pay either.
   const paidBy = people.some((x) => x.id === payer) && !joining.some((x) => x.id === payer) ? ME : payer;
   const fromPlan = opts.among?.filter((id) => here?.members.some((m) => m.id === id));
@@ -845,7 +848,7 @@ function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = "" }: F
   const treat = treatPicked && !split && !alone;
   const plan = editing ? editing.eventId : opts.planId ? s.events.find((x) => x.id === opts.planId) : undefined;
   const planId = typeof plan === "string" ? plan : plan?.id;
-  const [day, setDay] = useState(editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : todayISO()));
+  const [day, setDay] = useState(editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : (opts.amount !== undefined && opts.date) || todayISO()));
   // The category it counts on (WCW-227): its name decides until someone taps one, and only that tap is kept.
   const [category, setCategory] = useState(editing?.category ?? opts.category);
   // Or one the budget doesn't have yet (WCW-244): it goes in together with the cost.

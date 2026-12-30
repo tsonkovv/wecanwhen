@@ -108,8 +108,9 @@ export function parseLayout(v: unknown): TodayLayout | null {
 /**
  * The layout Today uses: the person's own if they arranged it, else the default
  * for their space kind with the older "Show on Today" switches still honoured.
+ * `open`: cards with something in them, shown also where the default leaves them out: what you add, you see (WCW-259).
  */
-export function effectiveLayout(saved: TodayLayout | null, kind: LayoutKind, legacyHidden: readonly string[] = [], work?: string | null): TodayLayout {
+export function effectiveLayout(saved: TodayLayout | null, kind: LayoutKind, legacyHidden: readonly string[] = [], work?: string | null, open: readonly Widget[] = []): TodayLayout {
   if (saved) return saved;
   let d = DEFAULT_LAYOUTS[kind];
   // Shift and night workers see their own week right under the next shared time.
@@ -117,7 +118,7 @@ export function effectiveLayout(saved: TodayLayout | null, kind: LayoutKind, leg
     const rest = d.order.filter((w) => w !== "next" && w !== "shifts");
     d = { order: ["next", "shifts", ...rest], hidden: d.hidden.filter((w) => w !== "shifts") };
   }
-  const hidden = [...new Set([...d.hidden, ...legacyHidden.filter(isWidget)])];
+  const hidden = [...new Set([...d.hidden.filter((w) => !open.includes(w)), ...legacyHidden.filter(isWidget)])];
   return { order: d.order, hidden: d.order.filter((w) => hidden.includes(w)) };
 }
 

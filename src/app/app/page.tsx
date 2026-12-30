@@ -21,6 +21,8 @@ import { InviteFirst } from "@/components/today/InviteFirst";
 import { ImportPrompt } from "@/components/today/ImportPrompt";
 import { ThanksCard } from "@/components/app/costs/ThanksCard";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
+import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { AskedCard } from "@/components/today/AskedCard";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
@@ -47,7 +49,7 @@ import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { canBuyPro, useExperimentStates } from "@/lib/proTrial";
-import { useAppState, ME, type Space } from "@/lib/store";
+import { inScope, useAppState, ME, type Space } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
 import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
@@ -93,7 +95,11 @@ export default function TodayPage() {
   const work = prefs.work;
   // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
   const saved = pro ? prefs.todayLayout : null;
-  const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);
+  // What somebody added shows, also where that card is off by default; it stays for the visit, so the last tick can play (WCW-259).
+  const [filled, setFilled] = useState<Widget[]>([]);
+  const filling = DROP_IT_IN ? ([["tasks", inScope(s, s.tasks).some((t) => !t.done)], ["shopping", inScope(s, s.shopping).some((x) => !x.done)], ["polls", inScope(s, s.polls).some((p) => !p.confirmedOptionId)]] as const).filter(([w, on]) => on && !filled.includes(w)).map(([w]) => w) : [];
+  if (filling.length) setFilled([...filled, ...filling]);
+  const layout = effectiveLayout(saved, kind, prefs.todayHidden, work, filled);
   // Nothing about Pro until these people have had a first time or plan together: value first (review
   // 2026-12-16). A marked day isn't that yet, setup itself marks some (WCW-252).
   const shared = useMemo(() => new Set(s.spaces.filter((x) => hasShared(s, x)).map((x) => x.id)), [s]);
@@ -174,6 +180,8 @@ export default function TodayPage() {
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
+      {/* What the others asked, before anything the app would like to tell (WCW-259). */}
+      {DROP_IT_IN && <AskedCard s={s} now={now} />}
       {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill)} isSignedIn={!!s.cloud} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}
