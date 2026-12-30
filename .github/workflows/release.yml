@@ -112,12 +112,12 @@ jobs:
       # Drop it in (WCW-259, WCW-D162): on since Plamen's yes of 2026-12-30. Its migrations and push-send went live first.
       # Rollback = repository variable NEXT_PUBLIC_DROP_IT_IN=off, then release again (src/lib/domain/dropFlag.ts).
       NEXT_PUBLIC_DROP_IT_IN: ${{ vars.NEXT_PUBLIC_DROP_IT_IN || 'beta' }}
-      # Low-battery day (WCW-260, WCW-D163): hidden when unset. Repository variable NEXT_PUBLIC_LOW_BATTERY=beta shows it,
-      # after Plamen's yes and its migration (src/lib/domain/lowBatteryFlag.ts); clear it and release again to hide it.
-      NEXT_PUBLIC_LOW_BATTERY: ${{ vars.NEXT_PUBLIC_LOW_BATTERY }}
-      # Today together and its weekly score (WCW-261): hidden when unset. Repository variable NEXT_PUBLIC_TOGETHER_SCORE=beta
-      # shows it, after Plamen's yes and its migration (src/lib/domain/scoreFlag.ts); clear it and release again to hide it.
-      NEXT_PUBLIC_TOGETHER_SCORE: ${{ vars.NEXT_PUBLIC_TOGETHER_SCORE }}
+      # "Take it easy today" (WCW-260, WCW-D163): on since Plamen's yes of 2026-12-30. Its migration went live first.
+      # Rollback = repository variable NEXT_PUBLIC_LOW_BATTERY=off, then release again (src/lib/domain/lowBatteryFlag.ts).
+      NEXT_PUBLIC_LOW_BATTERY: ${{ vars.NEXT_PUBLIC_LOW_BATTERY || 'beta' }}
+      # Today together and its weekly score (WCW-261, WCW-D164): on since Plamen's yes of 2026-12-30. Its migration went live
+      # first. Rollback = repository variable NEXT_PUBLIC_TOGETHER_SCORE=off, then release again (src/lib/domain/scoreFlag.ts).
+      NEXT_PUBLIC_TOGETHER_SCORE: ${{ vars.NEXT_PUBLIC_TOGETHER_SCORE || 'beta' }}
       # The picture of a week to share (WCW-262): hidden when unset. Repository variable NEXT_PUBLIC_WEEK_PICTURE=beta
       # shows it, after Plamen's yes (src/lib/domain/weekPictureFlag.ts); it has no migration. Clear it and release again to hide it.
       NEXT_PUBLIC_WEEK_PICTURE: ${{ vars.NEXT_PUBLIC_WEEK_PICTURE }}
