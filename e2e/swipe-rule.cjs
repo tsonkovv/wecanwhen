@@ -74,7 +74,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.waitForTimeout(300);
   await drag(title, 140);
   await tap(btn(row, 'Edit'));
-  await p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'To-do' }) }).waitFor({ timeout: 3000 });
+  await p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Change task' }) }).waitFor({ timeout: 3000 });
   ok(true, 'to-do: Edit opens it');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(500);

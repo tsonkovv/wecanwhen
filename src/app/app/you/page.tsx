@@ -18,6 +18,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
+import { CURRENCY_OPTIONS } from "@/components/app/add/currencies";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { CircleSpaces, ProfileCircle } from "@/components/app/profile/ProfileCircle";
 import { ProfileStreak } from "@/components/app/profile/ProfileStreak";
@@ -215,7 +216,7 @@ export default function YouPage() {
               size="sm"
               value={s.profile.currency}
               onChange={(v) => v && actions.setCurrency(v as Currency)}
-              options={["EUR", "CZK", "GBP", "USD"]}
+              options={CURRENCY_OPTIONS.map((c) => c.value)}
               presentation="adaptive"
             />
           }

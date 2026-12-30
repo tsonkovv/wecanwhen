@@ -41,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await p.waitForTimeout(500);
   };
   const menu = p.getByRole('menu');
-  const sheet = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'To-do' }) });
+  const sheet = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Change task' }) });
 
   await p.goto(B + '/app');
   await p.click('text=Try it with demo data');

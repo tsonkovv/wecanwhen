@@ -65,6 +65,12 @@ export function dayBounds(iso: string) {
   return { rangeStart: atLocal(iso, "00:00"), rangeEnd: atLocal(addDays(iso, 1), "00:00") };
 }
 
+/** A plan of whole days from another day on: as many days as it had. */
+export function daysFrom(iso: string, plan: { start: number; end: number }) {
+  const days = Math.max(1, Math.round((plan.end - plan.start) / 86_400_000));
+  return { start: atLocal(iso, "00:00"), end: atLocal(addDays(iso, days), "00:00") };
+}
+
 const minutesOf = (hhmm: string) => {
   const [hh, mm] = hhmm.split(":").map(Number);
   return hh * 60 + mm;

@@ -46,7 +46,7 @@ const give = (p, { plans = [], todos = [], votes = [] }) => p.evaluate(({ plans,
 async function today(p, { home, crew }) {
   const line = async () => { await p.goto(B + '/app'); await p.waitForSelector('main .today-widget'); return p.locator('.page-head-main').first().innerText(); };
   await give(p, { plans: [[home, 'Dinner', '2026-12-23', '19:00', '21:00']], todos: [[home, 'Bins', '2026-12-23'], [home, 'Call the vet', '2026-12-23']], votes: [[crew, 'Which evening?', '2026-12-28']] });
-  ok(/Today at 19:00: Dinner\. 2 to-dos for today\.$/.test(await line()), 'Today: the next plan and your to-dos, under the greeting, two facts at most');
+  ok(/Today at 19:00: Dinner\. 2 tasks for today\.$/.test(await line()), 'Today: the next plan and your to-dos, under the greeting, two facts at most');
   await give(p, { plans: [[home, 'Dinner', '2026-12-24', '19:00', '21:00']], votes: [[crew, 'Which evening?', '2026-12-28']] });
   ok(/1 poll is waiting for your vote\.$/.test(await line()), 'a vote people wait for, on a day with nothing else');
   await give(p, { plans: [[home, 'Dinner', '2026-12-24', '19:00', '21:00']] });
@@ -71,11 +71,11 @@ async function calendar(p, { home }) {
   const day = (name) => p.locator('.pager-strip > :first-child').getByRole('button', { name: new RegExp(`^${name}\\b`) });
   await p.waitForSelector('.weekstrip');
   ok(/1 plan/.test(await day('Thursday 24 December').getAttribute('aria-label')) && await day('Thursday 24 December').locator('.weekday-pips i:not(.is-todo)').count() === 1, 'Calendar: a dot on the day of a plan');
-  ok(/1 to-do/.test(await day('Saturday 26 December').getAttribute('aria-label')) && await day('Saturday 26 December').locator('.weekday-pips .is-todo').count() === 1, 'a ring on the day of a to-do');
+  ok(/1 task/.test(await day('Saturday 26 December').getAttribute('aria-label')) && await day('Saturday 26 December').locator('.weekday-pips .is-todo').count() === 1, 'a ring on the day of a to-do');
   const free = await p.locator('.weekday-num.is-together').count();
   ok(free > 0 && free === await p.locator('.weekday[aria-label*="everyone free"]').count(), `and a green date when everyone is free (${free} this week), said in words too`);
   const legend = p.locator('.days-legend');
-  ok(await legend.getByText('plan', { exact: true }).count() === 1 && await legend.getByText('to-do', { exact: true }).count() === 1 && await legend.getByText('everyone free').count() === 1, 'the marks are explained under the days');
+  ok(await legend.getByText('plan', { exact: true }).count() === 1 && await legend.getByText('task', { exact: true }).count() === 1 && await legend.getByText('everyone free').count() === 1, 'the marks are explained under the days');
 
   // The whole month, from the week you were on, and back.
   await day('Thursday 24 December').tap();

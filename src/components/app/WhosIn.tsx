@@ -31,6 +31,7 @@ import { ANSWER_LABEL, ANSWERS, goingIds, tally, type Answer } from "@/lib/domai
 import { COSTS_TOGETHER, wereThere } from "@/lib/domain/costsTogether";
 import { tr, useI18n } from "@/lib/i18n";
 import { useInvitesSent } from "@/lib/invitesSent";
+import { countIfAsked } from "@/lib/askCount";
 import { spaceLabel } from "@/lib/spaceName";
 import { actions, ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 
@@ -55,6 +56,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
   const answer = (a: Answer, on: boolean) => {
     // The moment everyone says yes is the peak: a small burst from the button just tapped.
     const allIn = on && a === "going" && asked.length > 1 && asked.every((id) => id === ME || said(id) === "going");
+    if (on) countIfAsked("event", event.id);
     actions.answerEvent(event.id, on ? a : null);
     if (on) notifyMoment("answer");
     if (allIn) celebrate(document.activeElement);

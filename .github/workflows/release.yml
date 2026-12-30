@@ -109,6 +109,10 @@ jobs:
       # WeCanEat (WCW-212, WCW-D127): hidden when unset. Repository variable NEXT_PUBLIC_WECANEAT=beta shows it
       # (founder's call); clear it and release again to hide it (src/lib/domain/mealFlag.ts). Saved meals stay.
       NEXT_PUBLIC_WECANEAT: ${{ vars.NEXT_PUBLIC_WECANEAT }}
+      # Drop it in (WCW-259): hidden when unset. Repository variable NEXT_PUBLIC_DROP_IT_IN=beta shows it (Plamen's yes per
+      # slice). In this order (WCW-D162): 1. release with it unset, so every phone can read zloty; 2. its three migrations,
+      # then push-send; 3. set it and release again. Clear it and release to hide it (src/lib/domain/dropFlag.ts).
+      NEXT_PUBLIC_DROP_IT_IN: ${{ vars.NEXT_PUBLIC_DROP_IT_IN }}
       # Costs without the debt talk (WCW-217, WCW-D131): on since Plamen's yes of 2026-12-23. Rollback =
       # repository variable NEXT_PUBLIC_COSTS_TOGETHER=off, then release again.
       NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER || 'beta' }}

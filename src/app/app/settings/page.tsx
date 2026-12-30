@@ -44,7 +44,7 @@ const FEATURES: { f: Feature; label: string; description: string }[] = [
 const TODAY: { c: TodayCard; label: string }[] = [
   { c: "next", label: msg("Next shared time") },
   { c: "upcoming", label: msg("Coming up this week") },
-  { c: "tasks", label: msg("To do") },
+  { c: "tasks", label: msg("Tasks") },
 ];
 
 /**

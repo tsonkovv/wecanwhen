@@ -167,13 +167,14 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
           NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
-      - name: End-to-end, WeCanEat and costs-together betas on (WCW-212, WCW-217; local-only build, English, Czech and Ukrainian phones)
+      - name: End-to-end, WeCanEat, costs-together and Drop it in betas on (WCW-212, WCW-217, WCW-259; local-only build, English, Czech and Ukrainian phones)
         if: matrix.part == 'betas and Pro'
         run: npm run build:release && node scripts/e2e-meals.mjs
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
           NEXT_PUBLIC_WECANEAT: beta
           NEXT_PUBLIC_COSTS_TOGETHER: beta
+          NEXT_PUBLIC_DROP_IT_IN: beta
       - name: End-to-end, what only shows with Pro (WCW-223; preview build with every Pro gate open - the Budget page, Arrange Today, the day timeline)
         if: matrix.part == 'betas and Pro'
         run: npm run build:release && node scripts/e2e-pro.mjs

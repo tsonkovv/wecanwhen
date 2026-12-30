@@ -1,6 +1,6 @@
 /**
  * Opens a card to share from anywhere in the app: a split bill as a mini receipt (WCW-228), a plan as its
- * invitation (WCW-256), somebody's invite to a space (WCW-257). From the message after adding or moving something, a menu, a form, another sheet. The sheets
+ * invitation (WCW-256), somebody's invite to a space (WCW-257), a poll's vote link (WCW-259). From the message after adding or moving something, a menu, a form, another sheet. The sheets
  * themselves stand once in the app's layout (components/app/ShareCards.tsx).
  */
 import type { Currency } from "./domain/money";
@@ -9,7 +9,7 @@ import type { Currency } from "./domain/money";
 export type ReceiptOf = { costId: string } | { spaceId: string; currency: Currency };
 /** Somebody in a space whom nobody has joined as yet. */
 export type InviteOf = { spaceId: string; memberId: string };
-export type CardOf = ReceiptOf | InviteOf | { planId: string };
+export type CardOf = ReceiptOf | InviteOf | { planId: string } | { pollId: string };
 
 let show: ((of: CardOf, then?: () => void) => void) | null = null;
 
@@ -26,3 +26,4 @@ const open = (of: CardOf, then?: () => void) => {
 export const openReceipt = (of: ReceiptOf, then?: () => void) => open(of, then);
 export const openPlanCard = (planId: string) => open({ planId });
 export const openInvite = (spaceId: string, memberId: string) => open({ spaceId, memberId });
+export const openVote = (pollId: string, then?: () => void) => open({ pollId }, then);

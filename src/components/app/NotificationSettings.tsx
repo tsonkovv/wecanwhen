@@ -34,6 +34,7 @@ import {
   NOTIFY_DEFAULTS, centreReady, countNotify, disablePush, enablePush, loadNotifyPrefs, permission, pushIsOn, recordAsk, remindersReady, saveNotifyPrefs, support,
   type NotifyPrefs,
 } from "@/lib/push";
+import { DROP_IT_IN } from "@/lib/domain/dropFlag";
 import { msg, useI18n } from "@/lib/i18n";
 
 type Toggle = { k: keyof Pick<NotifyPrefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together" | "reminders">; label: string; description: string; pro?: boolean };
@@ -41,11 +42,11 @@ type Toggle = { k: keyof Pick<NotifyPrefs, "plans" | "polls" | "whos_in" | "task
 const BASICS: Toggle[] = [
   { k: "plans", label: msg("Plans"), description: msg("An hour before a plan starts. Not if you said you can’t make it.") },
   { k: "polls", label: msg("Polls"), description: msg("A new poll, or one closing before you voted.") },
-  { k: "whos_in", label: msg("Who’s in"), description: msg("When someone answers a plan you made.") },
+  { k: "whos_in", label: msg("Who’s in"), description: DROP_IT_IN ? msg("When someone asks you something, or answers you.") : msg("When someone answers a plan you made.") },
 ];
 const SMART: Toggle[] = [
   { k: "reminders", label: msg("Don’t forget"), description: msg("When a long-term reminder comes up, a week before, and on the day."), pro: true },
-  { k: "tasks", label: msg("To-dos"), description: msg("When a to-do is given to you, and what’s due today in your round-up."), pro: true },
+  { k: "tasks", label: msg("Tasks"), description: msg("When a task is given to you, and what’s due today in your round-up."), pro: true },
   { k: "together", label: msg("Free together"), description: msg("When everyone in a space is free for two hours this week."), pro: true },
   { k: "groceries", label: msg("Shopping list"), description: msg("Once a week, when the shared list is getting long."), pro: true },
 ];
@@ -55,7 +56,7 @@ const MUTED: Record<NotifyType, string> = {
   plans: msg("Plan reminders are off."),
   polls: msg("Poll alerts are off."),
   whos_in: msg("Who’s in alerts are off."),
-  tasks: msg("To-do alerts are off."),
+  tasks: msg("Task alerts are off."),
   groceries: msg("Shopping list nudges are off."),
   together: msg("Free together alerts are off."),
   reminders: msg("Don’t forget alerts are off."),
@@ -266,7 +267,7 @@ export function NotificationSettings() {
                   </HStack>
                   <Selector label={tr("Daily round-up")} value={prefs.digest_at} onChange={(v) => v && change({ digest_at: v })}
                     options={HOURS.map((h) => ({ value: h, label: sample(h) }))} presentation="adaptive" />
-                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Alerts that come in quiet hours wait until they end. To-dos, free time and the shopping list arrive together, once a day.")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Alerts that come in quiet hours wait until they end. Tasks, free time and the shopping list arrive together, once a day.")}</Text>
                 </VStack>
               </Card>
             ) : (

@@ -25,6 +25,7 @@ Switches (in code, so a change is a reviewed PR):
 | `PLAN_COUNT_ON` | `src/lib/domain/planCount.ts` | **on** (Plamen 2026-12-20, PR 338) | pricing → checkout steps |
 | `CHANNEL_COUNT_ON` | `src/lib/domain/channels.ts` | off (waits on Plamen, WCW-D77 privacy paragraph) | from_/join_/page_ steps |
 | `FUNNEL_COUNT_ON` | `src/lib/domain/funnelCount.ts` | **on** (Plamen 2026-12-20, WCW-D110; live from the next release) | visit, plan_made, sunday_*, rota_saved and all segments |
+| `WAVE1_COUNT_ON` | `src/lib/domain/waveCount.ts` | off (waits on Plamen: its sentence on the privacy page, WCW-D162) | the seven Wave 1 steps below; needs `FUNNEL_COUNT_ON` too |
 
 Setting `FUNNEL_COUNT_ON` back to false and releasing stops all new counting and hides its privacy paragraph (rollback).
 
@@ -69,6 +70,24 @@ Seven of these steps can also go to PostHog EU, only after a visitor taps Yes, s
 `visit`→`visitor_landing`, `link_made`→`link_created`, `answered`→`partner_answered`, `overlap_shown` (+ /t result)→`overlap_shown`,
 `plan_made`→`plan_created`, sign-up screen shown→`signup_started`, `checkout_view`→`checkout_started`. The counter above stays the
 number of record. Off until `POSTHOG_ON`; details and Plamen's steps in `engineering/POSTHOG.md`.
+
+## Wave 1 (WCW-259 to WCW-262, off)
+
+Seven more steps of the same daily counter, `count_together_step(step)`: a day, a step name and a number. They never go to
+PostHog and are never split into segments. What somebody typed, a name, a time or an id is not in them.
+
+| Step | When it fires | Slice |
+| --- | --- | --- |
+| `drop_created` | a line in the one field was read and shown as a card, once each time the field is opened (not per letter) | 1 |
+| `drop_confirmed` | the card's button was tapped and the thing was added | 1 |
+| `partner_answered` | somebody answered a question another person asked them (a plan, a poll, a task, shopping, a cost), on Today, in *Who’s in* or in the poll itself. Changing the answer counts again. A vote from a poll's link, without the app, isn't counted here | 1 |
+| `low_battery_proposed` / `low_battery_accepted` | a lighter day was shown / taken | 2, not built |
+| `score_tick` | something ticked off on Today | 3, not built |
+| `week_picture_shared` | the week's picture left the phone | 4, not built |
+
+`private.wave1_weekly` (SQL editor) gives them per ISO week, with `confirmed_per_created` (guardrail) and
+`answered_per_confirmed` (north star). The second is an upper bound: in a group one thing can get several answers, and a
+thing somebody added for themselves gets none.
 
 ### WeCanEat (WCW-212, off)
 

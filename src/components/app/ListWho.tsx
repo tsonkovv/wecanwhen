@@ -151,7 +151,7 @@ export function HistorySheet({ s, spaceId, list, isOpen, onOpenChange }: { s: St
     return out;
   }, [lines]);
   const close = (open: boolean) => { if (!open) haptic("soft"); onOpenChange(open); };
-  const title = list === "shopping" ? tr("Grocery history") : tr("To-do history");
+  const title = list === "shopping" ? tr("Grocery history") : tr("Task history");
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={close} label={title} height="hug" padding={4}>
       <VStack gap={4}>

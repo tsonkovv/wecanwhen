@@ -32,15 +32,15 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   await row.waitFor();
   ok(await row.getByText(/(17:30|5:30\s?PM) · Room 12 · You/).isVisible(), 'the list shows time and place');
   ok(await row.getByText('New for you').isVisible(), 'a to-do someone gave me is marked New for you');
-  ok(await p.getByText(/One to-do was added for you since you last looked/).isVisible(), 'one calm line instead of alerts');
+  ok(await p.getByText(/One task was added for you since you last looked/).isVisible(), 'one calm line instead of alerts');
   ok(!(await p.getByRole('listitem').filter({ hasText: 'Car service' }).getByText('New for you').isVisible()), 'a to-do I gave someone else is not marked for me');
   await p.screenshot({ path: `${SHOTS}/app-todos-list.png` });
 
   await p.getByRole('button', { name: /^Parents’ evening/ }).click();
-  const dialog = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'To-do' }) });
+  const dialog = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Change task' }) });
   await dialog.waitFor();
   ok(await dialog.getByRole('textbox', { name: 'Task' }).inputValue() === 'Parents’ evening', 'tapping a to-do opens it');
-  ok(await dialog.getByText(/^Add a time, a place and notes, or a to-do only you can see\./).isVisible(), 'on the free plan the details are offered as Pro');
+  ok(await dialog.getByText(/^Add a time, a place and notes, or a task only you can see\./).isVisible(), 'on the free plan the details are offered as Pro');
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${SHOTS}/app-todos-open-free.png` });
   await dialog.getByRole('textbox', { name: 'Task' }).fill('Parents’ evening, bring the form');
@@ -58,7 +58,7 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   // Calendar: the day shows its to-dos.
   const day = new Date(); day.setDate(day.getDate() + 2);
   await p.goto(`${B}/app/calendar?date=${iso(day)}`);
-  await p.getByRole('heading', { name: 'To-dos' }).waitFor();
+  await p.getByRole('heading', { name: 'Tasks' }).waitFor();
   ok(await p.getByRole('listitem').filter({ hasText: 'Parents’ evening' }).isVisible(), 'the Calendar day lists its to-dos');
   await p.screenshot({ path: `${SHOTS}/app-todos-calendar.png` });
 

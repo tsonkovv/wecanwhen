@@ -18,6 +18,7 @@ import { remindOf, type Remind } from "../domain/remind";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import { ACTIONS, LISTS, type Activity, type ActivityAction, type ActivityList } from "../domain/activity";
+import { ASK_KINDS, isAskAnswer, withTaken, type Ask, type AskAnswer, type AskKind } from "../domain/asks";
 import type { Ingredient, Meal, MealTemplate } from "../domain/meals";
 import { ITEM_CHECKS } from "../domain/validate";
 import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
@@ -67,6 +68,10 @@ export interface MealRow {
 }
 export interface MealTemplateRow { id: string; space_id: string; title: string; ingredients: Ingredient[]; serves: number; method: string | null; created_at?: string }
 
+/** Questions (WCW-259), migration 20261230090000_asks.sql. The database stamps created_by, and only that person can take one back. */
+export interface AskRow { id: string; space_id: string; item_kind: string; item_ids: string[]; starts_at: string | null; ends_at: string | null; created_by?: string | null; created_at?: string }
+export interface AskAnswerRow { space_id: string; ask_id: string; member_id: string; answer: AskAnswer; created_by?: string | null }
+
 export interface CloudRows {
   profile: ProfileRow | null;
   spaces: SpaceRow[];
@@ -95,6 +100,9 @@ export interface CloudRows {
   /** WeCanEat; null while the database doesn't have the tables yet. */
   meals?: MealRow[] | null;
   mealTemplates?: MealTemplateRow[] | null;
+  /** Questions and answers (WCW-259); null while the database doesn't have them yet. */
+  asks?: AskRow[] | null;
+  askAnswers?: AskAnswerRow[] | null;
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -108,7 +116,7 @@ export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && 
 
 /* ---------------- rows -> local ---------------- */
 
-export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity" | "meals" | "mealTemplates">;
+export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity" | "meals" | "mealTemplates" | "asks">;
 
 export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency; avatar?: string } | null } {
   const me: MeMap = {};
@@ -251,8 +259,23 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     .map((t) => ({ id: t.id, spaceId: t.space_id, title: t.title, ingredients: t.ingredients, serves: t.serves, ...(t.method ? { method: t.method } : {}), createdAt: ms(t.created_at) }))
     .filter((t) => ITEM_CHECKS.mealTemplates(t as unknown as Record<string, unknown>));
 
+  const answersByAsk = new Map<string, Record<string, AskAnswer>>();
+  for (const x of r.askAnswers ?? []) {
+    if (!isAskAnswer(x.answer) || !isTheirOwn(x)) continue;
+    answersByAsk.set(x.ask_id, { ...(answersByAsk.get(x.ask_id) ?? {}), [i(x.space_id, x.member_id)]: x.answer });
+  }
+  // Whoever asked has left: nobody is waiting for the answer.
+  const asks: Ask[] = (r.asks ?? []).flatMap((a) => {
+    const by = a.created_by ? byMember(a.space_id, a.created_by) : undefined;
+    if (!by || !(ASK_KINDS as readonly string[]).includes(a.item_kind) || !a.item_ids?.length) return [];
+    return [{
+      id: a.id, spaceId: a.space_id, kind: a.item_kind as AskKind, items: a.item_ids, by, at: ms(a.created_at),
+      ...(a.starts_at && a.ends_at ? { start: ms(a.starts_at), end: ms(a.ends_at) } : {}), ...(answersByAsk.has(a.id) ? { answers: answersByAsk.get(a.id) } : {}),
+    }];
+  });
+
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency, avatar: cleanAvatar(r.profile.avatar) } : null;
-  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity, meals, mealTemplates }, me, profile };
+  return { data: { spaces, events: asks.length ? withTaken(events, asks) : events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity, meals, mealTemplates, asks }, me, profile };
 }
 
 /* ---------------- local -> rows ---------------- */
@@ -349,6 +372,14 @@ export const mealRow = (m: Meal, me: MeMap): MealRow => ({
 export const mealTemplateRow = (t: MealTemplate): MealTemplateRow => ({
   id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), ingredients: t.ingredients, serves: t.serves, method: t.method?.slice(0, 2000) ?? null,
 });
+
+/** A question goes up once and is never changed; the time it was asked is the database's. */
+export const askRow = (a: Ask): AskRow => ({
+  id: a.id, space_id: a.spaceId, item_kind: a.kind, item_ids: a.items, starts_at: a.start ? iso(a.start) : null, ends_at: a.start && a.end ? iso(a.end) : null,
+});
+/** My answer to somebody's question, or null without one. */
+export const askAnswerRow = (a: Ask, me: MeMap): AskAnswerRow | null =>
+  a.answers?.[LOCAL_ME] ? { space_id: a.spaceId, ask_id: a.id, member_id: outId(me, a.spaceId, LOCAL_ME), answer: a.answers[LOCAL_ME] } : null;
 
 /** Categories from the cloud, kept only if well formed (another device may run an older or newer release). */
 function safeCategories(xs: unknown[]): BudgetCategory[] {

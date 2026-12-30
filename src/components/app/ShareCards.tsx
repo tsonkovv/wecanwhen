@@ -1,7 +1,7 @@
 "use client";
 /**
- * Where a split bill opens as a receipt (WCW-228), a plan as its invitation (WCW-256) and an invite to a space
- * (WCW-257), to share. It stands in the app's layout, so the message after adding a cost or moving a plan can open
+ * Where a split bill opens as a receipt (WCW-228), a plan as its invitation (WCW-256), an invite to a space
+ * (WCW-257) and a poll's vote link (WCW-259), to share. It stands in the app's layout, so the message after adding a cost or moving a plan can open
  * them too. Their code loads the first time it is wanted; with no connection by then it says so, and the next tap
  * tries again.
  */
@@ -14,6 +14,7 @@ export interface CardSheetProps<Of extends CardOf> { of: Of; isOpen: boolean; on
 
 const sheetFor = (of: CardOf): Promise<ComponentType<CardSheetProps<never>>> =>
   "planId" in of ? import("./PlanCardSheet").then((m) => m.PlanCardSheet)
+    : "pollId" in of ? import("./VoteSheet").then((m) => m.VoteSheet)
     : "memberId" in of ? import("./InviteSheet").then((m) => m.InviteSheet)
     : import("./costs/ReceiptSheet").then((m) => m.ReceiptSheet);
 

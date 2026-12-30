@@ -42,6 +42,15 @@ describe("effective layout", () => {
     expect(visibleWidgets(effectiveLayout(null, "couple", [], "shifts")).slice(0, 2)).toEqual(["next", "shifts"]);
     expect(visibleWidgets(effectiveLayout(null, "couple", [], "days")).slice(0, 2)).toEqual(["next", "shifts"]);
   });
+  it("shows what somebody added also where that card is off by default, and leaves an order of their own alone (WCW-259)", () => {
+    expect(visibleWidgets(effectiveLayout(null, "friends"))).not.toContain("tasks");
+    const l = effectiveLayout(null, "friends", [], null, ["tasks", "shopping"]);
+    expect(visibleWidgets(l)).toEqual([...visibleWidgets(DEFAULT_LAYOUTS.friends), "tasks", "shopping"]);
+    expect(visibleWidgets(effectiveLayout(null, "couple", [], null, ["tasks"]))).toEqual(visibleWidgets(DEFAULT_LAYOUTS.couple));
+    expect(visibleWidgets(effectiveLayout(null, "friends", ["tasks"], null, ["tasks"]))).not.toContain("tasks");
+    const saved = { order: [...WIDGETS], hidden: ["tasks" as const] };
+    expect(effectiveLayout(saved, "friends", [], null, ["tasks"])).toBe(saved);
+  });
   it("leaves out cards whose feature is off", () => {
     expect(visibleWidgets(DEFAULT_LAYOUTS.couple, ["polls"])).not.toContain("polls");
   });

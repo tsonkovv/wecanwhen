@@ -124,7 +124,7 @@ function Days({ s, now, page, first, today, on, onSelect, shiftOn }: Pick<Props,
                 style={i === 0 && lead ? { gridColumnStart: lead + 1 } : undefined}
                 {...pressable}
                 aria-pressed={d === on}
-                aria-label={[fmtDateLong(d), trn(plans, "{n} plan", "{n} plans"), todos ? trn(todos, "{n} to-do", "{n} to-dos") : "", together ? tr("everyone free") : "", sh?.name].filter(Boolean).join(", ")}
+                aria-label={[fmtDateLong(d), trn(plans, "{n} plan", "{n} plans"), todos ? trn(todos, "{n} task", "{n} tasks") : "", together ? tr("everyone free") : "", sh?.name].filter(Boolean).join(", ")}
                 onClick={() => onSelect(d)}
               >
                 {!month && <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>}
@@ -142,7 +142,7 @@ function Days({ s, now, page, first, today, on, onSelect, shiftOn }: Pick<Props,
       {(has.plans || has.todos || has.together) && (
         <HStack gap={3} justify="center" wrap="wrap" aria-hidden className="avail-legend days-legend">
           {has.plans && <span><i className="is-plan" />{tr("plan")}</span>}
-          {has.todos && <span><i className="is-todo" />{tr("to-do")}</span>}
+          {has.todos && <span><i className="is-todo" />{tr("task")}</span>}
           {has.together && <span><i className="is-together" />{tr("everyone free")}</span>}
         </HStack>
       )}

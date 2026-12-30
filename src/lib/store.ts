@@ -7,6 +7,8 @@
  */
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
+import { forgetAskSeen } from "./askSeen";
+import { forgetAsk } from "./dropAsk";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -28,6 +30,7 @@ import { newerWeek } from "./together";
 import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
+import { answered, type Ask, type AskAnswer } from "./domain/asks";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
@@ -86,6 +89,8 @@ export interface State {
   /** WeCanEat (WCW-212): planned dinners and the space's own meals. Seen only by the people in the space. */
   meals: Meal[];
   mealTemplates: MealTemplate[];
+  /** What people asked each other about these things, with the one-tap answers (WCW-259). */
+  asks: Ask[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -116,6 +121,7 @@ export const emptyState = (): State => ({
   activity: [],
   meals: [],
   mealTemplates: [],
+  asks: [],
   activeSpaceId: null,
 });
 
@@ -622,6 +628,7 @@ export const actions = {
       activity: s.activity.filter((x) => x.spaceId !== id),
       meals: s.meals.filter((x) => x.spaceId !== id),
       mealTemplates: s.mealTemplates.filter((x) => x.spaceId !== id),
+      asks: s.asks.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -669,6 +676,21 @@ export const actions = {
         return rsvp ? { ...rest, rsvp } : rest;
       }),
     }));
+  },
+
+  /** Asks the others in the space about something that is there (WCW-259). Returns its id, for Undo. */
+  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end">): string {
+    const ask: Ask = { ...a, id: uid(), by: ME, at: Date.now() };
+    update((s) => ({ asks: [...s.asks, ask] }));
+    return ask.id;
+  },
+  /** Takes my own question back, as if never asked. */
+  unask(id: string) {
+    update((s) => ({ asks: s.asks.filter((x) => x.id !== id || x.by !== ME) }));
+  },
+  /** My answer to somebody's question; null takes it back. */
+  answerAsk(id: string, a: AskAnswer | null) {
+    update((s) => ({ asks: s.asks.map((x) => (x.id === id ? answered(x, ME, a) : x)) }));
   },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
@@ -1279,6 +1301,8 @@ export const actions = {
     forgetInvitesSent();
     forgetJoinedLinks();
     forgetLog();
+    forgetAsk();
+    forgetAskSeen();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

@@ -83,7 +83,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.waitForSelector('.nav');
   ok(!(await p.getByRole('heading', { name: 'Shopping' }).count()), 'Today hides the switched-off Shopping list');
   ok(!(await p.getByRole('heading', { name: 'Coming up' }).count()), 'Today hides Coming up');
-  ok(await p.getByRole('heading', { name: 'To do' }).isVisible(), 'Today keeps To do');
+  ok(await p.getByRole('heading', { name: 'Tasks' }).isVisible(), 'Today keeps Tasks');
   await p.getByRole('button', { name: 'Add', exact: true }).click();
   await p.getByRole('heading', { name: 'Add something' }).waitFor();
   ok(!(await p.getByRole('button', { name: /^Shopping:/ }).count()) && await p.getByRole('button', { name: /^Task:/ }).isVisible(), 'Add hides Shopping');

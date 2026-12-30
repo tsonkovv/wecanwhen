@@ -4,7 +4,7 @@
 # Never touches the live project. Needs Docker. Applies every migration in supabase/migrations,
 # makes two fictional password users, builds the site against the local stack, serves it and
 # runs the test. Leaves the stack running for re-runs; stop it with `npx supabase stop`.
-#   bash scripts/e2e-sync-local.sh [sync] [costs-two] [budget-two]     (default: all three)
+#   bash scripts/e2e-sync-local.sh [sync] [costs-two] [budget-two] [drop-two]     (default: all four)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -36,14 +36,14 @@ fresh_users() {
 }
 
 # Pro shows as on (display only: the server still checks what a space may do), as the budget is part of it.
-NEXT_PUBLIC_PRO_PREVIEW=1 NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
+NEXT_PUBLIC_DROP_IT_IN=beta NEXT_PUBLIC_PRO_PREVIEW=1 NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
 node scripts/serve-static.mjs out 3100 >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 
 # Local stack and site are on localhost: keep any HTTPS proxy out of the way.
-for t in ${@:-sync costs-two budget-two}; do
+for t in ${@:-sync costs-two budget-two drop-two}; do
   fresh_users
   env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
     BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \

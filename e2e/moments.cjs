@@ -68,7 +68,7 @@ async function run(b, reduced) {
   // Finishing a to-do or chore: its own encouraging seal; the last one cleared gets the burst.
   const home = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.name === 'Home').id);
   await p.goto(`${B}/app/space?id=${home}&tab=tasks`);
-  await p.getByRole('heading', { name: 'To-dos' }).waitFor().catch(() => {});
+  await p.getByRole('heading', { name: 'Tasks' }).waitFor().catch(() => {});
   const open = () => p.getByRole('tabpanel').getByRole('checkbox', { checked: false });
   await open().first().waitFor();
   const tickFirst = async () => { const c = open().first(); await c.evaluate((e) => e.scrollIntoView({ block: 'center' })); await c.check(); };
