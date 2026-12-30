@@ -254,10 +254,12 @@
   .score-day[data-now] .score-letter[data-together] { color: var(--color-text-primary); }
   @media (min-width: 600px) {
     .score { grid-template-columns: auto 1fr; align-items: end; column-gap: 20px; }
-    .score-top { display: contents; }
+    .score > .score-top { display: contents; }
     .score-top > .score-days { order: 3; }
-    .score:has(.score-days) { grid-template-columns: auto 1fr auto; }
+    .score:has(.score-days) { grid-template-columns: auto 1fr auto auto; }
     .score-foot { min-height: 20px; }
+    .score:has(.score-days) .score-foot { display: contents; }
+    .score:has(.score-days) .score-foot > :last-child { order: 4; } /* the way in stands at the end of the row */
   }
   /* What was just ticked arrives; what was there when the screen opened is simply there. */
   @media (prefers-reduced-motion: no-preference) {
