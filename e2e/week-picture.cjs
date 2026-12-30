@@ -34,7 +34,7 @@ function watch() {
   C.drawImage = function (el, ...rest) { of(this).images.push({ src: el.src ?? '', box: rest }); return image.call(this, el, ...rest); };
 }
 /** What is on the picture that is shown now. */
-const drawn = (p) => p.evaluate(() => { const [canvas, x] = [...window.__pictures].filter(([c]) => c.width === 1080).at(-1); return { ...x, W: canvas.width, H: canvas.height, text: x.texts.map((i) => i.t).join('\n') }; });
+const drawn = (p) => p.evaluate(() => { const [canvas, x] = [...window.__pictures].filter(([c]) => c.width === 1080).at(-1); const texts = x.texts.map((i) => ({ ...i, t: i.t.replace(/\u00a0/g, ' ') })); return { ...x, texts, W: canvas.width, H: canvas.height, text: texts.map((i) => i.t).join('\n') }; });
 /** Changes something and waits until the picture shows it. */
 async function redrawn(p, change) {
   const was = await img(p).getAttribute('src');
@@ -111,10 +111,10 @@ async function fromCalendar(b) {
   await p.getByRole('button', { name: 'Share your week' }).click();
   await img(p).waitFor();
   const alt = await img(p).getAttribute('alt');
-  ok(alt === 'Our week, 8 – 14 Mar. Early shifts: 5. Night shifts: 3. Still free together: Thursday, Saturday and Sunday.', `it says what it shows: ${alt}`);
+  ok(alt === 'Our week, 8 – 14 Mar. Early shifts: 5. Night shifts: 3. Still free together: Saturday and Sunday.', `it says what it shows: ${alt}`);
   let d = await drawn(p);
   ok(d.W === 1080 && d.H >= 1080 && d.H <= 1350, `for a chat or a post: ${d.W} × ${d.H}`);
-  for (const t of ['Our week', '8 – 14 Mar', 'Early shifts', 'Night shifts', 'Still free together', 'Thu, Sat and Sun', 'Somebody’s busy', 'Free together', 'A plan', 'When are you all free?', 'wecanwhen.app']) ok(d.texts.some((i) => i.t === t), `on it: ${t}`);
+  for (const t of ['Our week', '8 – 14 Mar', 'Early shifts', 'Night shifts', 'Still free together', 'Saturday and Sunday', 'Somebody’s busy', 'Free together', 'A plan', 'When are you all free?', 'wecanwhen.app']) ok(d.texts.some((i) => i.t === t), `on it: ${t}`);
   const names = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); return s.spaces.flatMap((sp) => [sp.name, ...sp.members.map((m) => m.name)]).concat(s.name ?? [], s.profile?.name ?? []).filter((n) => n && n.length > 1); });
   ok(names.length > 3 && !names.some((n) => d.text.includes(n)), `nobody’s name and no space’s (${[...new Set(names)].length} looked for)`);
   ok(!/\d\d?:\d\d/.test(d.text) && !/Pizza|Lunch/.test(d.text), 'no clock time, and no plan’s name before one is picked');
@@ -164,7 +164,7 @@ async function weeks(b) {
   await p.getByRole('button', { name: 'Share your week' }).click();
   await img(p).waitFor();
   await sheet(p).getByRole('radio', { name: 'Next week' }).click();
-  const box = p.getByRole('dialog').filter({ hasText: 'Nothing in this week yet' });
+  const box = p.getByRole('dialog').filter({ hasText: 'Nothing here yet' });
   await box.waitFor();
   ok(/15 – 21 Mar/.test(await box.innerText()) && !(await box.locator('.poll-card-preview').count()) && !(await box.getByRole('button', { name: /^Share$|Save/ }).count()), 'a week with nothing in it: it says so, no picture and no Share');
   await shot(p, 'empty');
@@ -186,7 +186,89 @@ async function weeks(b) {
   await p.getByRole('button', { name: 'Share your week' }).click();
   await box.waitFor();
   ok(/22 – 28 Mar/.test(await box.innerText()) && !(await box.getByRole('radio').count()), 'a week further on is just that one');
+
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Previous week' }).click();
+  await p.getByRole('button', { name: 'Back to today' }).waitFor();
+  await until(async () => !(await p.getByRole('button', { name: 'Share your week' }).count()) && await p.getByRole('link', { name: 'Paint my days' }).count() > 0, 'a week that is over has no way to it');
   await done(x, 'weeks');
+}
+
+/** Opened a second time it starts afresh: nothing from the last time goes out by accident. */
+async function again(b) {
+  let x = await open(b, devices['iPhone 13'], { all: true }), p = x.p;
+  const door = p.locator('[data-widget="shifts"]').getByRole('button', { name: 'Share your week' }), whose = p.getByRole('dialog', { name: 'Whose week?' });
+  await door.click();
+  await whose.getByRole('button', { name: /Home/ }).click();
+  await img(p).waitFor();
+  await redrawn(p, () => button(p, 'Sat: Lunch at Marta’s').click());
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await until(async () => !(await p.locator('.poll-card-preview').count()) || !(await sheet(p).isVisible()), 'put away');
+  await door.click();
+  await until(() => whose.isVisible(), 'with all spaces in view it asks again whose week it is');
+  await whose.getByRole('button', { name: /Home/ }).click();
+  await img(p).waitFor();
+  ok(!/Lunch/.test(await img(p).getAttribute('alt')) && !(await sheet(p).locator('[role="group"] button[aria-pressed="true"]').count()), 'and no plan’s name is on it from the last time');
+  await done(x, 'opened again');
+
+  x = await open(b, devices['iPhone 13'], { week: { ...WEEK, free: [...WEEK.free, [at(20, '10:00'), at(20, '22:00')]] } }); p = x.p;
+  const today = p.locator('[data-widget="shifts"]').getByRole('button', { name: 'Share your week' });
+  await today.click();
+  await img(p).waitFor();
+  ok(/8 – 14 Mar/.test(await img(p).getAttribute('alt')), 'on Wednesday it is of this week');
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await until(async () => !(await p.locator('.poll-card-preview').count()) || !(await sheet(p).isVisible()), 'put away');
+  await p.clock.fastForward(8 * 24 * 3_600_000);
+  await p.waitForTimeout(500);
+  await today.click();
+  await img(p).waitFor();
+  await until(async () => /15 – 21 Mar/.test(await img(p).getAttribute('alt')), 'eight days later, with the app never closed, of the week that is on then');
+  await done(x, 'days later');
+}
+
+/** Somebody hasn't said anything, and more names than one picture holds. */
+async function gaps(b) {
+  const mine = [['me', at(8, '22:00'), at(9, '06:00')], ['me', at(9, '22:00'), at(10, '06:00')]];
+  let x = await open(b, devices['iPhone 13'], { week: { busy: mine, free: [], plans: WEEK.plans } }), p = x.p;
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  await img(p).waitFor();
+  const note = sheet(p).getByText(/^Nothing marked for these days yet: Jamie\./), pic = await img(p).boundingBox();
+  ok(await note.count() === 1 && (await note.boundingBox()).y < pic.y, 'somebody who hasn’t said anything is named in the sheet, above the picture');
+  let d = await drawn(p);
+  ok(/Not sure yet/.test(d.text) && !/Jamie|Free together/.test(d.text) && !untidy(d).length, 'and on the picture blank time is “not sure”, without a name');
+  for (const [width, height] of ROOM) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(400);
+    const box = await button(p, 'Share').boundingBox();
+    ok(box.y + box.height <= height, `${width} × ${height}: with that line Share is still on the screen`);
+  }
+  await shot(p, 'silent');
+  await done(x, 'somebody silent');
+
+  x = await open(b, devices['iPhone 13'], { week: { busy: [], free: [], plans: [] } }); p = x.p;
+  await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability.push({ id: 'mine', spaceId: s.activeSpaceId, memberId: 'me', status: 'free', start: a, end: z }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(13, '10:00'), at(13, '20:00')]);
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  const box = p.getByRole('dialog', { name: 'Share your week' });
+  await box.getByRole('button', { name: 'Add plan' }).waitFor();
+  ok(/Nothing marked for these days yet: Jamie\./.test(await box.innerText()) && !(await box.getByRole('link', { name: 'Paint my days' }).count()), 'my days are in and Jamie’s aren’t: it says so, and doesn’t send me to paint again');
+  await shot(p, 'empty-waiting');
+  await done(x, 'only mine');
+
+  const many = ['Breakfast', 'A swim', 'Lunch at Marta’s', 'The market', 'Board games', 'A film'];
+  x = await open(b, devices['iPhone 13'], { week: { ...WEEK, plans: many.map((t, i) => [t, at(13, `${10 + 2 * i}:00`), at(13, `${11 + 2 * i}:00`)]) } }); p = x.p;
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  await img(p).waitFor();
+  for (const t of many) await redrawn(p, () => button(p, `Sat: ${t}`).click());
+  d = await drawn(p);
+  const on = many.filter((t) => d.texts.some((i) => i.t === t)), alt = await img(p).getAttribute('alt');
+  ok(on.length === 4 && /\+ 2 more/.test(d.text) && !untidy(d).length, `six names picked: ${on.length} are on it, and “+ 2 more”`);
+  ok(many.every((t) => alt.includes(`: ${t}.`) === on.includes(t)), 'only those are read out');
+  await sheet(p).getByText('Not every name fits. The rest stand as “+ 2 more”.').waitFor();
+  ok(true, 'and the sheet says that not every name fits');
+  await done(x, 'many names');
 }
 
 /** The other ways to it: Today's timeline, "Your week together", the Sunday minute. */
@@ -250,8 +332,8 @@ async function saves(b) {
   await img(p).waitFor();
   ok(!(await button(p, 'Share').count()), 'a browser that can’t hand a picture over says Save, not Share');
   await shot(p, 'desktop');
-  await button(p, 'Copy link').click();
-  await until(async () => await p.evaluate(() => navigator.clipboard.readText()) === 'https://wecanwhen.app/?s=card', 'Copy link copies one that works');
+  await button(p, 'Copy wecanwhen.app').click();
+  await until(async () => await p.evaluate(() => navigator.clipboard.readText()) === 'https://wecanwhen.app/?s=card', 'Copy wecanwhen.app says where it goes, and copies one that works');
   const [file] = await Promise.all([p.waitForEvent('download'), button(p, 'Save the picture').click()]);
   ok(file.suggestedFilename() === 'Our week, 8 – 14 Mar.png' && fs.statSync(await file.path()).size > 40_000, `it is saved as ${file.suggestedFilename()}`);
   ok(await p.evaluate(() => navigator.clipboard.readText()) === 'Our week. When are you all free? wecanwhen.app/?s=card', 'with the line and the link on the clipboard');
@@ -279,7 +361,7 @@ async function offline(b) {
   await p.getByRole('button', { name: 'Share your week' }).click();
   await img(p).waitFor();
   const d = await drawn(p);
-  ok(d.images.length === 1 && /Thu, Sat and Sun/.test(d.text), 'with no connection the picture is made all the same');
+  ok(d.images.length === 1 && /Saturday and Sunday/.test(d.text), 'with no connection the picture is made all the same');
   await ctx.setOffline(false);
   await done(x, 'offline');
 }
@@ -318,6 +400,7 @@ async function language(b, lang) {
     while (await more.count()) await redrawn(p, () => more.first().click());
     const d = await drawn(p);
     ok(d.texts.some((i) => i.t === title) && !untidy(d).length, `${lang}, ${what}: every word has its place ${untidy(d).join(' | ')}`);
+    ok(!/\.\.|\. \./.test(await img(p).getAttribute('alt')), `${lang}, ${what}: read out, every sentence ends once`);
     const cut = d.texts.filter((i) => i.t.endsWith('…') && !/^A walk/.test(i.t));
     ok(!cut.length, `${lang}, ${what}: none of our own words is cut short ${cut.map((i) => i.t).join(' | ')}`);
     if (lang !== 'en') { const left = d.texts.filter((i) => /shift|busy|free|week|together/i.test(i.t)); ok(!left.length, `${lang}, ${what}: no English left on it ${left.map((i) => i.t).join(' | ')}`); }
@@ -331,7 +414,7 @@ async function language(b, lang) {
 (async () => {
   // A machine without a language set would save every file with a “–” or a “č” in its name as “download”.
   const b = await chromium.launch({ ...WIDEST, env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const parts = { calendar: fromCalendar, weeks, doors, saves, letters, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
+  const parts = { calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
   if (process.env.WEEK_OFF) await off(b);
   else for (const [name, run] of Object.entries(parts)) if (!process.env.WEEK_ONLY || process.env.WEEK_ONLY.split(',').includes(name)) await run(b);
   await b.close();

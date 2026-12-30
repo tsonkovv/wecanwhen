@@ -4,7 +4,7 @@
  * who shares it picks it. And it is worked out only from what everybody in the space can see, so a gap in it never gives away
  * a plan of mine somewhere else, and two phones make the same picture. Unknown is never free (PRODUCT-CONTRACT).
  */
-import { addDays, atLocal, hhmmFromMs, isoFromMs, weekDays } from "./dates";
+import { DAY_MS, addDays, atLocal, hhmmFromMs, isoFromMs, weekDays } from "./dates";
 import type { KeptLog } from "./domain/kept";
 import { FORMER_MEMBER } from "./domain/people";
 import { isNightShift, NIGHT_MAX_MS, QUIET_FROM, QUIET_TO } from "./domain/recovery";
@@ -12,6 +12,7 @@ import { isRotaShift } from "./domain/rotation";
 import { LONG_BUSY_MS, STARTER_STAMPS, stampFor } from "./paint";
 import { localHour, nextQuarter, sharedWindows, taskBusy } from "./plan";
 import { ME, type AvailabilityEntry, type CalEvent, type Space, type State } from "./store";
+import { isFromLink } from "./together";
 
 /** A stretch in one day's column, which runs from 6:00 to 6:00: 0 is its top, 1 its foot. */
 export interface Stretch { col: number; from: number; to: number }
@@ -21,18 +22,18 @@ const WORDS: ShiftWord[] = ["early", "day", "late", "night", "long"];
 export interface WeekPicture {
   /** Its seven days, "YYYY-MM-DD". */
   days: string[];
-  /** Where everybody is free for an hour or more. */
+  /** Where everybody is free for an hour or more, and has nothing planned. */
   free: Stretch[];
   /** Where somebody is busy. One tone: it never says that nobody is home. */
   busy: Stretch[];
   /** The days worth naming, 0 to 6. */
   freeDays: number[];
-  /** So many of its days are over; 0 for a week that hasn't begun, and for one that is over as a whole. */
+  /** So many of its days are over. */
   over: number;
-  /** Shifts that begin in it, over everybody. */
+  /** The days a shift of each kind begins on, over everybody. Not how many shifts: two on one night would say that nobody is home. */
   shifts: { kind: ShiftWord; count: number }[];
-  /** Our plans, by the day they begin on. */
-  plans: { id: string; title: string; col: number }[];
+  /** Our plans, in order: the first and the last day each takes, and whether it has ended. */
+  plans: { id: string; title: string; col: number; last: number; isOver: boolean }[];
   isEmpty: boolean;
   /** For the sheet, never on the picture: something of mine lies in the free time that nobody else knows of. */
   hasMineUnder: boolean;
@@ -65,24 +66,33 @@ function columns(days: string[], ivs: { start: number; end: number }[]): Stretch
 /** An unticked night of a week kept from a Free Together link. Hardly anybody ticks three in the morning. */
 const isLinkNight = (a: AvailabilityEntry) => !a.label && ["00:00-03:00", "03:00-06:00"].includes(`${hhmmFromMs(a.start)}-${hhmmFromMs(a.end)}`);
 
+/** Hours somebody has on so many days, in this week or the four on either side of it, are the ones they work. Two can be a weekend away. */
+const OFTEN = 3, AROUND = 28;
+/** Nobody but a rota with a day and a night in one works longer. */
+const LONGEST_MS = 13 * HOUR;
+
 /**
- * The shifts somebody has that begin in these days, once a kind a day. Free and busy don't say what a time is, so it is called
- * a shift only by its hours, as everybody's phone sees them: a night, a common rota, or the same hours on two days.
+ * The shifts somebody has that begin in these days. Free and busy don't say what a time is, and a wrong word would go out to
+ * everybody, so a time is called a shift only by hours that can hardly be anything else: a common rota's, or the same on three
+ * days. An ordinary working day, sleep after a night, a day away and the hours left unticked in a link stay plain busy.
  */
-function shiftsOf(entries: AvailabilityEntry[], days: string[], isWorker: boolean): { kind: ShiftWord; day: string }[] {
-  const long = entries.filter((a) => a.status === "busy" && a.end - a.start >= LONG_BUSY_MS && days.includes(isoFromMs(a.start)));
+function shiftsOf(entries: AvailabilityEntry[], days: string[]): { kind: ShiftWord; day: string }[] {
+  const long = entries.filter((a) => a.status === "busy" && a.end - a.start >= LONG_BUSY_MS), theirs = long.filter((a) => days.includes(isoFromMs(a.start)));
+  const isNight = (a: AvailabilityEntry) => isNightShift(a, localHour), length = (a: AvailabilityEntry) => a.end - a.start;
   const hours = (a: AvailabilityEntry) => `${hhmmFromMs(a.start)}-${hhmmFromMs(a.end)}`;
-  const isUsual = (a: AvailabilityEntry) => isWorker && long.some((b) => hours(b) === hours(a) && isoFromMs(b.start) !== isoFromMs(a.start));
-  const out = new Map<string, { kind: ShiftWord; day: string }>();
-  for (const a of long) {
-    const isRota = isRotaShift(hhmmFromMs(a.start), hhmmFromMs(a.end)), day = isoFromMs(a.start), from = localHour(a.start);
-    const kind: ShiftWord | null = a.end - a.start > NIGHT_MAX_MS ? (isRota ? "long" : null)
-      : isNightShift(a, localHour) ? "night"
-      : !isRota && !stampFor(a, STARTER_STAMPS) && !isUsual(a) ? null
-      : from < 7 ? "early" : from < 12 ? "day" : "late";
-    if (kind) out.set(`${kind}${day}`, { kind, day });
-  }
-  return [...out.values()];
+  const isKnown = (a: AvailabilityEntry) => isRotaShift(hhmmFromMs(a.start), hhmmFromMs(a.end)) || !!stampFor(a, STARTER_STAMPS);
+  const isOften = (a: AvailabilityEntry) => new Set(long.filter((b) => hours(b) === hours(a)).map((b) => isoFromMs(b.start))).size >= OFTEN;
+  const isSleep = (a: AvailabilityEntry) => long.some((b) => isNight(b) && a.start >= b.end && a.start - b.end < 3 * HOUR);
+  const isUnticked = (a: AvailabilityEntry) => isFromLink(a) && entries.some((b) => b !== a && isFromLink(b) && (b.end === a.start || b.start === a.end));
+  const isWorkday = (a: AvailabilityEntry) => isoFromMs(a.start) === isoFromMs(a.end) && hhmmFromMs(a.start) >= "07:30" && hhmmFromMs(a.end) <= "18:00";
+  // Asleep every night of the week: nobody works seven of them, unless they are longer than a night's sleep.
+  const slept = new Set(theirs.filter((a) => isNight(a) && length(a) <= 9 * HOUR).map((a) => isoFromMs(a.start))).size === days.length;
+  return theirs.flatMap((a): { kind: ShiftWord; day: string }[] => {
+    if (isWorkday(a) || (!isKnown(a) && (length(a) > LONGEST_MS || isSleep(a) || isUnticked(a) || !isOften(a)))) return [];
+    const from = localHour(a.start);
+    if (isNight(a)) return slept && length(a) <= 9 * HOUR ? [] : [{ kind: "night", day: isoFromMs(a.start) }];
+    return [{ kind: length(a) > NIGHT_MAX_MS ? "long" : from < 7 ? "early" : from < 12 ? "day" : "late", day: isoFromMs(a.start) }];
+  });
 }
 
 const people = (sp: Space) => sp.members.filter((m) => m.name !== FORMER_MEMBER);
@@ -91,8 +101,8 @@ const people = (sp: Space) => sp.members.filter((m) => m.name !== FORMER_MEMBER)
 export const pictureSpaces = (s: Pick<State, "spaces" | "activeSpaceId">): Space[] =>
   s.spaces.filter((sp) => sp.kind !== "personal" && people(sp).length > 1 && (!s.activeSpaceId || sp.id === s.activeSpaceId));
 
-/** Something of it is still to come, so it is worth showing. A week that hasn't begun counts whole. */
-export const isAhead = (p: WeekPicture): boolean => p.freeDays.length > 0 || p.plans.some((x) => x.col >= p.over);
+/** Something of it is still to come, so it is worth showing. */
+export const isAhead = (p: WeekPicture): boolean => p.freeDays.length > 0 || p.plans.some((x) => !x.isOver);
 
 export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptLog, now: number): WeekPicture {
   const days = weekDays(weekStart), next = addDays(weekStart, 7);
@@ -102,14 +112,18 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   const said = s.availability.filter((a) => a.spaceId === sp.id && ids.includes(a.memberId) && a.start < to && a.end > from);
 
   const isOff = (e: CalEvent) => log[e.id]?.a === "moved" || log[e.id]?.a === "missed";
-  const ours = s.events.filter((e) => e.spaceId === sp.id && e.end > from && isoFromMs(e.start) < next && e.rsvp?.[ME] !== "no" && ids.some((id) => id !== ME && e.rsvp?.[id] !== "no") && !isOff(e));
-  const plans = ours
-    .map((e) => ({ id: e.id, title: e.title, start: e.start, col: Math.max(0, days.indexOf(isoFromMs(e.start))) }))
-    .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id))
-    .map(({ id, title, col }) => ({ id, title, col }));
+  const saysNo = (e: CalEvent) => ids.filter((id) => e.rsvp?.[id] === "no").length;
+  // A plan of the space, whoever looks: at least two of us come.
+  const ours = s.events.filter((e) => e.spaceId === sp.id && e.end > from && isoFromMs(e.start) < next && ids.length - saysNo(e) >= 2 && !isOff(e));
+  const plans = [...ours].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)).map((e) => {
+    const col = Math.max(0, days.indexOf(isoFromMs(e.start)));
+    return { id: e.id, title: e.title, col, last: Math.max(col, days.filter((day) => atLocal(day, "06:00") < e.end).length - 1), isOver: e.end <= now };
+  });
 
-  // What everybody in the space can see. A plan of ours is time together, so it doesn't cut it.
-  const known: State = { ...s, tasks: s.tasks.filter((t) => !t.private), events: s.events.filter((e) => e.spaceId === sp.id && !ours.includes(e) && !isOff(e)) };
+  // What everybody in the space can see. Our own plans take their time like everywhere else: booked is booked, and whoever
+  // gets the picture would read a planned evening as one to come round on.
+  const takesTime = s.events.filter((e) => !isOff(e));
+  const known: State = { ...s, tasks: s.tasks.filter((t) => !t.private), events: takesTime.filter((e) => e.spaceId === sp.id) };
   const shared = (x: State) => (members.length < 2 ? [] : sharedWindows(x, space, { from, to, minMs: HOUR }));
   // A day's free time is what begins before its midnight: Saturday from 0:00 isn't Friday's.
   const windows = shared(known).flatMap((w) => days.flatMap((day) => {
@@ -118,24 +132,29 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   }));
   const free = columns(days, windows);
 
-  const isRunning = now >= atLocal(days[0], "00:00") && now < to;
-  const over = isRunning ? Math.max(0, days.filter((day) => atLocal(addDays(day, 1), "06:00") <= now).length) : 0;
+  const isRunning = now >= atLocal(days[0], "00:00");
+  const over = isRunning ? days.filter((day) => atLocal(addDays(day, 1), "06:00") <= now).length : 0;
+  // The days worth naming have time left for something: still ahead, and awake.
   const awake = days.map((day) => {
-    const a = Math.max(atLocal(day, `0${QUIET_TO}:00`), isRunning ? nextQuarter(now) : 0), b = atLocal(day, `${QUIET_FROM}:00`);
+    const a = Math.max(atLocal(day, `0${QUIET_TO}:00`), nextQuarter(now)), b = atLocal(day, `${QUIET_FROM}:00`);
     return Math.max(0, ...windows.map((w) => Math.min(w.end, b) - Math.max(w.start, a)));
   });
   const withHours = (h: number) => awake.flatMap((ms, col) => (ms >= h * HOUR ? [col] : []));
   const freeDays = withHours(2).length ? withHours(2) : withHours(1);
 
-  const busy = columns(days, [...said.filter((a) => a.status === "busy" && !isLinkNight(a)), ...ids.flatMap((id) => taskBusy(known, sp.id, id))]);
-  const all = members.flatMap((m) => shiftsOf(said.filter((a) => a.memberId === m.id), days, m.id === ME || !!m.account));
-  const shifts = WORDS.map((kind) => ({ kind, count: all.filter((x) => x.kind === kind).length })).filter((x) => x.count);
+  // Hours that are all one person's say whose they are. My own I may send around, somebody else's I may not.
+  const speaks = ids.filter((id) => said.some((a) => a.memberId === id) || taskBusy(known, sp.id, id).some((x) => x.start < to && x.end > from));
+  const isTheirs = speaks.length === 1 && speaks[0] !== ME;
+  const busy = isTheirs ? [] : columns(days, [...said.filter((a) => a.status === "busy" && !isLinkNight(a)), ...ids.flatMap((id) => taskBusy(known, sp.id, id))]);
+  const near = isTheirs ? [] : s.availability.filter((a) => a.spaceId === sp.id && a.start > from - AROUND * DAY_MS && a.start < to + AROUND * DAY_MS);
+  const all = ids.flatMap((id) => shiftsOf(near.filter((a) => a.memberId === id), days));
+  const shifts = WORDS.map((kind) => ({ kind, count: new Set(all.flatMap((x) => (x.kind === kind ? [x.day] : []))).size })).filter((x) => x.count);
 
   const total = (ws: { start: number; end: number }[]) => ws.reduce((n, w) => n + w.end - w.start, 0);
   return {
     days, free, busy, freeDays, over, shifts, plans,
     isEmpty: !free.length && !busy.length && !plans.length,
-    hasMineUnder: total(shared({ ...s, events: s.events.filter((e) => !ours.includes(e) && !isOff(e)) })) < total(shared(known)),
+    hasMineUnder: total(shared({ ...s, events: takesTime })) < total(shared(known)),
     silent: ids.filter((id) => !said.some((a) => a.memberId === id)),
   };
 }

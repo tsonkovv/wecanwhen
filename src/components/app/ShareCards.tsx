@@ -20,13 +20,18 @@ const sheetFor = (of: CardOf): Promise<ComponentType<CardSheetProps<never>>> =>
     : import("./costs/ReceiptSheet").then((m) => m.ReceiptSheet);
 
 export function ShareCards() {
-  const [card, setCard] = useState<{ of: CardOf; Sheet: ComponentType<CardSheetProps<never>> } | null>(null);
+  const [card, setCard] = useState<{ of: CardOf; id: string; Sheet: ComponentType<CardSheetProps<never>> } | null>(null);
   const [isOpen, setOpen] = useState(false);
-  const after = useRef<(() => void) | undefined>(undefined);
+  const after = useRef<(() => void) | undefined>(undefined), opened = useRef(0);
   useEffect(() => {
     connectCards((of, then) => {
       sheetFor(of).then(
-        (Sheet) => { after.current = then; setCard({ of, Sheet }); setOpen(true); },
+        (Sheet) => {
+          after.current = then;
+          // A week starts afresh every time: whose it is, which one, and no plan's name on it from the last time.
+          setCard({ of, Sheet, id: "week" in of ? `week ${++opened.current}` : JSON.stringify(of) });
+          setOpen(true);
+        },
         () => { showToast({ body: "memberId" in of ? tr("Couldn’t create an invite link. Check your connection.") : tr("Couldn’t make the picture on this device.") }); then?.(); },
       );
     });
@@ -37,5 +42,5 @@ export function ShareCards() {
     after.current?.();
     after.current = undefined;
   };
-  return card && <card.Sheet key={JSON.stringify(card.of)} of={card.of as never} isOpen={isOpen} onClose={close} />;
+  return card && <card.Sheet key={card.id} of={card.of as never} isOpen={isOpen} onClose={close} />;
 }

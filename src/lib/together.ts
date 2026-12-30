@@ -112,7 +112,7 @@ const overThree = (a: { start: number; end: number }) => {
   return d.setHours(3, 0, 0, 0) < a.end;
 };
 /** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour, or a whole day off from a calendar file (WCW-254). */
-const isFromLink = (a: { start: number; end: number; status: AvailabilityStatus; label?: string }) =>
+export const isFromLink = (a: { start: number; end: number; status: AvailabilityStatus; label?: string }) =>
   !a.label && !(a.status === "busy" && overThree(a)) && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
 
 /**

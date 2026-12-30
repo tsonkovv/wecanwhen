@@ -9,8 +9,8 @@ import { BRAND_MARK_RATIO, brandMarkSrc } from "./brandMark";
 import { backdrop, cardFile, ellipsize, highlighter, loadImage, PALETTE, seeded, slip, tally, type CardPalette } from "./cardPaper";
 import { fmtWeekdayShort } from "./dates";
 import { tr } from "./i18n";
-import { cardFonts, fontOf, wrap } from "./togetherCard";
-import { bigLine, namesOf, shiftWord, weekFileName, weekRange } from "./weekCardText";
+import { cardFonts, fontOf } from "./togetherCard";
+import { bigLine, namesOf, shiftWord, titlesOn, weekFileName, weekRange } from "./weekCardText";
 import type { Stretch, WeekPicture } from "./weekPicture";
 
 export interface WeekCard {
@@ -35,8 +35,8 @@ const LEAST_HOURS = 170;
 const ROOM = { post: { top: 40, end: 1350 - 28 }, story: { top: 270, end: 1560 } };
 
 const EXTRA = {
-  light: { pencil: "#8E74D8", column: "#F7F2F8", edge: "#BCCB55", lilac: "#B48FF4", coral: "#F9A3A8" },
-  dark: { pencil: "#A98BF7", column: "#30233F", edge: "#E6F29A", lilac: "#B48FF4", coral: "#F9A3A8" },
+  light: { planned: "#FFC9B8", unsure: "#CDBFD6", pencil: "#8E74D8", column: "#F7F2F8", edge: "#BCCB55", lilac: "#B48FF4", coral: "#F9A3A8" },
+  dark: { planned: "#FFB49E", unsure: "#6D5A80", pencil: "#A98BF7", column: "#30233F", edge: "#E6F29A", lilac: "#B48FF4", coral: "#F9A3A8" },
 };
 
 /** Hatched with a pencil: slanted strokes that don't quite end on the line. */
@@ -140,6 +140,13 @@ function magnet(ctx: Ctx, cx: number, cy: number, color: string) {
   ctx.restore();
 }
 
+/** In two lines as even as they come: "Mon, Tue, Wed," over "Thu and Fri", not one day left alone. */
+function halves(ctx: Ctx, text: string): string[] {
+  const words = text.split(" "), wide = (l: string[]) => Math.max(...l.map((x) => ctx.measureText(x).width));
+  const ways = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  return ways.length ? ways.reduce((a, b) => (wide(b) < wide(a) ? b : a)) : [text];
+}
+
 /** The largest letters in which it stands on one line, or on two once it would be smaller than `two`. */
 function fit(ctx: Ctx, font: string, texts: string[], max: number, sizes: { from: number; two: number; to: number }): { size: number; lines: string[] } {
   for (const text of texts) for (let size = sizes.from; size >= sizes.two; size -= 4) {
@@ -149,22 +156,22 @@ function fit(ctx: Ctx, font: string, texts: string[], max: number, sizes: { from
   const text = texts[texts.length - 1];
   for (let size = sizes.two; ; size -= 4) {
     ctx.font = `800 ${size}px ${font}`;
-    const lines = wrap(ctx, text, max);
-    if ((lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= max)) || size <= sizes.to) return { size, lines };
+    const lines = halves(ctx, text);
+    if (lines.every((l) => ctx.measureText(l).width <= max) || size <= sizes.to) return { size, lines };
   }
 }
 
-export async function drawWeek({ week, written, dark, shape }: WeekCard): Promise<HTMLCanvasElement> {
+export async function drawWeek({ week, written, dark, shape }: WeekCard): Promise<{ canvas: HTMLCanvasElement; named: string[] }> {
   const pal: CardPalette = dark ? PALETTE.dark : PALETTE.light, own = dark ? EXTRA.dark : EXTRA.light;
   const display = fontOf("--font-display"), ui = fontOf("--font-ui");
   const big = bigLine(week);
   const texts = {
-    title: tr("Our week"), dates: weekRange(week), label: big?.label ?? "", busy: tr("Somebody’s busy"), free: tr("Free together"), plan: tr("A plan"), ask: tr("When are you all free?"),
+    title: tr("Our week"), dates: weekRange(week), label: big?.label ?? "", busy: tr("Somebody’s busy"), free: tr("Free together"), plan: tr("A plan"), unsure: tr("Not sure yet"), ask: tr("When are you all free?"),
   };
-  const plans = week.plans.filter((p) => written.includes(p.id));
+  const plans = titlesOn(week.plans, written, Infinity);
   const day = (col: number) => ({ name: fmtWeekdayShort(week.days[col]), date: String(+week.days[col].slice(8)) });
   // The letters that will be drawn, so that a font that comes in parts brings the ones for this language too.
-  const all = [...Object.values(texts), ...week.shifts.map((x) => shiftWord(x.kind)), ...(big ? [namesOf(week, big.days, "long"), namesOf(week, big.days, "short")] : []), ...week.days.map((_, c) => day(c).name), ...plans.map((p) => p.title), "0123456789…+"].join(" ");
+  const all = [...Object.values(texts), ...week.shifts.map((x) => shiftWord(x.kind, x.count)), ...(big ? [namesOf(week, big.days, "long"), namesOf(week, big.days, "short")] : []), ...week.days.map((_, c) => day(c).name), ...plans.map((p) => p.title), "0123456789…+"].join(" ");
   await cardFonts([`800 64px ${display}`, `600 36px ${ui}`, `700 36px ${ui}`, `800 36px ${ui}`], all);
   const mark = await loadImage(brandMarkSrc());
   if (!mark) throw new Error("The mark can't be drawn."); // it doesn't leave without it
@@ -183,7 +190,7 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
   const listed = (n: number) => (plans.length ? 12 + (n + (plans.length > n ? 1 : 0)) * PLAN_ROW : 0);
   let show = Math.min(plans.length, MAX_WRITTEN);
   while (hasHours && show > 1 && room - bare - listed(show) < LEAST_HOURS) show--;
-  const rows = plans.slice(0, show), more = plans.length - show, fixed = bare + listed(show);
+  const rows = titlesOn(week.plans, written, show), more = plans.length - show, fixed = bare + listed(show);
   const hours = hasHours ? Math.min(560, room - fixed) : 0;
   const cardH = fixed + hours;
   const H = shape === "story" ? 1920 : Math.max(1080, Math.min(1350, cardH + top + FOOT + 72));
@@ -218,7 +225,7 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
     let size = 33, cols: number[];
     do {
       ctx.font = `600 ${--size}px ${ui}`;
-      cols = [0, 1, 2].map((c) => Math.max(0, ...week.shifts.flatMap((x, i) => (i % 3 === c ? [marks[i], ctx.measureText(shiftWord(x.kind)).width] : []))));
+      cols = [0, 1, 2].map((c) => Math.max(0, ...week.shifts.flatMap((x, i) => (i % 3 === c ? [marks[i], ctx.measureText(shiftWord(x.kind, x.count)).width] : []))));
     } while (size > 24 && cols[0] + cols[1] + cols[2] + 2 * 36 > INNER);
     const isEven = cols.every((w) => w <= INNER / 3 - 18), gap = (INNER - cols[0] - cols[1] - cols[2]) / 2;
     week.shifts.forEach(({ kind, count }, i) => {
@@ -226,7 +233,7 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
       tally(ctx, x + marks[i], at + 28, count, pal.accent, rnd, `800 40px ${ui}`);
       ctx.fillStyle = pal.ink;
       ctx.font = `600 ${size}px ${ui}`;
-      ctx.fillText(ellipsize(ctx, shiftWord(kind), cols[k] + 1), x, at + 88);
+      ctx.fillText(ellipsize(ctx, shiftWord(kind, count), cols[k] + 1), x, at + 88);
     });
     y += h.shifts;
   }
@@ -239,7 +246,8 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
     let at = y + 52;
     for (const line of head.lines) {
       ctx.font = `800 ${head.size}px ${display}`;
-      highlighter(ctx, LEFT + 4, at - headLine * 0.14, ctx.measureText(line).width, headLine * 1.12, pal.lime, rnd);
+      // Down past the tail of a y, which is as dark as the paper at night. Lime is free time and nothing else: plans have their pen's colour.
+      highlighter(ctx, LEFT + 4, at - headLine * 0.14, ctx.measureText(line).width, headLine * 1.27, big.isFree ? pal.lime : own.planned, rnd);
       ctx.fillStyle = pal.onLime;
       ctx.fillText(line, LEFT + 4, at + headLine * 0.8);
       at += headLine;
@@ -248,11 +256,12 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
   y += h.big;
 
   // The seven days. What is over steps back.
-  const x0 = LEFT + AXIS, planned = new Set(week.plans.map((p) => p.col)), table = y + h.days;
-  const faded = (col: number) => (col < week.over ? 0.38 : 1);
+  const x0 = LEFT + AXIS, planned = new Set(week.days.flatMap((_, c) => (week.plans.some((p) => p.col <= c && c <= p.last) ? [c] : []))), table = y + h.days;
+  // What is over steps back, its day less than its hours: it still has to be read. A week that is over as a whole stays as it was.
+  const isPast = (col: number) => week.over < 7 && col < week.over, faded = (col: number) => (isPast(col) ? 0.38 : 1);
   week.days.forEach((_, col) => {
     const cx = x0 + col * COL + COL / 2, { name, date } = day(col);
-    ctx.globalAlpha = faded(col);
+    ctx.globalAlpha = isPast(col) ? 0.72 : 1;
     ctx.textAlign = "center";
     ctx.fillStyle = pal.muted;
     ctx.font = `600 30px ${ui}`;
@@ -294,6 +303,8 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
   const marks = [
     ...(week.busy.length ? [{ text: texts.busy, draw: (x: number) => pencil(ctx, x, y + 4, 40, 28, own.pencil, rnd) }] : []),
     ...(week.free.length ? [{ text: texts.free, draw: (x: number) => marker(ctx, x, y + 4, 40, 28, pal.lime, own.edge, rnd) }] : []),
+    // Nobody is free there as far as we know, and nobody is busy either. Left without a word it is taken for free.
+    ...(hasHours && !week.free.length ? [{ text: texts.unsure, draw: (x: number) => { ctx.fillStyle = own.column; ctx.strokeStyle = own.unsure; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x + 1, y + 5, 38, 26, 7); ctx.fill(); ctx.stroke(); } }] : []),
     ...(planned.size ? [{ text: texts.plan, draw: (x: number) => ring(ctx, x + 20, y + 18, 19, 13, pal.stamp, rnd) }] : []),
   ];
   let small = 30;
@@ -342,7 +353,11 @@ export async function drawWeek({ week, written, dark, shape }: WeekCard): Promis
   ctx.fillStyle = pal.ink;
   ctx.font = `800 54px ${display}`;
   ctx.fillText("wecanwhen.app", fx + markW + 26, footY + 94);
-  return c;
+  return { canvas: c, named: rows.map((p) => p.id) };
 }
 
-export const weekCardFile = async (card: WeekCard): Promise<File> => cardFile(await drawWeek(card), weekFileName(card.week));
+/** The picture, and the plans that are named on it: not every title that was picked may find room. */
+export async function weekCardFile(card: WeekCard): Promise<{ file: File; named: string[] }> {
+  const { canvas, named } = await drawWeek(card);
+  return { file: await cardFile(canvas, weekFileName(card.week)), named };
+}

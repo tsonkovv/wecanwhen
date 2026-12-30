@@ -85,9 +85,9 @@ for (const zone of ["Europe/Prague", "America/New_York", "Asia/Kolkata"]) {
       expect(p.free.map(at)).toEqual(["1 13-22"]);
     });
 
-    inZone("a plan together stays time together; a to-do somebody has to be at doesn't", () => {
+    inZone("a plan of ours takes its time, and so does a to-do somebody has to be at", () => {
       const availability = both(day(2), "16:00", "22:00");
-      expect(of({ availability, events: [plan("Dinner", day(2), "18:00", "20:00")] }).free.map(at)).toEqual(["2 16-22"]);
+      expect(of({ availability, events: [plan("Dinner", day(2), "18:00", "20:00")] }).free.map(at)).toEqual(["2 16-18", "2 20-22"]);
       const p = of({ availability, tasks: [{ id: "t", spaceId: HOME, title: "Dentist", due: day(2), time: "17:00", mins: 60, assignee: "ana", done: false, createdAt: 0 }] });
       expect(p.free.map(at)).toEqual(["2 16-17", "2 18-22"]);
       expect(p.busy.map(at)).toEqual(["2 17-18"]);
@@ -112,23 +112,50 @@ describe("what only I can see", () => {
 });
 
 describe("the shifts between us", () => {
-  const shifts = (availability: AvailabilityEntry[], o: Parameters<typeof of>[1] = {}) => of({ availability }, o).shifts.map((x) => `${x.kind} ${x.count}`);
+  const shifts = (availability: AvailabilityEntry[], o: Parameters<typeof of>[1] = {}) => of({ availability: [...availability, said(ME, day(5), "10:00", "10:30", "busy")] }, o).shifts.map((x) => `${x.kind} ${x.count}`); // I have said something too
   it("are counted over everybody, never whose", () => {
     expect(shifts([said(ME, day(0), "22:00", "06:00", "busy"), said("ana", day(1), "19:00", "07:00", "busy"), said(ME, day(3), "06:00", "14:00", "busy"), said("ana", day(3), "14:00", "22:00", "busy"), said("ana", day(4), "07:00", "19:00", "busy")]))
       .toEqual(["early 1", "day 1", "late 1", "night 2"]);
   });
-  it("a night is a long busy stretch across three in the morning, whatever its hours", () => {
-    expect(shifts([said("ana", day(1), "20:30", "04:15", "busy")])).toEqual(["night 1"]);
-    expect(shifts([said("ana", day(1), "02:00", "05:00", "busy"), said("ana", day(4), "18:00", "18:00", "busy")])).toEqual([]);
+  const four = [0, 1, 2, 3];
+  it("a kind counts once a day: two of us on the same night would say that nobody is home", () => {
+    expect(shifts([said(ME, day(1), "19:00", "07:00", "busy"), said("ana", day(1), "19:00", "07:00", "busy"), said("ana", day(3), "19:00", "07:00", "busy")])).toEqual(["night 2"]);
   });
-  it("other hours are a shift only where they are a common rota's, or the same on two days; a name says nothing", () => {
-    expect(shifts([said("ana", day(1), "08:00", "15:30", "busy", { label: "Hospital" }), said(ME, day(2), "10:00", "18:00", "busy")])).toEqual([]);
-    expect(shifts([said("ana", day(1), "05:30", "13:30", "busy"), said("ana", day(2), "05:30", "13:30", "busy"), said(ME, day(1), "18:00", "19:00", "busy"), said(ME, day(3), "18:00", "19:00", "busy")])).toEqual(["early 2"]);
-    expect(shifts([said("ana", day(1), "05:30", "13:30", "busy"), said(ME, day(2), "05:30", "13:30", "busy")])).toEqual([]); // two people, once each
+  it("hours that are nobody's rota are a shift where somebody has them on three days, in this week or the four around it", () => {
+    const nights = (ds: number[]) => ds.map((d) => said("ana", day(d), "20:30", "04:15", "busy"));
+    expect(shifts(nights([1]))).toEqual([]); // one long evening out
+    expect(shifts(nights([1, 2]))).toEqual([]); // a weekend of them
+    expect(shifts(nights([1, 2, 3]))).toEqual(["night 3"]);
+    expect(shifts(nights([1, -6, 15]))).toEqual(["night 1"]); // a rota that turns
+    expect(shifts(nights([1, -29, 40]))).toEqual([]);
+    expect(shifts([said("ana", day(1), "05:30", "13:30", "busy"), said(ME, day(2), "05:30", "13:30", "busy"), said(ME, day(3), "05:30", "13:30", "busy")])).toEqual([]); // two people
+    expect(shifts([said("ana", day(1), "02:00", "05:00", "busy"), ...four.map((d) => said(ME, day(d), "18:00", "19:00", "busy"))])).toEqual([]);
   });
-  it("a name nobody has joined for can be a child at school: only the hours of a common rota count there", () => {
+  it("an ordinary working day is no shift, and neither is school: what lies between half past seven and six", () => {
+    for (const [from, to] of [["09:00", "17:00"], ["08:00", "16:30"], ["07:30", "14:00"], ["10:00", "18:00"]] as const) expect(shifts(four.map((d) => said("ana", day(d), from, to, "busy")))).toEqual([]);
+    expect(shifts(four.map((d) => said("ana", day(d), "07:00", "15:00", "busy")))).toEqual(["day 4"]);
+    expect(shifts(four.map((d) => said("ana", day(d), "11:00", "20:00", "busy")))).toEqual(["day 4"]);
+  });
+  it("days away are no shifts, however often", () => {
+    expect(shifts([0, 1, 5, 6].map((d) => said(ME, day(d), "08:00", "22:00", "busy")))).toEqual([]); // Today's own "Away"
+    expect(shifts([0, 1, 5, 6].map((d) => said("ana", day(d), "18:00", "09:00", "busy")))).toEqual([]); // nights at the grandparents'
+  });
+  it("sleep is no shift: what the app keeps free after a night, and every night of the week", () => {
+    const slept = (from: string, to: string, sleep: [string, string]) => four.flatMap((d) => [said(ME, day(d), from, to, "busy"), said(ME, day(sleep[0] < from ? d + 1 : d), ...sleep, "busy")]);
+    expect(shifts(slept("22:00", "06:00", ["06:00", "13:00"]))).toEqual(["night 4"]);
+    expect(shifts(slept("23:00", "07:00", ["07:00", "14:00"]))).toEqual(["night 4"]);
+    expect(shifts(slept("18:00", "03:00", ["03:00", "10:00"]))).toEqual(["night 4"]);
+    expect(shifts([0, 1, 2, 3, 4, 5, 6].map((d) => said("ana", day(d), "23:00", "07:00", "busy")))).toEqual([]);
+    expect(shifts([0, 1, 2, 3, 4, 5, 6].map((d) => said("ana", day(d), "19:00", "07:00", "busy")))).toEqual(["night 7"]);
+  });
+  it("hours left unticked in a link are no shift; the same hours painted are", () => {
+    const link = (d: number, from: string, to: string, status: "free" | "busy") => said("ana", day(d), from, to, status);
+    expect(shifts(four.flatMap((d) => [link(d, "06:00", "18:00", "busy"), link(d, "18:00", "00:00", "free"), link(d + 1, "00:00", "03:00", "busy"), link(d + 1, "03:00", "06:00", "busy")]))).toEqual([]);
+    expect(shifts(four.map((d) => link(d, "06:00", "18:00", "busy")))).toEqual(["early 4"]);
+    expect(shifts(four.flatMap((d) => [link(d, "06:00", "18:00", "busy"), link(d, "18:00", "22:00", "free")]))).toEqual(["early 4"]);
+  });
+  it("somebody who hasn't joined works too", () => {
     const family: Space = { ...couple, members: [{ id: ME, name: "Alex" }, { id: "ella", name: "Ella" }] };
-    expect(shifts([0, 1, 2, 3, 4].map((d) => said("ella", day(d), "08:00", "14:00", "busy")), { space: family })).toEqual([]);
     expect(shifts([said("ella", day(0), "22:00", "06:00", "busy")], { space: family })).toEqual(["night 1"]);
   });
   it("a day and a night in one is its own kind", () => {
@@ -146,10 +173,24 @@ describe("the plans", () => {
     expect(plans([plan("Cinema", day(5), "20:00", "22:00"), plan("Pizza", day(2), "18:00", "20:00"), plan("Flight", day(6), "04:00", "07:00"), plan("Croatia", day(4), "00:00", "00:00", { allDay: true, end: atLocal(day(7), "00:00") })]))
       .toEqual(["2 Pizza", "4 Croatia", "5 Cinema", "6 Flight"]);
   });
+  it("that go on for days take all of them, an evening that ends after midnight doesn't", () => {
+    const days = (e: CalEvent) => of({ events: [e] }).plans.map((p) => [p.col, p.last]);
+    expect(days(plan("Vienna", day(4), "00:00", "00:00", { allDay: true, end: atLocal(day(7), "00:00") }))).toEqual([[4, 6]]);
+    expect(days(plan("Vienna", day(4), "15:00", "00:00", { end: atLocal(day(6), "11:00") }))).toEqual([[4, 6]]);
+    expect(days(plan("Croatia", day(-3), "00:00", "00:00", { allDay: true, end: atLocal(day(2), "00:00") }))).toEqual([[0, 1]]);
+    expect(days(plan("Party", day(4), "20:00", "03:00"))).toEqual([[4, 4]]);
+    expect(days(plan("Picnic", day(4), "00:00", "00:00", { allDay: true, end: atLocal(day(5), "00:00") }))).toEqual([[4, 4]]);
+  });
+  it("are over once they have ended, not when their day is", () => {
+    const over = (hhmm: string, d = 6) => of({ events: [plan("Lunch", day(6), "12:00", "14:00"), plan("Vienna", day(4), "00:00", "00:00", { allDay: true, end: atLocal(day(7), "00:00") })] }, { now: atLocal(day(d), hhmm) }).plans.map((p) => p.isOver);
+    expect(over("10:00")).toEqual([false, false]);
+    expect(over("19:30")).toEqual([false, true]); // in order: Vienna, Lunch
+    expect(over("08:00", 7)).toEqual([true, true]);
+  });
   it("that began before the week and go on stand on its first day", () => {
     expect(plans([plan("Croatia", day(-3), "00:00", "00:00", { allDay: true, end: atLocal(day(2), "00:00") }), plan("Over", day(-3), "00:00", "00:00", { allDay: true, end: atLocal(day(0), "00:00") }), plan("Sunday night", day(-1), "20:00", "02:00")])).toEqual(["0 Croatia"]);
   });
-  it("I said no to, or that nobody else comes to, aren't ours", () => {
+  it("that fewer than two of us come to aren't ours", () => {
     expect(plans([plan("No", day(2), "18:00", "20:00", { rsvp: { me: "no", ana: "going" } }), plan("Alone", day(3), "18:00", "20:00", { rsvp: { ana: "no" } }), plan("Maybe", day(4), "18:00", "20:00", { rsvp: { ana: "maybe" } })])).toEqual(["4 Maybe"]);
   });
   it("that moved or didn't happen aren't there; one that happened is", () => {
@@ -177,8 +218,17 @@ describe("the days it names", () => {
     expect(wed("21:30")).toMatchObject({ freeDays: [4], over: 2 });
     expect(wed("12:00").free).toHaveLength(3);
   });
-  it("of a week that is over are those it had", () => {
-    expect(of({ availability: evening(2) }, { now: atLocal(day(9), "12:00") })).toMatchObject({ freeDays: [2], over: 0 });
+  it("are none in a week that is over: whoever gets it would take them for the ones to come", () => {
+    const p = of({ availability: evening(2), events: [plan("Pizza", day(4), "18:00", "20:00")] }, { now: atLocal(day(9), "12:00") });
+    expect(p).toMatchObject({ freeDays: [], over: 7 });
+    expect(p.plans[0].isOver).toBe(true);
+  });
+  it("have time left beside our plans: booked is booked", () => {
+    const events = [plan("Theatre", day(1), "18:00", "22:00"), plan("Coffee", day(3), "18:00", "19:00")];
+    const p = of({ availability: [...evening(1), ...evening(3)], events });
+    expect(p.freeDays).toEqual([3]);
+    expect(p.free.map(at)).toEqual(["3 19-22"]);
+    expect(of({ availability: evening(1), events }).freeDays).toEqual([]);
   });
   it("the week still runs in the night after its last day", () => {
     expect(of({ availability: evening(2) }, { now: atLocal(day(7), "03:00") })).toMatchObject({ freeDays: [], over: 6 });
@@ -194,19 +244,23 @@ describe("a week kept from a link", () => {
 
 describe("two phones", () => {
   it("make the same picture of the same week", () => {
-    const mine = { availability: [said(ME, day(0), "22:00", "06:00", "busy"), said("ana", day(1), "07:15", "15:30", "busy"), said("ana", day(2), "07:15", "15:30", "busy"), ...both(day(4), "17:00", "23:00")], events: [plan("Pizza", day(4), "18:00", "20:00", { rsvp: { me: "going" } }), plan("No", day(5), "18:00", "20:00", { rsvp: { me: "no" } })] };
+    const mine = { availability: [said(ME, day(0), "22:00", "06:00", "busy"), ...[1, 2, 3].map((d) => said("ana", day(d), "07:15", "15:30", "busy")), ...both(day(4), "15:00", "23:00")], events: [plan("Pizza", day(4), "18:00", "20:00", { rsvp: { me: "going" } }), plan("No", day(5), "18:00", "20:00", { rsvp: { me: "no" } })] };
     const swap = (id: string) => (id === ME ? "alex" : id === "ana" ? ME : id);
     const hers: Space = { ...couple, members: [{ id: ME, name: "Ana" }, { id: "alex", name: "Alex", account: true }] };
     const p = of(mine);
     expect(of({ availability: mine.availability.map((a) => ({ ...a, memberId: swap(a.memberId) })), events: mine.events.map((e) => ({ ...e, rsvp: Object.fromEntries(Object.entries(e.rsvp ?? {}).map(([id, a]) => [swap(id), a])) })) }, { space: hers })).toEqual(p);
-    expect(p).toMatchObject({ freeDays: [4], shifts: [{ kind: "day", count: 2 }, { kind: "night", count: 1 }] });
+    expect(p).toMatchObject({ freeDays: [4], shifts: [{ kind: "day", count: 3 }, { kind: "night", count: 1 }] });
     expect(p.plans.map((x) => x.title)).toEqual(["Pizza"]);
   });
-  it("in a group a plan I said no to is time the others don't have", () => {
-    const crew: Space = { ...couple, kind: "friends", members: [...couple.members, { id: "sam", name: "Sam", account: true }] };
-    const p = of({ availability: [...both(day(4), "17:00", "23:00"), said("sam", day(4), "17:00", "23:00", "free")], events: [plan("Theirs", day(4), "18:00", "20:00", { rsvp: { me: "no" } })] }, { space: crew });
-    expect(p.free.map(at)).toEqual(["4 17-18", "4 20-23"]);
-    expect(p.plans).toEqual([]);
+  it("also where one of a group said no: it is a plan of the space, and no time of all of us", () => {
+    const crew = (me: string, ...rest: string[]): Space => ({ ...couple, kind: "friends", members: [{ id: ME, name: me }, ...rest.map((id) => ({ id, name: id, account: true }))] });
+    const free = (id: string) => said(id, day(4), "17:00", "23:00", "free");
+    const theirs = (rsvp: CalEvent["rsvp"]) => plan("Theirs", day(4), "18:00", "20:00", { rsvp });
+    const goes = of({ availability: [free(ME), free("ana"), free("sam")], events: [theirs({ sam: "no" })] }, { space: crew("Alex", "ana", "sam") });
+    const not = of({ availability: [free("alex"), free("ana"), free(ME)], events: [theirs({ [ME]: "no" })] }, { space: crew("Sam", "alex", "ana") });
+    expect(goes.free.map(at)).toEqual(["4 17-18", "4 20-23"]);
+    expect(goes.plans.map((p) => p.title)).toEqual(["Theirs"]);
+    expect(not).toEqual(goes);
   });
 });
 
@@ -217,6 +271,14 @@ describe("who counts", () => {
     expect(p.free.map(at)).toEqual(["2 18-22"]);
     expect(p.busy).toEqual([]);
     expect(p.shifts).toEqual([]);
+  });
+  it("hours that are all somebody else's aren't mine to send around; my own are", () => {
+    const rota = (id: string) => [0, 1, 2].map((d) => said(id, day(d), "19:00", "07:00", "busy"));
+    const events = [plan("Pizza", day(5), "18:00", "20:00")];
+    expect(of({ availability: rota("ana") })).toMatchObject({ busy: [], shifts: [], isEmpty: true, silent: [ME] });
+    expect(of({ availability: rota("ana"), events })).toMatchObject({ busy: [], shifts: [], isEmpty: false });
+    expect(of({ availability: rota(ME) })).toMatchObject({ shifts: [{ kind: "night", count: 3 }], isEmpty: false });
+    expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "free")] }).shifts).toEqual([{ kind: "night", count: 3 }]);
   });
   it("somebody without a word on the week is told to me, not on the picture", () => {
     expect(of({ availability: [said(ME, day(2), "18:00", "22:00", "free"), said("ana", day(9), "18:00", "22:00", "free")] }).silent).toEqual(["ana"]);

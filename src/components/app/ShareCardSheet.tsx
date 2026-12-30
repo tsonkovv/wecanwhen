@@ -46,6 +46,8 @@ export interface ShareCard {
   top?: ReactNode;
   /** The link beside it in the chat. With one, Share stands right under the picture, and the picture and the link can be taken one by one. */
   link?: string;
+  /** What its button says, where "the link" could be taken for one to the picture or into the space. */
+  linkLabel?: string;
   /** What can be on it, first among the looks. */
   options?: ReactNode;
   /** There is nothing to draw: this stands in its place, with no Share. */
@@ -71,7 +73,7 @@ export function ShareCardSheet({ isOpen, onClose, ...card }: ShareCard & { isOpe
   );
 }
 
-function Card({ title, draw, alt, text, note, hasStory, isNameless, about, top, link, options, empty, onSent, onClose }: ShareCard & { onClose: () => void }) {
+function Card({ title, draw, alt, text, note, hasStory, isNameless, about, top, link, linkLabel, options, empty, onSent, onClose }: ShareCard & { onClose: () => void }) {
   const { tr } = useI18n();
   const showToast = useToast();
   const [dark, setDark] = useState(appIsDark);
@@ -146,7 +148,7 @@ function Card({ title, draw, alt, text, note, hasStory, isNameless, about, top, 
           {shareButton}
           <HStack gap={2} wrap="wrap">
             {canShare && <Button variant="secondary" label={tr("Save the picture")} icon={<Icon icon={glyph("download")} />} isDisabled={!isReady || busy} onClick={() => void send(true)} />}
-            <Button variant="secondary" label={tr("Copy link")} icon={<Icon icon={glyph("link")} />} onClick={() => void copy()} />
+            <Button variant="secondary" label={linkLabel ?? tr("Copy link")} icon={<Icon icon={glyph("link")} />} onClick={() => void copy()} />
           </HStack>
         </>
       )}

@@ -123,9 +123,10 @@ export default function Privacy() {
       {WEEK_PICTURE && (
         <p>
           Anyone in a space can make a picture of its week and share it with people outside the space. It shows when
-          everybody is free, when somebody is busy (never who), how many shifts of each kind there are, and on which
-          days there are plans. It holds no names, and a plan’s title only if the person sharing it picks that plan. The picture is made on
-          their device and is never sent to us.
+          everybody is free, when somebody is busy, on how many days a shift of each kind begins (worked out from the
+          hours that are marked), and on which days there are plans. It never says who is busy, though people who know
+          you may be able to tell. A plan’s title is on it only if the person sharing it picks that plan, and then as
+          it was written. The picture is made on their device and is never sent to us.
         </p>
       )}
       <p>

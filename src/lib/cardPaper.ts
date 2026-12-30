@@ -30,11 +30,14 @@ export function seeded(seed: string) {
   };
 }
 
+/** What a reader takes for one letter: a flag or an emoji with a skin tone is several to the computer, and half of one is a broken sign. */
+const letters = (text: string) => (typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter().segment(text)].map((x) => x.segment) : [...text]);
+
 export function ellipsize(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-  return `${t.trimEnd()}…`;
+  const parts = letters(text), short = () => `${parts.join("").trimEnd()}…`;
+  while (parts.length > 1 && ctx.measureText(short()).width > max) parts.pop();
+  return short();
 }
 
 export function highlighter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, rnd: () => number) {

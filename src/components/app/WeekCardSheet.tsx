@@ -4,7 +4,7 @@
  * person's (what is on it is worked out in lib/weekPicture.ts). Here you pick whose week, which one, and the plans whose names
  * may be read on it: none until you tap one. Free for everybody, drawn on this phone.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -26,7 +26,7 @@ import { keptLog } from "@/lib/planAnswer";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import type { WeekOf } from "@/lib/shareCards";
 import { spaceLabel } from "@/lib/spaceName";
-import { memberName, useAppState, type Space, type State } from "@/lib/store";
+import { ME, memberName, useAppState, type Space, type State } from "@/lib/store";
 import { countWave1 } from "@/lib/togetherCount";
 import { useNow } from "@/lib/useNow";
 import { WEEK_LINK, weekAlt, weekRange, weekShareText } from "@/lib/weekCardText";
@@ -70,12 +70,20 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
   // Drawn again only when something on it changed, not with every change in the app.
   const now = JSON.stringify(of(start));
   const pic = useMemo<ReturnType<typeof of>>(() => JSON.parse(now), [now]);
+  // The names that found room on the one that was drawn last.
+  const named = useRef<string[]>([]);
+  const [left, setLeft] = useState(0);
   const draw = useCallback(async ({ dark, shape }: CardLook) => {
     const { weekCardFile } = await import("@/lib/weekCard");
-    return weekCardFile({ week: pic, written, dark, shape });
+    const card = await weekCardFile({ week: pic, written, dark, shape });
+    named.current = card.named;
+    setLeft(pic.plans.filter((p) => written.includes(p.id)).length - card.named.length);
+    return card.file;
   }, [pic, written]);
   const leave = (then?: () => void) => { onClose(); then?.(); };
-  const silent = pic.silent.map((id) => memberName(s, id));
+  // Before the picture, not under it: whoever shares at once would send one that knows only half of us.
+  const silent = pic.silent.length > 0 && tr("Nothing marked for these days yet: {names}. Until then the picture can’t say when you’re all free.", { names: pic.silent.map((id) => memberName(s, id)).join(", ") });
+  const isMine = !pic.silent.includes(ME);
 
   return (
     <ShareCardSheet
@@ -84,24 +92,29 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
       title={tr("Share your week")}
       about={`${spaceLabel(space)}, ${weekRange(pic)}`}
       draw={draw}
-      alt={() => weekAlt(pic, written)}
+      alt={() => weekAlt(pic, named.current)}
       isNameless
       hasStory
       text={weekShareText()}
       link={WEEK_LINK}
+      linkLabel={tr("Copy wecanwhen.app")}
       onSent={() => countWave1("week_picture_shared")}
-      top={(start === running || start === coming) && (
-        <FitSegmented
-          label={tr("Which week")}
-          value={start}
-          onChange={(v) => { haptic("select"); setStart(v); }}
-          options={[{ value: running, label: tr("This week") }, { value: coming, label: tr("Next week") }]}
-        />
+      top={(
+        <>
+          {(start === running || start === coming) && (
+            <FitSegmented
+              label={tr("Which week")}
+              value={start}
+              onChange={(v) => { haptic("select"); setStart(v); }}
+              options={[{ value: running, label: tr("This week") }, { value: coming, label: tr("Next week") }]}
+            />
+          )}
+          {silent && !pic.isEmpty && <Text type="supporting" color="secondary" textWrap="pretty">{silent}</Text>}
+        </>
       )}
       options={(
         <>
-          {silent.length > 0 && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Nothing marked for this week yet: {names}. Until then the picture can’t say when you’re all free.", { names: silent.join(", ") })}</Text>}
-          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty">{tr("You have something in the free time that the others can’t see. The picture doesn’t show it.")}</Text>}
+          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty">{tr("The picture only knows what everyone can see. Check your own plans before you share it.")}</Text>}
           {pic.plans.length > 0 && (
             <VStack gap={2} role="group" aria-label={tr("Write a plan’s name on it")}>
               <Text weight="medium">{tr("Write a plan’s name on it")}</Text>
@@ -116,16 +129,18 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
                   />
                 ))}
               </HStack>
+              {left > 0 && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Not every name fits. The rest stand as “{more}”.", { more: tr("+ {n} more", { n: left }) })}</Text>}
             </VStack>
           )}
         </>
       )}
       empty={pic.isEmpty && (
         <VStack gap={3}>
-          <Text color="secondary" textWrap="pretty">{tr("Nothing in this week yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.")}</Text>
+          {/* My own days are in already: then it is the others' turn, and only a plan is mine to add. */}
+          <Text color="secondary" textWrap="pretty">{(isMine && silent) || tr("Nothing here yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.")}</Text>
           <HStack gap={2} wrap="wrap">
-            <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${start}`} onClick={() => leave()} />
-            <Button variant="secondary" label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: start < today ? today : start }))} />
+            {!(isMine && silent) && <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${start}`} onClick={() => leave()} />}
+            <Button variant={isMine && silent ? "primary" : "secondary"} label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: start < today ? today : start }))} />
           </HStack>
         </VStack>
       )}
