@@ -70,14 +70,6 @@ export const HELP: HelpArticle[] = [
     link: { href: "/t", label: msg("Open Free Together") },
   },
   {
-    id: "link-group",
-    topic: "link",
-    q: msg("Can a whole group answer one link?"),
-    a: msg("Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send the joined link to everyone. Whoever answers the newest link is added to the answers already in it."),
-    words: msg("group friends several people answers together"),
-    link: { href: "/t", label: msg("Open Free Together") },
-  },
-  {
     id: "link-see",
     topic: "link",
     q: msg("What can someone with my link see?"),

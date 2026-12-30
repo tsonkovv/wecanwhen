@@ -331,7 +331,7 @@ const STEPS = {
     ok(await anas() === '30', `Sam keeps it: Ana is free on Wednesday (${await anas()})`);
     for (const [which, url] of [['Ana’s very first link', first], ['his own first answer', his]]) {
       await open(S, url);
-      ok(/Wed evening/.test(await said(S.p.getByTestId('best-bet'))) && new URL(S.p.url()).hash === new URL(changed).hash, `Sam opens ${which} again: the last version, also in the address (${await said(S.p.getByTestId('best-bet'))})`);
+      ok(/Wed evening/.test(await said(S.p.getByTestId('best-bet'))) && await S.p.evaluate(() => location.href) === changed, `Sam opens ${which} again: the last version, also in the address (${await said(S.p.getByTestId('best-bet'))})`);
       const [box, depth] = [await linkIn(S), await S.p.evaluate(() => history.length)];
       ok(box === changed, 'and it is the link that would be shared');
       await S.p.reload();

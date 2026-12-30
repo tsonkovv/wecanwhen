@@ -113,7 +113,7 @@ describe("streak counts", () => {
   it("every streak step is in the counter list and the migration; the newest migration keeps all steps", () => {
     const sql = readFileSync("supabase/migrations/20261220170000_weekly_streak.sql", "utf8");
     for (const s of ["streak_view", "streak_frozen", "streak_repaired", "streak_milestone", "kudos", "recap_share"]) expect(TOGETHER_STEPS).toContain(s);
-    const latest = readFileSync("supabase/migrations/20261230190000_group_links.sql", "utf8");
+    const latest = readFileSync("supabase/migrations/20261230090500_wave1_counts.sql", "utf8");
     for (const s of TOGETHER_STEPS) expect(latest).toContain(`'${s}'`);
   });
 });

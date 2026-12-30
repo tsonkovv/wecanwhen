@@ -41,17 +41,6 @@ const css = `
   :root:lang(uk) :is(body, p, h1, .chip), :root:lang(bg) :is(body, p, h1, .chip) { font-family: var(--font-inter), system-ui, sans-serif; }
   .grid { position: absolute; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(7, 44px); gap: 10px; }
   .grid i { display: block; width: 44px; height: 44px; border-radius: 12px; background: #EFE6F7; }
-  /* Two columns a weekend, with the week between them left out (WCW-263). */
-  .grid.pairs { grid-template-columns: 40px 40px repeat(3, 8px 40px 40px); gap: 10px 5px; } .grid.pairs i { width: 40px; height: 52px; }
-  /* Answered: only the time everybody has is lit, in the shared time's lime. */
-  .grid i.on { display: grid; place-items: center; background: #E6F29A; box-shadow: 0 0 0 3px #2E1649 inset; } .grid i.on svg { width: 26px; height: 26px; }
-  .grid i.off { background: #F1E8FC; }
-  /* A poll: its answers without their words, one of them tapped. */
-  .ballot { position: absolute; right: 80px; top: 196px; width: 368px; display: flex; flex-direction: column; gap: 16px; }
-  .ballot i { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 76px; box-sizing: border-box; padding: 0 20px; border-radius: 24px; background: #F1E8FC; overflow: hidden; }
-  .ballot i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: #DCC7F7; }
-  .ballot i.on { box-shadow: 0 0 0 4px #2E1649 inset; } .ballot i.on::before { background: linear-gradient(90deg, #A98BF7, #FFB38C); }
-  .ballot svg { position: relative; width: 40px; height: 40px; }
   .grid i.a { background: #C9A7F2; } .grid i.b { background: #FFB38C; } .grid i.both { background: linear-gradient(135deg, #A98BF7, #FFB38C); box-shadow: 0 0 0 3px #2E1649 inset; }
   /* The invitation on its way out of the envelope: the app's paper card (invite-card.css), large. */
   .env { background: #E9DDFB; }
@@ -76,14 +65,6 @@ const week = [
 ].map((d) => d.split(".").concat(["", "", "", ""]).slice(0, 4));
 const grid = `<div class="grid" aria-hidden="true">${[0, 1, 2, 3].map((r) => week.map((d) => `<i class="${d[r]}"></i>`).join("")).join("")}</div>`;
 
-const tick = `<svg viewBox="0 0 24 24" fill="none" stroke="#2E1649" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-/** Four weekends, Saturday and Sunday side by side: morning, afternoon, evening. */
-const weekends = [["a", "", "b", "", "", "a", "", "b"], ["", "both", "a", "", "both", "", "b", ""], ["b", "", "both", "a", "", "b", "both", "a"]];
-const weekendGrid = `<div class="grid pairs" aria-hidden="true">${weekends.map((r) => r.map((c, i) => `${i && i % 2 === 0 ? "<b></b>" : ""}<i class="${c}"></i>`).join("")).join("")}</div>`;
-/** The same week as `grid`, answered. */
-const answered = `<div class="grid" aria-hidden="true">${[0, 1, 2, 3].map((r) => week.map((d) => (d[r] === "both" ? `<i class="on">${tick}</i>` : `<i class="off"></i>`)).join("")).join("")}</div>`;
-const ballot = `<div class="ballot" aria-hidden="true"><i style="--w:38%"></i><i class="on" style="--w:76%">${tick}</i><i style="--w:22%"></i></div>`;
-
 const LANGS = ["en", "cs", "pl", "uk", "bg"];
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 /** The card's words in one language: the site's and the app's own translations, so they never drift. */
@@ -92,16 +73,6 @@ const words = (lang) => {
   const dict = { ...read(`src/lib/i18n/messages/${lang}.json`), ...read(`src/lib/site/messages/${lang}.json`) };
   return (k) => { if (typeof dict[k] !== "string") throw new Error(`${lang}: no translation for "${k}"`); return dict[k]; };
 };
-
-/** A question on the left, what it is about on the right. */
-const ask = (title, sub, art, lang, name = "Free Together") => `<div class="og"><div class="glow"></div>
-    <div class="brand">${mark}${name}</div>
-    ${art}
-    <div style="position:relative;display:flex;flex-direction:column;gap:22px">
-      <h1 style="max-width:600px;font-size:${lang === "bg" ? 62 : 76}px">${title}</h1>
-      <p style="max-width:${lang === "en" ? 660 : 600}px">${sub}</p>
-    </div>
-  </div>`;
 
 const cardsIn = (lang, t = words(lang)) => ({
   // Site brief 2026-12-19: the hero's words, on the hero's night panel.
@@ -113,12 +84,14 @@ const cardsIn = (lang, t = words(lang)) => ({
     </div>
     ${lang === "en" ? "" : `<div class="chips"><span class="chip lime">${t("Find time")}</span><span class="chip lilac">${t("Polls")}</span><span class="chip coral">${t("Groceries")}</span></div>`}${lang !== "en" ? "" : `<div class="chips"><span class="chip lime">Find time</span><span class="chip lilac">Plans &amp; polls</span><span class="chip coral">Groceries &amp; chores</span><span class="chip sky">EU-hosted · no ads</span></div>`}
   </div>`,
-  // One per kind of link (WCW-263): the picture is what people read first in a chat, and it said "this week" over everything.
-  together: ask(t("When are we both free this week?"), lang === "en" ? "Tap yours. 10 seconds, no account, no app." : `${t("Answer in 10 seconds")}. ${t("No account, no app")}.`, grid, lang),
-  "together-days": ask(t("When are we both free?"), lang === "en" ? "Tap yours. 10 seconds, no account, no app." : `${t("Answer in 10 seconds")}. ${t("No account, no app")}.`, grid, lang),
-  "together-weekends": ask(t("Which weekend works for us?"), lang === "en" ? "Tap yours. 10 seconds, no account, no app." : `${t("Answer in 10 seconds")}. ${t("No account, no app")}.`, weekendGrid, lang),
-  "together-result": ask(t("The answers are in"), t("See when it works. Not in yet? Add your times."), answered, lang),
-  vote: ask(t("You’re invited to vote"), t("Tap your answer and type your name. No app, no sign-up."), ballot, lang, "WeCanWhen"),
+  together: `<div class="og"><div class="glow"></div>
+    <div class="brand">${mark}Free Together</div>
+    ${grid}
+    <div style="position:relative;display:flex;flex-direction:column;gap:22px">
+      <h1 style="max-width:600px;font-size:${lang === "bg" ? 62 : 76}px">${t("When are we both free this week?")}</h1>
+      <p style="max-width:${lang === "en" ? 660 : 600}px">${lang === "en" ? "Tap yours. 10 seconds, no account, no app." : `${t("Answer in 10 seconds")}. ${t("No account, no app")}.`}</p>
+    </div>
+  </div>`,
   invite: `<div class="og env"><div class="glow"></div>
     <div class="back"></div>
     <div class="paper">

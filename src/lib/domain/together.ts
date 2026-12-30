@@ -285,24 +285,6 @@ export function withPerson(t: Together, person: Person): Together {
   return { ...t, people };
 }
 
-/**
- * One link out of several answers to the same one (WCW-263): everybody in `more` who isn't in `t` yet comes along with
- * their times and the ideas they are in for. Whoever is in `t` stays as they are there; of two versions of one person
- * the first counts. People are told apart by name, as in `withPerson`. Stops when the link is full. The days must be the same.
- */
-export function joinTogether(t: Together, more: Together[]): Together {
-  let all = t;
-  for (const m of more) {
-    for (const p of m.people.slice(1)) {
-      if (all.people.length >= MAX_PEOPLE || all.people.some((q) => q.name.toLowerCase() === p.name.toLowerCase())) continue;
-      const said = (m.ideas ?? []).filter((_, i) => p.votes?.[i]);
-      all = withIdeas(all, said);
-      all = withPerson(all, { name: p.name, free: p.free, votes: votesWith(all.ideas ?? [], [], said) });
-    }
-  }
-  return all;
-}
-
 // ---------- overlap ----------
 
 /** Blocks where everyone in the link is free. */

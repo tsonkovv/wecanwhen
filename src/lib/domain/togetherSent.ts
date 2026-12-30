@@ -6,7 +6,7 @@
  * No framework imports.
  */
 import type { Together } from "./together";
-import { MAX_PEOPLE, daysOf, decodeTogether, encodeTogether } from "./together";
+import { daysOf, decodeTogether, encodeTogether } from "./together";
 
 export interface SentLink {
   /** the link's #fragment, so a resend sends exactly the same link */
@@ -23,8 +23,6 @@ export interface SentLink {
   until: string;
   /** set once the sender has seen an answer */
   answeredAt?: number;
-  /** every answer that was opened here, the one that came last first: in a group each of them is a link of its own (WCW-263) */
-  answers?: string[];
 }
 
 export const NUDGE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -87,17 +85,7 @@ export function markAnswered(list: SentLink[], t: Together, code: string, now: n
   // What the live version kept knows only the day and the name, so an answer to any of that day's links is its answer.
   const hit = entryOf(list, t) ?? list.find((s) => s.also?.includes(oldKey(t)));
   const key = linkKey(t);
-  // What the version before WCW-263 kept of an answered link is its last answer.
-  // One that is opened again keeps its place: whoever changed their times since has a newer one before it.
-  const answers = (s: SentLink) => { const had = s.answers ?? (s.answeredAt ? [s.code] : []); return had.includes(code) ? had : [code, ...had].slice(0, 2 * MAX_PEOPLE); };
-  return list.map((s) => (s === hit ? { ...(s.key === key ? s : withKey({ ...s, key }, s.key)), code, answeredAt: s.answeredAt ?? now, answers: answers(s) } : s));
-}
-
-/** Everybody whose answer to this link was opened here, whichever of them came last (WCW-263). Not who answered about other days than it has by now. */
-export function whoAnswered(s: SentLink): string[] {
-  const last = decodeTogether(s.code), days = last ? daysOf(last) : [];
-  const names = [s.code, ...(s.answers ?? [])].flatMap((c) => { const t = decodeTogether(c); return t && days.every((d) => daysOf(t).includes(d)) ? t.people.slice(1).map((p) => p.name) : []; });
-  return names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
+  return list.map((s) => (s === hit ? { ...(s.key === key ? s : withKey({ ...s, key }, s.key)), code, answeredAt: s.answeredAt ?? now } : s));
 }
 
 /** Drops links whose days are all over. */
@@ -121,7 +109,7 @@ export function readSent(raw: string | null): SentLink[] {
     const v = JSON.parse(raw);
     if (!Array.isArray(v)) return [];
     return v.filter((s): s is SentLink =>
-      !!s && typeof s.code === "string" && typeof s.key === "string" && typeof s.at === "number" && typeof s.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.until) && (s.also === undefined || Array.isArray(s.also)) && (s.answers === undefined || (Array.isArray(s.answers) && s.answers.every((c: unknown) => typeof c === "string")))
+      !!s && typeof s.code === "string" && typeof s.key === "string" && typeof s.at === "number" && typeof s.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.until) && (s.also === undefined || Array.isArray(s.also))
     ).slice(0, MAX_KEPT).map((s) => {
       // Stored by the version before WCW-251: its link says which one it is.
       const t = decodeTogether(s.code);

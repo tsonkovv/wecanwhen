@@ -34,7 +34,7 @@ describe("homepage demo switch and arms (WCW-195)", () => {
       expect(sql).toContain(`'${s}'`);
     }
     // The newest counter migration keeps every step that was already allowed (WCW-201 added two more).
-    const latest = readFileSync("supabase/migrations/20261230190000_group_links.sql", "utf8");
+    const latest = readFileSync("supabase/migrations/20261230090500_wave1_counts.sql", "utf8");
     for (const s of TOGETHER_STEPS) expect(latest).toContain(`'${s}'`);
   });
 });

@@ -72,6 +72,6 @@ describe("full-funnel segment counter (WCW-186)", () => {
 describe("what a visit is (WCW-252)", () => {
   it.each([
     ["/", "", true], ["/cs", "", true], ["/t", "", true], ["/cs/t", "", true], ["/t", "#main", true], ["/apps-for-couples", "", true],
-    ["/app", "", false], ["/app/find-time", "", false], ["/t", "#2WyIyMDI2", false], ["/cs/t/", "#1WyIyMDI2", false], ["/t/result", "#2WyIyMDI2", false], ["/cs/t/weekends", "#2WyIyMDI2", false], ["/t/result", "", true],
+    ["/app", "", false], ["/app/find-time", "", false], ["/t", "#2WyIyMDI2", false], ["/cs/t/", "#1WyIyMDI2", false],
   ])("%s%s: %s", (path, hash, want) => expect(isVisit(path, hash)).toBe(want));
 });

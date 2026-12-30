@@ -38,8 +38,6 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 counted the tap, and the sender and the app as well; now they count what happened: `visit` leaves out the app and links
 that hold somebody's times, `link_sent`, `link_nudged`, `link_extended` and `result_shared` count once the share sheet or
 the clipboard took the link, `link_opened` once per link and tab, `answered` leaves out the sender's own second answer.
-From the release with WCW-263 `answered` and `link_opened` also leave out whoever answered that link before and now opens
-somebody else's answer to it: in a group they counted once per link that came back.
 What no counter can tell without an identifier: the sender who opens the own link in another browser counts as
 `link_opened`, and a share sheet that took a link doesn't say that anybody got it.
 
@@ -52,8 +50,6 @@ What no counter can tell without an identifier: the sender who opens the own lin
 | 2a | Link sent | `link_sent`, `link_nudged`, `link_extended` | together_counts | the share sheet or the clipboard took the link: sent / a nudge after a day (a plain "Send again" isn't counted) / kept going a week. A closed sheet counts nothing | live |
 | 3 | Partner opens | `link_opened` | together_counts + segments | somebody who isn't in it opens a link, once per link and tab, never on the phone it was sent from | live |
 | 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | somebody gives their free times, also somebody added on the sender's phone; not the sender's own second answer | live |
-| 4a | Groups | `three_in`, `four_in` | together_counts | somebody's times made it three, or four, people in one link: by answering a link that had two in it, or by putting the answers together. `four_in` is "a link that got 3 answers" (WCW-263) | from the release with WCW-263; its migration first |
-| 4b | The loop | `own_link` | together_counts | a link made on a phone that has answered somebody else's, as long as that one still runs (WCW-263) | from the release with WCW-263; its migration first |
 | 5 | Overlap | `overlap_shown` (Today only, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | Today shows a shared time / the result left the phone / the picture was saved or shared / tapped into a calendar. `overlap_shown` stays Today's: `private.loop_metrics` divides plans by it, and /t makes none (WCW-252) | live |
 | 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | live |
 | 7 | Plan kept | `plan_kept` ("it happened" tap), `kept` (Free Together kept as a space) | together_counts | | live |
@@ -120,7 +116,6 @@ is credited to the ad it came from. They are removed from the address bar on arr
 | `private.funnel_weekly_segments` | week × step × labels | splits; any cell under 5 merged into one `(small)` row per week and step |
 | `private.space_cohorts` | shared spaces by creation week | trial within 14 d, paid within 28 d, active in week 2 and week 4 |
 | `private.funnel_export(weeks)` | JSON | the three above in one document, for the weekly export |
-| `private.group_links_weekly` | ISO week | links made, answers, three and four people in one link, own links after an answer; `three_answers_per_link` and `own_links_per_answer`. Upper bounds: two people of a group can each put the same answers together (WCW-263) |
 | older, still valid | | `together_funnel`, `signup_funnel`, `channel_funnel`, `app_funnel`, `loop_metrics`, `space_retention`, `plan_intent_funnel`, `pro_moments`, `checkout_by_moment` |
 
 Note: `paid` in `funnel_weekly` and `plan_intent_funnel` counts any new subscription row (trialing

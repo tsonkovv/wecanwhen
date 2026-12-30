@@ -3760,28 +3760,5 @@
   "points together this week, in all your spaces": {
     "one": "обща точка тази седмица, във всички пространства",
     "other": "общи точки тази седмица, във всички пространства"
-  },
-  "The answers are in": "Отговорите са тук",
-  "See when it works. Not in yet? Add your times.": "Виж кога става. Още те няма? Добави своите часове.",
-  "{names} answered this link too.": {
-    "one": "Има още един отговор на тази връзка: {names}.",
-    "other": "Има още отговори на тази връзка: {names}."
-  },
-  "Put the answers together": "Събери отговорите",
-  "Everyone goes into one link. Nobody else sees it until you send it.": "Всички ще са в една връзка. Никой друг няма да я види, докато не я пратиш.",
-  "There’s no room for {names}: one link holds up to {n} people. Nobody else sees it until you send it.": "Няма място за: {names}. Една връзка побира най-много {n} души. Никой друг няма да я види, докато не я пратиш.",
-  "Each name counts once: {names}. Two different people? One of them needs another name.": "Всяко име се брои веднъж: {names}. Това са двама различни хора? Единият трябва да е с друго име.",
-  "One link holds up to {n} ideas. Left out: {list}.": "Една връзка побира най-много {n} идеи. Няма място за: {list}.",
-  "Keep the answers apart": "Остави отговорите поотделно",
-  "Send it to everyone": "Прати го на всички",
-  "Nobody else sees this until you send it.": "Никой друг няма да види това, докато не го пратиш.",
-  "Your times are filled in from your earlier answer. Check them, then see when it works.": "Часовете са попълнени от предишния ти отговор. Прегледай ги и виж кога става.",
-  "Your free times are filled in. Check them, then get your link.": "Свободното ти време е попълнено. Прегледай го и после вземи своята връзка.",
-  "Ask someone else when they’re free. Your times are filled in already.": "Попитай още някого кога е свободен. Твоите часове вече са попълнени.",
-  "Asking a group? Answers can come back one by one. Open each of them here to see when you’re all free.": "Питаш цяла група? Отговорите може да идват един по един. Отвори всеки от тях тук и виж кога всички сте свободни.",
-  "{names} have answered. Open your link to see when you’re all free.": "Отговорили: {names}. Отвори връзката си и виж кога всички сте свободни.",
-  "{names} have answered. Open your link and put the answers together to see when you’re all free.": "Отговорили: {names}. Отвори връзката си, събери отговорите и виж кога всички сте свободни.",
-  "Can a whole group answer one link?": "Може ли цяла група да отговори на една връзка?",
-  "Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send the joined link to everyone. Whoever answers the newest link is added to the answers already in it.": "Да. Ако всички докоснат първата връзка, всеки отговор се връща като отделна връзка: отвори ги една по една на телефона, от който е пратена първата, и докосни „Събери отговорите“. После прати общата връзка на всички. Който отговори на най-новата връзка, се добавя към отговорите, които вече са в нея.",
-  "group friends several people answers together": "група приятели няколко души отговори заедно"
+  }
 }

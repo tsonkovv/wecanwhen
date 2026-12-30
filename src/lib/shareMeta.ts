@@ -8,41 +8,33 @@ import type { Metadata } from "next";
 import { BRAND } from "./brand";
 import { serverTr } from "./i18n/server";
 import { SITE_LANG_INFO, type SiteLang } from "./site/t";
-import { togetherPath, type LinkKind } from "./domain/togetherPath";
 
-export type OgPicture = "landing" | "together" | "invite" | "vote" | `together-${LinkKind}`;
-export const ogImage = (name: OgPicture, lang: SiteLang) => `/og/${name}${lang === "en" ? "" : `-${lang}`}.png`;
+export const ogImage = (name: "landing" | "together" | "invite", lang: SiteLang) => `/og/${name}${lang === "en" ? "" : `-${lang}`}.png`;
 
-/**
- * What a free-time link says of itself in the chat, by its address (WCW-263): every one of them asked about "this week",
- * the answer that came back and a link about four weekends too.
- */
-export function togetherMetadata(lang: SiteLang, kind: LinkKind | null = null): Metadata {
+export function togetherMetadata(lang: Exclude<SiteLang, "en">): Metadata {
   const tr = serverTr(lang);
-  const title = kind === "result" ? tr("The answers are in") : kind === "weekends" ? tr("Which weekend works for us?") : kind === "days" ? tr("When are we both free?") : tr("When are we both free this week?");
-  const description = kind === "result"
-    ? `${tr("See when it works. Not in yet? Add your times.")} ${tr("No account, no app")}.`
-    : `${tr("Answer in 10 seconds")}. ${tr("No account, no app")}. ${tr("Their times stay hidden until you answer")}.`;
-  const image = ogImage(kind ? `together-${kind}` : "together", lang);
+  const title = tr("When are we both free this week?");
+  const description = `${tr("Answer in 10 seconds")}. ${tr("No account, no app")}. ${tr("Their times stay hidden until you answer")}.`;
+  const image = ogImage("together", lang);
   return {
     title: `${tr("When are we free?")} · Free Together`,
     description,
     alternates: { canonical: "/t" },
-    openGraph: { type: "website", url: `${lang === "en" ? "" : `/${lang}`}${togetherPath(kind)}`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    openGraph: { type: "website", url: `/${lang}/t`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
 
-export function voteMetadata(lang: SiteLang): Metadata {
+export function voteMetadata(lang: Exclude<SiteLang, "en">): Metadata {
   const tr = serverTr(lang);
   const title = tr("You’re invited to vote");
   const description = tr("Tap your answer and type your name. No app, no sign-up.");
-  const image = ogImage("vote", lang);
+  const image = ogImage("together", lang);
   return {
     title,
     description,
     robots: { index: false, follow: false },
-    openGraph: { type: "website", url: `${lang === "en" ? "" : `/${lang}`}/vote`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    openGraph: { type: "website", url: `/${lang}/vote`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
