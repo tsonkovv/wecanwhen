@@ -106,6 +106,7 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
   const days = logRow(st, addDays(first, 27), 28);
   const kept = days.filter((d) => d.mark === "logged").length;
   const have = REWARDS.filter((r) => st.earned[r.at]);
+  const longest = tr("Your streak is kept on this device. Your longest: {days}.", { days: trn(st.best, "{n} day", "{n} days") });
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={tr("Your streak")} padding={4}>
       <VStack gap={5} data-testid="log-sheet">
@@ -150,7 +151,7 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
           </ul>
         </VStack>
         {/* With "Today together" (WCW-261) the stamps have their place on your profile, not on Today. */}
-        {!TOGETHER_SCORE && <Switch label={tr("Show on Today")} description={tr("Your streak is kept on this device. Your longest: {days}.", { days: trn(st.best, "{n} day", "{n} days") })} labelPosition="start" labelSpacing="spread" value={prefs.logStreak} onChange={(v) => { haptic("tap"); setPrefs({ logStreak: v }); }} />}
+        {TOGETHER_SCORE ? <Text type="supporting" color="secondary" textWrap="pretty">{longest}</Text> : <Switch label={tr("Show on Today")} description={longest} labelPosition="start" labelSpacing="spread" value={prefs.logStreak} onChange={(v) => { haptic("tap"); setPrefs({ logStreak: v }); }} />}
       </VStack>
     </BottomSheet>
   );

@@ -108,6 +108,7 @@ describe("days already in your planner", () => {
     const only = (action: string) => daysFound({ tasks: [], shopping: [], activity: [{ by: "me", at: at(d(1)), action }] }, "me", day);
     expect(only("removed")).toEqual([]);
     expect(only("cleared")).toEqual([]);
+    expect(only("reopened")).toEqual([]);
     expect(only("bought")).toEqual([d(1)]);
   });
   it("join the ones this device noted, sorted, each once", () => {

@@ -132,7 +132,7 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
         description={
           <VStack gap={0}>
             {name(plan.spaceId) && metaLine(name(plan.spaceId))}
-            <HStack gap={2} wrap="wrap" className="day-no">
+            <HStack wrap="wrap" className="day-no">
               <Button variant="ghost" label={tr("We moved it")} onClick={() => say(plan, "moved")} />
               <Button variant="ghost" label={tr("It didn’t")} onClick={() => say(plan, "missed")} />
             </HStack>

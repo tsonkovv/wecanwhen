@@ -47,6 +47,7 @@ function Plan({ s, plan, onSaid }: { s: State; plan: CalEvent; onSaid: (id: stri
     answerPlan(plan, a);
     onSaid(plan.id, true);
   };
+  const label = said ? trc("answer", "Change") : tr("Answer");
   const who = said && (said.by === ME ? trc("person", "You") : memberName(s, said.by));
   return (
     <ListItem
@@ -54,7 +55,7 @@ function Plan({ s, plan, onSaid }: { s: State; plan: CalEvent; onSaid: (id: stri
       description={metaLine([fmtDayShort(plan.start), said ? tr(ANSWER[said.action]) : tr("No answer yet"), who].filter(Boolean).join(" · "))}
       endContent={
         <DropdownMenu
-          button={{ label: said ? tr("Change") : tr("Answer"), "aria-label": tr("Did “{plan}” happen?", { plan: plan.title }), variant: "secondary", size: "md" }}
+          button={{ label, "aria-label": `${label}: ${plan.title}`, variant: "secondary", size: "md" }}
           hasChevron={false}
           alignment="end"
           items={[

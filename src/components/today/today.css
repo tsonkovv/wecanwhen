@@ -271,7 +271,8 @@
   .day-glyph { width: 24px; display: grid; place-items: center; }
   /* Two quiet answers under the question, their words in line with it. */
   .day-no { margin-inline: -12px -44px; margin-block-end: -6px; }
-  @media (max-width: 359px) { .day-no { gap: 0; } }
+  .day-said .plan-acts { margin-inline-end: -44px; }
+  @media (max-width: 359px) { .day-no { margin-inline-start: -8px; } }
 
   /* The sheet's lines begin where its headings do. */
   .week-plans { margin-inline: calc(-1 * var(--spacing-2)); }
@@ -280,4 +281,5 @@
   .score-how li { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; gap: 10px; }
   .score-how strong { font-family: var(--font-family-heading); font-size: 20px; font-weight: 800; line-height: 1.2; text-align: end; font-variant-numeric: tabular-nums; }
 }
+@layer app-overrides { @media (max-width: 359px) { .day-no .astryx-button { padding-inline: 8px; } } }
 @keyframes score-full { 40% { translate: 0 -3px; } }

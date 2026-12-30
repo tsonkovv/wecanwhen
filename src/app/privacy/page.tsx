@@ -7,6 +7,7 @@ import { IMPORT_COUNT_ON } from "@/lib/domain/importCount";
 import { posthogLive } from "@/lib/domain/posthog";
 import { DROP_IT_IN } from "@/lib/domain/dropFlag";
 import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { WAVE1_COUNT_ON } from "@/lib/domain/waveCount";
 import { MEAL_COUNT_ON } from "@/lib/domain/mealFlag";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
@@ -86,7 +87,7 @@ export default function Privacy() {
         <li>your email address, to send you sign-in codes and, rarely, messages about your account or these terms;</li>
         <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
         <li>
-          the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks
+          the spaces you sync and what you and other members add to them: {TOGETHER_SCORE ? "plans, who is going and whether they happened, were moved or didn’t (for 14 months)" : "plans and who is going"}, availability, tasks
           and reminders, shopping lists and who added or bought what, notes, polls and votes, costs, shares and
           payments between members, monthly budgets and spend goals{LOW_BATTERY ? ", and what you ask each other about them, the answers and, if you leave the line that tells them why on, that you are taking it easy that day (for 14 days)" : DROP_IT_IN && ", and what you ask each other about them and the answers"};
         </li>
@@ -221,8 +222,8 @@ export default function Privacy() {
       )}
       {FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (
         <p>
-          We count, the same way, that a line you typed was read and shown as a card, that the card was added{LOW_BATTERY ? "," : ", and"} that a
-          question from another person was answered{LOW_BATTERY && ", and that a lighter day was suggested or taken"}. Never what you typed: it is read on your device.
+          We count, the same way, that a line you typed was read and shown as a card, that the card was added{LOW_BATTERY || TOGETHER_SCORE ? "," : ", and"} that a
+          question from another person was answered{LOW_BATTERY && `,${TOGETHER_SCORE ? "" : " and"} that a lighter day was suggested or taken`}{TOGETHER_SCORE && ", and that something you ticked off added to a week’s points"}. Never what you typed: it is read on your device.
         </p>
       )}
       {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (
@@ -282,7 +283,7 @@ export default function Privacy() {
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
         when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings, when you work and your town or area,
-        the days you logged something{LOW_BATTERY && ", the days you took it easy, the days your shared plans have stood on"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
+        the days you logged something{LOW_BATTERY && ", the days you took it easy, the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused and the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>
