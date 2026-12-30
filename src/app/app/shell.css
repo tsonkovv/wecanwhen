@@ -659,6 +659,8 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
     min-block-size: 200px; max-block-size: 46vh;
     border-radius: var(--radius-container);
   }
+  /* A line above the picture takes its room from the picture on a small phone, so that Share stays on the screen (WCW-262). */
+  @media (max-height: 700px) { .card-note ~ .poll-card-preview, .card-note ~ .poll-card-preview img { max-block-size: 36vh; } }
   .poll-card-preview:empty { background: var(--color-background-muted, rgba(0,0,0,.04)); }
   .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; border-radius: var(--radius-container); }
   @media (prefers-reduced-motion: no-preference) {

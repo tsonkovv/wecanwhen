@@ -264,9 +264,9 @@ async function gaps(b) {
   for (const t of many) await redrawn(p, () => button(p, `Sat: ${t}`).click());
   d = await drawn(p);
   const on = many.filter((t) => d.texts.some((i) => i.t === t)), alt = await img(p).getAttribute('alt');
-  ok(on.length === 4 && /\+ 2 more/.test(d.text) && !untidy(d).length, `six names picked: ${on.length} are on it, and “+ 2 more”`);
+  ok(on.length === 3 && /\+ 3 more/.test(d.text) && !untidy(d).length, `six names picked: ${on.length} are on it, and “+ 3 more”`);
   ok(many.every((t) => alt.includes(`: ${t}.`) === on.includes(t)), 'only those are read out');
-  await sheet(p).getByText('Not every name fits. The rest stand as “+ 2 more”.').waitFor();
+  await sheet(p).getByText('Not every name fits. The rest stand as “+ 3 more”.').waitFor();
   ok(true, 'and the sheet says that not every name fits');
   await done(x, 'many names');
 }
@@ -283,6 +283,18 @@ async function doors(b) {
   await img(p).waitFor();
   ok(/^Home, 8 – 14 Mar$/m.test(await sheet(p).innerText()), 'and says whose it is above the picture, not on it');
   await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await until(() => p.locator('[data-widget="shifts"]').getByRole('button', { name: 'Share your week' }).evaluate((el) => el === document.activeElement), 'put away, the keyboard carries on where it was opened');
+  await p.locator('[data-widget="shifts"]').getByRole('button', { name: 'Share your week' }).click();
+  await whose.getByRole('button', { name: /Home/ }).click();
+  await img(p).waitFor();
+  // Another window leaves the space: a picture of it can't stay, nor turn into one of another space.
+  const other = await x.ctx.newPage();
+  await other.goto(`${B}/version.json`);
+  await other.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.filter((y) => !y.members.some((m) => m.id === 'demo-jamie') || y.kind === 'personal'); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+  await until(async () => !(await p.locator('.poll-card-preview').count()) && !(await whose.isVisible()), 'the space is gone: so is the sheet, and it doesn’t ask about another one');
+  await p.waitForTimeout(1200);
+  ok(!(await p.getByRole('dialog').filter({ visible: true }).count()), 'and nothing comes up later');
+  await other.close();
   await done(x, 'Today');
 
   x = await open(b, devices['iPhone 13'], { now: LATE, week: { ...WEEK, free: [...WEEK.free, [at(17, '17:00'), at(17, '22:00')]] } }); p = x.p;
@@ -298,6 +310,8 @@ async function doors(b) {
   await img(p).waitFor();
   await until(async () => !(await week.isVisible()), 'from “Your week together”: that sheet makes room');
   ok(/8 – 14 Mar/.test(await img(p).getAttribute('alt')), 'and the picture is of the week it is about');
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await until(() => p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'score'), 'put away, the keyboard carries on at the row that opened that sheet');
   await done(x, 'Your week together');
 
   x = await open(b, devices['iPhone 13'], { now: SUN, prefs: { sundayMinute: true }, week: { ...WEEK, plans: [['Dinner', at(4, '19:00'), at(4, '21:00')], ['Dinner out', at(16, '19:00'), at(16, '21:00')]] } }); p = x.p;
@@ -314,6 +328,15 @@ async function doors(b) {
   await sheet(p).getByRole('button', { name: 'Close' }).click();
   await minute.getByRole('button', { name: 'Done for this Sunday' }).click();
   await until(async () => (await p.evaluate(() => window.__offers)).join() === 'sunday', 'once the card is put away, Pro may ask as before');
+  await done(x, 'the Sunday minute');
+  x = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 } }, { now: SUN, prefs: { sundayMinute: true }, week: { ...WEEK, plans: [['Dinner', at(4, '19:00'), at(4, '21:00')], ['Dinner out', at(16, '19:00'), at(16, '21:00')]] } }); p = x.p;
+  for (const [lang, [door]] of Object.entries(WORDS)) {
+    await p.evaluate((l) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs')), language: l })), lang);
+    await p.reload();
+    const say = p.getByTestId('sunday-minute').getByRole('button', { name: door });
+    await say.waitFor();
+    ok(await say.evaluate((el) => { const box = el.getBoundingClientRect(), words = document.createRange(); words.selectNodeContents(el); const w = words.getBoundingClientRect(); return box.right <= innerWidth && w.right <= box.right - 4 && w.bottom <= box.bottom && [...el.querySelectorAll('*')].every((y) => y.scrollWidth <= y.clientWidth || getComputedStyle(y).textOverflow !== 'ellipsis'); }), `${lang}: the button in the Sunday minute is whole at 320 px`);
+  }
   await done(x, 'the Sunday minute');
 
   x = await open(b, devices['iPhone 13']); p = x.p;

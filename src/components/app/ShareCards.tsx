@@ -6,6 +6,7 @@
  * tries again.
  */
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import { LEAVING_MS } from "@/components/ui/Sheet";
 import { showToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
 import { connectCards, type CardOf } from "@/lib/shareCards";
@@ -22,9 +23,10 @@ const sheetFor = (of: CardOf): Promise<ComponentType<CardSheetProps<never>>> =>
 export function ShareCards() {
   const [card, setCard] = useState<{ of: CardOf; id: string; Sheet: ComponentType<CardSheetProps<never>> } | null>(null);
   const [isOpen, setOpen] = useState(false);
-  const after = useRef<(() => void) | undefined>(undefined), opened = useRef(0);
+  const after = useRef<(() => void) | undefined>(undefined), opened = useRef(0), from = useRef<Element | null>(null);
   useEffect(() => {
     connectCards((of, then) => {
+      from.current = document.activeElement;
       sheetFor(of).then(
         (Sheet) => {
           after.current = then;
@@ -39,6 +41,9 @@ export function ShareCards() {
   }, []);
   const close = () => {
     setOpen(false);
+    // A sheet that made room for another one ("Whose week?") takes the way back with it: the keyboard carries on where it was opened.
+    const back = from.current;
+    if (isOpen) setTimeout(() => { if (document.activeElement === document.body && back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true }); }, LEAVING_MS);
     after.current?.();
     after.current = undefined;
   };

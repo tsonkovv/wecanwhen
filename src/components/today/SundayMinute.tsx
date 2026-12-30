@@ -173,7 +173,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text weight="semibold">{tr("This week has a plan")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}{streakLine ? ` · ${streakLine}` : ""}</Text>
                 </VStack>
-                {WEEK_PICTURE && pictureSpaces({ ...s, activeSpaceId: ahead[0].spaceId }).length > 0 && <HStack><Button variant="secondary" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(addDays(today, 1)), spaceId: ahead[0].spaceId }); }} /></HStack>}
+                {WEEK_PICTURE && pictureSpaces({ ...s, activeSpaceId: ahead[0].spaceId }).length > 0 && <HStack><Button variant="secondary" className="wrap-label" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(addDays(today, 1)), spaceId: ahead[0].spaceId }); }} /></HStack>}
               </>
             )}
           </VStack>

@@ -29,4 +29,4 @@ export const openReceipt = (of: ReceiptOf, then?: () => void) => open(of, then);
 export const openPlanCard = (planId: string) => open({ planId });
 export const openInvite = (spaceId: string, memberId: string) => open({ spaceId, memberId });
 export const openVote = (pollId: string, then?: () => void) => open({ pollId }, then);
-export const openWeekPicture = (of: Partial<WeekOf> = {}) => open({ week: null, ...of });
+export const openWeekPicture = (of: Partial<WeekOf> = {}, then?: () => void) => open({ week: null, ...of }, then);

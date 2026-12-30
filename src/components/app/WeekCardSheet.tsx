@@ -4,7 +4,7 @@
  * person's (what is on it is worked out in lib/weekPicture.ts). Here you pick whose week, which one, and the plans whose names
  * may be read on it: none until you tap one. Free for everybody, drawn on this phone.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -35,10 +35,13 @@ import { isAhead, pictureSpaces, weekPictureOf } from "@/lib/weekPicture";
 export function WeekCardSheet({ of: { week, spaceId }, isOpen, onClose }: CardSheetProps<WeekOf>) {
   const s = useAppState();
   const { tr } = useI18n();
-  const [picked, setPicked] = useState(spaceId);
-  if (!s) return null;
-  const spaces = pictureSpaces(spaceId ? { ...s, activeSpaceId: spaceId } : s);
-  const space = spaces.length === 1 ? spaces[0] : spaces.find((sp) => sp.id === picked);
+  // Whose it is stays what it was at the start, or what was tapped: never another space because the first one went meanwhile.
+  const [picked, setPicked] = useState(() => { const all = s ? pictureSpaces(spaceId ? { ...s, activeSpaceId: spaceId } : s) : []; return all.length === 1 ? all[0].id : undefined; });
+  const spaces = s ? pictureSpaces(picked ? { ...s, activeSpaceId: picked } : s) : [];
+  const space = picked ? spaces.find((sp) => sp.id === picked) : undefined;
+  const isGone = picked ? !space : spaces.length === 0;
+  useEffect(() => { if (isOpen && isGone) onClose(); }, [isOpen, isGone, onClose]);
+  if (!s || (picked && !space)) return null;
   if (space) return <OneWeek key={space.id} s={s} space={space} week={week} isOpen={isOpen} onClose={onClose} />;
   return (
     <BottomSheet isOpen={isOpen && spaces.length > 0} onOpenChange={(open) => { if (!open) onClose(); }} label={tr("Whose week?")} height="hug" padding={4}>
@@ -109,7 +112,7 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
               options={[{ value: running, label: tr("This week") }, { value: coming, label: tr("Next week") }]}
             />
           )}
-          {silent && !pic.isEmpty && <Text type="supporting" color="secondary" textWrap="pretty">{silent}</Text>}
+          {silent && !pic.isEmpty && <Text type="supporting" color="secondary" textWrap="pretty" className="card-note">{silent}</Text>}
         </>
       )}
       options={(
