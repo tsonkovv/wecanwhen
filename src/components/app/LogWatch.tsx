@@ -9,6 +9,7 @@ import { settleOffers } from "@/lib/askOffer";
 import { hasOffers } from "@/lib/askSeen";
 import { todayISO } from "@/lib/dates";
 import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { findLogDays, logOwner, wireLog } from "@/lib/logWatch";
 import { takeLateYes } from "@/lib/lowBattery";
 import { useBack } from "@/lib/lowDay";
@@ -20,7 +21,7 @@ export function LogWatch() {
   useEffect(() => { wireLog(); }, []);
   // Whenever one of the lists that carry your name changes, also from the cloud.
   useEffect(() => { if (s) findLogDays(s); }, [s, s?.tasks, s?.shopping, s?.activity, s?.cloud?.userId]);
-  useEffect(() => { if (LOW_BATTERY && s) notePlanDays(s, todayISO()); }, [s, s?.events, s?.spaces]);
+  useEffect(() => { if ((LOW_BATTERY || TOGETHER_SCORE) && s) notePlanDays(s, todayISO()); }, [s, s?.events, s?.spaces]);
   // I took a low-battery day back while a yes was on its way: when it comes, that plan goes back too.
   const back = useBack(logOwner(s));
   useEffect(() => { if (LOW_BATTERY && s && back) takeLateYes(back.plans, Date.now()); }, [s, s?.events, back]);

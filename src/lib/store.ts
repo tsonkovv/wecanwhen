@@ -11,6 +11,8 @@ import { forgetAskSeen } from "./askSeen";
 import { forgetAsk } from "./dropAsk";
 import { forgetLow } from "./lowDay";
 import { forgetPlanDays } from "./planDays";
+import { forgetKept } from "./kept";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -37,7 +39,7 @@ import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
 import { formatLocale, tr, trc } from "./i18n";
-import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
+import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution, type PlanAction } from "./domain/activity";
 import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
@@ -500,6 +502,9 @@ function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.no
   return trimActivity(logActivity(list, entry), at);
 }
 
+/** What a line about a plan is called: its real name stays with the plan (WCW-261). */
+const PLAN_LINE = "Plan";
+
 /** Logs what I did to these grocery items (WCW-103), then trims the history to its window. */
 function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number, was?: string): Activity[] {
   let out = list;
@@ -655,6 +660,19 @@ export const actions = {
       // Nobody cooks for someone who left; dinners already eaten keep their record.
       meals: s.meals.map((m) => (m.spaceId !== spaceId || m.cookedAt || !m.portions.some((p) => p.memberId === memberId) ? m : { ...m, portions: m.portions.filter((p) => p.memberId !== memberId) })),
     }));
+  },
+  /**
+   * What I say about a shared plan that has passed, or `reopened` to take the answer back (WCW-261). A line for everybody in
+   * the space, see ./domain/planAnswers.ts; nothing about the plan itself changes.
+   */
+  sayPlan(id: string, action: PlanAction) {
+    update((s) => {
+      const e = s.events.find((x) => x.id === id);
+      if (!e || s.spaces.find((x) => x.id === e.spaceId)?.kind === "personal") return {};
+      // The newest word counts, so a second tap in the same millisecond, or after a clock that ran ahead, still comes last.
+      const at = Math.max(Date.now(), ...s.activity.filter((a) => a.list === "plans" && a.itemId === id).map((a) => a.at + 1));
+      return { activity: trimActivity(logActivity(s.activity, { id: uid(), spaceId: e.spaceId, list: "plans", itemId: id, title: PLAN_LINE, action, was: new Date(e.start).toISOString(), by: ME, at }), Date.now()) };
+    });
   },
 
   addEvent(e: Omit<CalEvent, "id">) {
@@ -854,11 +872,11 @@ export const actions = {
     update((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? after : x)), activity: logTask(st.activity, t, "done", now) }));
     return { before: t, after };
   },
-  /** Undo of finishTask: the to-do back as it was, and its "done" line gone. */
+  /** Undo of finishTask: the to-do back as it was. Its "done" line may have gone up already, so one that takes it back follows it. */
   unfinishTask(before: Task) {
     actions.putTask(before);
     const last = latestFor(get().activity, before.id);
-    if (last && last.by === ME && last.action === "done") update((s) => ({ activity: s.activity.filter((a) => a !== last) }));
+    if (last && last.by === ME && last.action === "done") update((s) => ({ activity: logTask(s.activity, before, "undone") }));
   },
   /** Puts a task back exactly as given (Undo of finishTask). */
   putTask(task: Task) {
@@ -1325,6 +1343,7 @@ export const actions = {
     forgetAskSeen();
     forgetLow();
     forgetPlanDays();
+    if (TOGETHER_SCORE) forgetKept();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

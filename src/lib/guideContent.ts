@@ -1,6 +1,7 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 import type { InstallBrowser } from "./domain/install";
 import { DROP_IT_IN } from "./domain/dropFlag";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 
 /**
@@ -140,7 +141,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     highlights: [
       { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
       { target: "nav-budget", feature: "expenses", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
-      { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
+      ...(TOGETHER_SCORE ? [] : [{ route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") }]),
       { route: "/app/reminders", target: "year-ahead", title: msg("Things easy to forget"), body: msg("Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time.") },
     ],
   },

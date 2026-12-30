@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { addDays, atLocal } from "./dates";
 import { gentleDays, type KeptLog } from "./domain/kept";
 import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { loadPaused } from "./kept";
 import type { LowDay } from "./lowBattery";
 import { leftDays } from "./planDays";
@@ -107,4 +108,4 @@ export const lowDays = (): string[] => (LOW_BATTERY ? read().days : EMPTY.days);
 export const useLowDays = (): string[] => { const { days } = useKept(); return LOW_BATTERY ? days : EMPTY.days; };
 
 /** Weeks the streak skips: those somebody paused, and the gentle ones, also when somebody else moved the plan. */
-export const pausedDays = (log: KeptLog): string[] => (LOW_BATTERY ? [...loadPaused(), ...gentleDays(log, [...lowDays(), ...leftDays()])] : loadPaused());
+export const pausedDays = (log: KeptLog): string[] => (LOW_BATTERY || TOGETHER_SCORE ? [...loadPaused(), ...gentleDays(log, [...lowDays(), ...leftDays()])] : loadPaused());

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { historyFor } from "./domain/activity";
+import { answerFor } from "./domain/planAnswers";
 
 const KEY = "wcw-data-v1";
 
@@ -549,10 +551,12 @@ describe("who did what on groceries (WCW-103)", () => {
     actions.toggleShopping(ids[0]);
     actions.toggleShopping(ids[0]); // a slip: tick and un-tick at once
     expect(getState().shopping[0].doneBy).toBeUndefined();
-    expect(getState().activity.map((a) => a.action)).toEqual(["added", "added"]);
+    // Both lines stay: the tick may be with the others already, and the week's points take it back (WCW-261).
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "added", "bought", "unbought"]);
+    expect(historyFor(getState().activity, sp.id, "shopping").map((l) => l.action)).toEqual(["added"]);
     actions.unaddShopping(ids);
     expect(getState().shopping).toEqual([]);
-    expect(getState().activity).toEqual([]);
+    expect(historyFor(getState().activity, sp.id, "shopping")).toEqual([]);
   });
 
   it("Clear logs each bought item; deleting the space forgets its history", async () => {
@@ -574,7 +578,7 @@ describe("who did what on to-dos and chores (WCW-103)", () => {
     return { ...store, sp };
   }
 
-  it("a chore's turn remembers who did it; Undo takes the line away", async () => {
+  it("a chore's turn remembers who did it; Undo takes it back, also where the tick has gone up already", async () => {
     const { actions, getState, sp } = await home();
     const id = actions.addTask(sp.id, "Bins", undefined, undefined, { every: "week", interval: 1 });
     const r = actions.finishTask(id)!;
@@ -582,7 +586,8 @@ describe("who did what on to-dos and chores (WCW-103)", () => {
     expect(getState().activity.map((a) => a.action)).toEqual(["added", "done"]);
     actions.unfinishTask(r.before);
     expect(getState().tasks[0].doneBy).toBeUndefined();
-    expect(getState().activity.map((a) => a.action)).toEqual(["added"]);
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "done", "undone"]);
+    expect(historyFor(getState().activity, sp.id, "tasks").map((l) => l.action)).toEqual(["added"]);
   });
 
   it("a rename keeps the old name for the history; Undo puts both back", async () => {
@@ -606,6 +611,34 @@ describe("who did what on to-dos and chores (WCW-103)", () => {
     actions.unadd("tasks", [id]);
     expect(getState().tasks).toEqual([]);
     expect(getState().activity).toEqual([]);
+  });
+});
+
+describe("what people said about a plan (WCW-261)", () => {
+  it("leaves a line the others get, never the plan's name, and the newest word counts", async () => {
+    const { actions, getState } = await import("./store");
+    actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
+    const sp = getState().spaces.find((x) => x.name === "Home")!, start = Date.now() - 3 * 3_600_000;
+    const id = actions.addEvent({ spaceId: sp.id, title: "Surprise for Ana", start, end: start + 3_600_000, allDay: false });
+    actions.sayPlan(id, "missed");
+    actions.sayPlan(id, "kept");
+    const lines = getState().activity.filter((a) => a.list === "plans");
+    expect(lines.map((a) => [a.action, a.itemId, a.spaceId, a.by, a.was, a.title])).toEqual([
+      ["missed", id, sp.id, "me", new Date(start).toISOString(), "Plan"],
+      ["kept", id, sp.id, "me", new Date(start).toISOString(), "Plan"],
+    ]);
+    expect(lines[1].at).toBeGreaterThan(lines[0].at); // two taps in one millisecond still have an order
+    expect(answerFor(getState().activity, { id, start })).toBe("kept");
+  });
+
+  it("says nothing about a plan that is gone, or one that is only mine", async () => {
+    const { actions, getState } = await import("./store");
+    actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
+    const own = getState().spaces.find((x) => x.kind === "personal")!, start = Date.now() - 3 * 3_600_000;
+    const id = actions.addEvent({ spaceId: own.id, title: "Run", start, end: start + 3_600_000, allDay: false });
+    actions.sayPlan(id, "kept");
+    actions.sayPlan("nowhere", "kept");
+    expect(getState().activity.filter((a) => a.list === "plans")).toEqual([]);
   });
 });
 

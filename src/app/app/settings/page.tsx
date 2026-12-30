@@ -19,7 +19,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
 import {
-  ACCENTS, LOOKS, getPrefs, haptic, isOn, localeWeekStart, resetPrefs, setPrefs, settingsChanged, usePrefs, weekStartDay,
+  ACCENTS, LOOKS, getPrefs, haptic, isOn, localeWeekStart, resetPrefs, setPrefs, settingsChanged, showsScore, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
 import { partTitle, settingPart, type SettingPart } from "@/lib/settingParts";
@@ -28,6 +28,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { MEALS } from "@/lib/domain/mealFlag";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { enableMeals, mealCountNote } from "@/lib/meals";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
@@ -43,6 +44,7 @@ const FEATURES: { f: Feature; label: string; description: string }[] = [
 
 const TODAY: { c: TodayCard; label: string }[] = [
   { c: "next", label: msg("Next shared time") },
+  ...(TOGETHER_SCORE ? [{ c: "day" as const, label: msg("Today together") }] : []),
   { c: "upcoming", label: msg("Coming up this week") },
   { c: "tasks", label: msg("Tasks") },
 ];
@@ -288,10 +290,9 @@ function Settings() {
           </Card>
         )}
         <Switch
-          label={tr("Logging streak")}
-          description={tr("On Today: days in a row with something logged, and the stamps they earn.")}
-          value={p.logStreak}
-          onChange={(on) => change({ logStreak: on })}
+          {...(TOGETHER_SCORE
+            ? { label: tr("Show the score on Today"), description: tr("Off hides the number and the days. What to tick off stays."), value: showsScore(p), onChange: (on: boolean) => change({ score: on }) }
+            : { label: tr("Logging streak"), description: tr("On Today: days in a row with something logged, and the stamps they earn."), value: p.logStreak, onChange: (on: boolean) => change({ logStreak: on }) })}
           labelPosition="start" labelSpacing="spread"
           width="100%"
         />

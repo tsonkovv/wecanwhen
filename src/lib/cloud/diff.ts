@@ -106,8 +106,9 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
  * Upload order: parents before children. Deletes run in reverse.
  * Polls go before events: an event made from a poll points at it (events.from_poll_id), and the
  * poll's link back to the event (polls.event_id) is set once the event exists (see sync.ts apply).
+ * The line about a tick goes before the tick (WCW-261): whoever hears of the tick then has the line too, and counts it.
  */
-export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget", "activity", "mealTemplate", "meal", "ask"];
+export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "activity", "task", "shopping", "note", "expense", "settlement", "budget", "mealTemplate", "meal", "ask"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 /** Names this very change, not only its row. */

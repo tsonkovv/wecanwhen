@@ -21,7 +21,8 @@ import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useAdd } from "@/components/app/add/AddSheet";
-import { addDays, atLocal, fmtDayShort, parseISODate } from "@/lib/dates";
+import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate } from "@/lib/dates";
+import { joinedSpaces } from "@/lib/dayRows";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
 import { nextSharedTime, planIn } from "@/lib/plan";
 import { cloudEnabled } from "@/lib/cloud/client";
@@ -32,7 +33,10 @@ import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
 import { tr, trn } from "@/lib/i18n";
 import { streakState } from "@/lib/domain/kept";
-import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
+import { weekScore } from "@/lib/domain/score";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { loadPaused, pauseWeek } from "@/lib/kept";
+import { keptLog } from "@/lib/planAnswer";
 import { pausedDays } from "@/lib/lowDay";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
@@ -60,7 +64,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const prefs = usePrefs();
   const add = useAdd();
   const [screen, setScreen] = useState<"back" | "pick" | "paused">("back");
-  const [log] = useState(() => loadKept());
+  const [log] = useState(() => keptLog(s));
   const [paused, setPaused] = useState(() => loadPaused());
   const { step, shared, ahead, weekday } = minuteFor(s, today, prefs);
   // WCW-186: the minute asked for a plan (once per page load; off until FUNNEL_COUNT_ON).
@@ -70,6 +74,9 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   useEffect(() => { if (step === "set") offerPro("sunday", setSpace, 1500); }, [step, setSpace]);
   if (!step) return null;
 
+  // The week it closes: this one on a Sunday, last week for whoever opens it later (shift workers).
+  const closed = weekday === 0 ? today : addDays(today, -7);
+  const points = TOGETHER_SCORE ? weekScore(s.activity, joinedSpaces({ ...s, activeSpaceId: null }), closed, isoFromMs).total : 0;
   const weekStart = addDays(today, -6);
   const keptThisWeek = Object.values(log).filter((e) => e.a === "kept" && e.day >= weekStart && e.day <= today).length;
   // WCW-199: a quiet week is covered, said kindly; the streak is never "lost" in words.
@@ -78,6 +85,8 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const streakLine = st.frozen
     ? tr("Last week was quiet, so your streak waited.")
     : streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : null;
+  // On a Sunday the week to pause is the one that starts tomorrow, and the card above shows the one that ends today.
+  const isNext = TOGETHER_SCORE && weekday === 0;
   const done = () => { haptic("soft"); setPrefs({ sundayDone: today }); };
   const next = step === "pick" ? nextSharedTime(s) : null;
   const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
@@ -108,19 +117,20 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 1 })}</Text>
                   <Text weight="semibold">{weekday === 0 ? tr("Your Sunday minute") : tr("Your weekly minute")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">
-                    {keptThisWeek > 0 ? trn(keptThisWeek, "This week: {n} plan kept.", "This week: {n} plans kept.") : tr("A quiet week. That’s fine.")}
+                    {points > 0 ? (weekday === 0 ? trn(points, "This week: {n} point together.", "This week: {n} points together.") : trn(points, "Last week: {n} point together.", "Last week: {n} points together."))
+                    : keptThisWeek > 0 ? trn(keptThisWeek, "This week: {n} plan kept.", "This week: {n} plans kept.") : tr("A quiet week. That’s fine.")}
                     {streakLine ? ` ${streakLine}` : ""}
                   </Text>
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   <Button variant="primary" label={tr("Next")} onClick={() => { haptic("tap"); setScreen("pick"); }} />
-                  <Button variant="secondary" label={tr("Pause this week")} onClick={() => { haptic("soft"); setPaused(pauseWeek(addDays(today, 1))); setScreen("paused"); }} />
+                  <Button variant="secondary" label={isNext ? tr("Pause next week") : tr("Pause this week")} onClick={() => { haptic("soft"); setPaused(pauseWeek(addDays(today, 1))); setScreen("paused"); }} />
                 </HStack>
               </>
             )}
             {step === "pick" && screen === "paused" && (
               <VStack gap={1} role="status">
-                <Text weight="semibold">{tr("Paused for this week")}</Text>
+                <Text weight="semibold">{isNext ? tr("Next week is paused") : tr("Paused for this week")}</Text>
                 <Text type="supporting" color="secondary" textWrap="pretty">{tr("Your streak waits for you. See you next Sunday.")}</Text>
               </VStack>
             )}

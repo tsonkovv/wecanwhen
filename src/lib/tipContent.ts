@@ -1,5 +1,6 @@
 import { DROP_IT_IN } from "./domain/dropFlag";
 import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 import type { StartStepId, TipDef } from "./domain/tips";
 import type { IconName } from "@/components/Icon";
@@ -135,8 +136,11 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "arrange-budget", title: msg("Arrange Budget"), body: msg("Choose which cards Budget shows and in what order: Edit, then “Arrange this page”."), href: "/app/budget", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
+  ...(TOGETHER_SCORE ? [{ id: "score", title: msg("Your week together"), body: msg("Tap the number in “Today together” to see how it counts, change what you said about a plan, or pause a week."), href: "/app", icon: "calendarCheck" } satisfies GoodToKnow] : []),
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
-  { id: "log-streak", title: msg("Six stamps to collect"), body: msg("Every day you log something prints the next stamp a little further. Tap your streak on Today to see them all, and the days off you have saved up."), href: "/app", icon: "sparkles" },
+  { id: "log-streak", title: msg("Six stamps to collect"), ...(TOGETHER_SCORE
+    ? { body: msg("Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up."), href: "/app/you" }
+    : { body: msg("Every day you log something prints the next stamp a little further. Tap your streak on Today to see them all, and the days off you have saved up."), href: "/app" }), icon: "sparkles" },
   { id: "reminders", title: msg("Things easy to forget"), body: msg("Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time."), href: "/app/reminders", icon: "tag" },
   { id: "mute-alert", title: msg("Turn an alert off from the alert"), body: msg("On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens."), href: "/app/notifications", icon: "bell" },
   { id: "rota-link", title: msg("Fill a link from your rota"), body: msg("On a Free Together link, “From my rota” marks your week from a 2-2-3, 12 h nights or another rota. “See an example first” shows what an overlap looks like."), href: "/t", icon: "repeat" },

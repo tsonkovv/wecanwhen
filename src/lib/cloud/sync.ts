@@ -25,9 +25,10 @@ import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
 import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State, type Task } from "../store";
 import { pickProfileName } from "./displayName";
-import { KEEP_DAYS, trimActivity } from "../domain/activity";
+import { KEEP_DAYS, PLAN_KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
 import { DROP_IT_IN } from "../domain/dropFlag";
+import { TOGETHER_SCORE } from "../domain/scoreFlag";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
@@ -721,7 +722,9 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
   for (;;) {
     // look again every step: a new space brings what is in it, and another window may have added something
     reread();
-    const op = sortForFlush(queue).find((o) => !tried.has(opMark(o)));
+    const left = sortForFlush(queue).filter((o) => !tried.has(opMark(o)));
+    // a line of history that another window has only just written holds nothing else up
+    const op = left.find((o) => o.kind !== "activity" || !isSettling(o)) ?? left[0];
     if (!op || overtaken) break;
     if (isSettling(op)) { schedule(SETTLE); break; }
     const mark = opMark(op);
@@ -1184,10 +1187,18 @@ async function guestVotesOrNull(c: SupabaseClient, scope: Scope): Promise<GuestV
   }
 }
 
-/** The last two weeks of list history (WCW-103); null while the database doesn't have it. */
+/**
+ * The last two weeks of list history (WCW-103), and for longer what was said about plans (WCW-261); null while the database
+ * doesn't have it.
+ */
 async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
+  const since = (days: number) => ({ col: "at", iso: new Date(Date.now() - days * 86_400_000).toISOString() });
   try {
-    return await all<ActivityRow>(c, "list_activity", "*", { col: "at", iso: new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString() }, "id", scope);
+    const [lines, plans] = await Promise.all([
+      all<ActivityRow>(c, "list_activity", "*", since(KEEP_DAYS), "id", scope),
+      TOGETHER_SCORE ? all<ActivityRow>(c, "list_activity", "*", since(PLAN_KEEP_DAYS), "id", scope, { col: "list", is: "plans" }) : [],
+    ]);
+    return plans.length ? [...lines.filter((l) => l.list !== "plans"), ...plans] : lines;
   } catch (e) {
     if (e instanceof SyncError && /list_activity|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;
@@ -1205,13 +1216,14 @@ interface Scope { col: string; ids: string[] }
 /** Ids per request, so the address stays short for someone in very many spaces. */
 const SCOPE_CHUNK = 40;
 
-async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id", scope?: Scope): Promise<T[]> {
+async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id", scope?: Scope, only?: { col: string; is: string }): Promise<T[]> {
   const out: T[] = [];
   if (scope && scope.ids.length === 0) return out; // in no space: nothing to ask for
   for (let at = 0; at === 0 || (scope && at < scope.ids.length); at += SCOPE_CHUNK) {
     for (let from = 0; ; from += 1000) {
       let q = c.from(table).select(cols);
       if (scope) q = q.in(scope.col, scope.ids.slice(at, at + SCOPE_CHUNK));
+      if (only) q = q.eq(only.col, only.is);
       if (since) q = q.gt(since.col, since.iso);
       const { data, error, status } = await q.order(orderBy).range(from, from + 999);
       if (error) throw toError(error, status);
