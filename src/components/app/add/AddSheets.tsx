@@ -167,4 +167,4 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
 /** Which form an existing item opens in: there is no "all choices" to go back to then. */
 const editingKind = (o: AddOptions, step: AddKind): AddKind | null =>
   o.taskId ? (step === "reminder" ? "reminder" : "task") : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : o.noteId ? "note" : null;
-const EDIT_TITLE: Record<AddKind, string> = { task: msg("Change to-do"), event: msg("Change plan"), expense: msg("Change cost"), shopping: msg("Change item"), poll: msg("Change poll"), note: msg("Change note"), reminder: msg("Change reminder") };
+const EDIT_TITLE: Record<AddKind, string> = { task: msg("Change task"), event: msg("Change plan"), expense: msg("Change cost"), shopping: msg("Change item"), poll: msg("Change poll"), note: msg("Change note"), reminder: msg("Change reminder") };

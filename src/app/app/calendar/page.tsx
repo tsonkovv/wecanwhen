@@ -170,7 +170,7 @@ function CalendarInner({ initial }: { initial: string | null }) {
         )}
         {dayTasks.length > 0 && (
           <>
-            <SectionHeader title={tr("To-dos")} />
+            <SectionHeader title={tr("Tasks")} />
             <GlideCard padding={0}><HoldMenu {...taskMenu}><List hasDividers animatedLayout={glide}>{dayTasks.map(taskRow)}</List></HoldMenu></GlideCard>
           </>
         )}

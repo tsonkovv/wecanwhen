@@ -222,7 +222,7 @@ export function useTaskMenu() {
       { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
     ];
   };
-  const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("to-do") });
+  const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("task") });
   // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();

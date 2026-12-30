@@ -22,7 +22,7 @@ export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   tonight: { label: msg("Who’s free tonight"), hint: msg("Who has marked this evening free") },
   upcoming: { label: msg("Coming up this week"), hint: msg("Plans for the next seven days") },
   polls: { label: msg("Polls to decide"), hint: msg("Votes waiting for you or a final pick") },
-  tasks: { label: msg("To do"), hint: msg("One-off tasks, soonest first") },
+  tasks: { label: msg("Tasks"), hint: msg("One-off tasks, soonest first") },
   chores: { label: msg("Chores"), hint: msg("Repeating jobs and whose turn it is") },
   shopping: { label: msg("Shopping"), hint: msg("What’s left to buy") },
   balances: { label: msg("Costs"), hint: msg("What you spent and where you stand") },

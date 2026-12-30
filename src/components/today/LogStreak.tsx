@@ -114,7 +114,7 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
         </HStack>
         <VStack gap={1}>
           <span className="ls-count">{headWords(st)}</span>
-          <Text color="secondary" textWrap="pretty">{tr("A day counts when you add, change or tick off anything: a plan, free time, a to-do, groceries, a note, a cost or a vote.")}</Text>
+          <Text color="secondary" textWrap="pretty">{tr("A day counts when you add, change or tick off anything: a plan, free time, a task, groceries, a note, a cost or a vote.")}</Text>
         </VStack>
         <VStack gap={3}>
           <div className="ls-month" role="img" aria-label={trn(kept, "{n} day logged in the last four weeks", "{n} days logged in the last four weeks")}>

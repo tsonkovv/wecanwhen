@@ -31,7 +31,7 @@ export function dayLine(s: State, today: string, now = Date.now()): string | nul
 
   const facts = [
     left.length > 0 && planText(left[0], now),
-    todos > 0 && trn(todos, "{n} to-do for today", "{n} to-dos for today"),
+    todos > 0 && trn(todos, "{n} task for today", "{n} tasks for today"),
     votes > 0 && votesText(votes),
   ].filter((x): x is string => !!x);
   if (facts.length) return facts.slice(0, 2).map(sentence).join(" ");

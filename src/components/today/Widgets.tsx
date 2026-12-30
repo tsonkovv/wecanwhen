@@ -239,7 +239,7 @@ function Tasks({ s, today, choresShown, remindersShown }: WidgetCtx) {
   // A long-term reminder has its own card, and rests until its time (WCW-224).
   const tasks = useStillToDo(inScope(s, s.tasks)).filter((t) => (remindOf(t) ? !remindersShown && !resting(t, today) : !(choresShown && isRepeat(t.repeat)))).sort(bySoonest).slice(0, 5);
   return (
-    <Section id="task" title={tr("To do")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
+    <Section id="task" title={tr("Tasks")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={tasks.length ? "list" : "empty"}>
         {tasks.length === 0 ? (
           <QuickAdd kind="task" />

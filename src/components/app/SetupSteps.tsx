@@ -269,7 +269,7 @@ export function SetupPreview({ name, work, kind }: { name: string; work: Work | 
         <Card variant={space ? "green" : "purple"} padding={5}>
           <VStack gap={2}>
             <Text type="label" color="secondary">{space ? tr("Next shared time") : tr("Your week")}</Text>
-            <Heading level={3}>{space ? tr("When are you all free?") : tr("Plans, lists and to-dos in one place")}</Heading>
+            <Heading level={3}>{space ? tr("When are you all free?") : tr("Plans, lists and tasks in one place")}</Heading>
             <Text color="secondary" textWrap="pretty">
               {space ? tr("Add free and busy times and we’ll find the overlap.") : tr("Add people whenever you’re ready.")}
             </Text>

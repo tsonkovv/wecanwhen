@@ -130,7 +130,7 @@ describe("decide", () => {
 describe("words", () => {
   it("never shows place or notes, only what was queued", () => {
     const m = compose([item({ kind: "task_assigned", subject: "Vet", at: "2026-12-18T09:30:00Z" })], "Europe/Prague");
-    expect(m).toMatchObject({ title: "New to-do for you", body: "Vet · Fri 10:30 · Flat" });
+    expect(m).toMatchObject({ title: "New task for you", body: "Vet · Fri 10:30 · Flat" });
   });
   it("five or more lines end with a count", () => {
     const m = compose(Array.from({ length: 6 }, (_, i) => item({ kind: "poll_new", subject: `Q${i}` })), "Europe/Prague");

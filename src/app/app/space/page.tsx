@@ -312,7 +312,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label={tr("Add task")} placeholder={tr("New task")} onAdd={(v) => actions.addTask(sp.id, v)} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
-      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
+      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One task was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} task was added for you since you last looked. Tap one for the details.", "{n} tasks were added for you since you last looked. Tap one for the details.")}</Text>}
       <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.every((t) => t.quiet) ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>

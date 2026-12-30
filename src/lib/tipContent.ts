@@ -1,3 +1,4 @@
+import { DROP_IT_IN } from "./domain/dropFlag";
 import { msg } from "./i18n/msg";
 import type { StartStepId, TipDef } from "./domain/tips";
 import type { IconName } from "@/components/Icon";
@@ -121,7 +122,9 @@ export interface GoodToKnow {
 }
 
 export const GOOD_TO_KNOW: GoodToKnow[] = [
-  { id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true },
+  ...(DROP_IT_IN
+    ? [{ id: "drop-in", title: msg("Type it the way you’d say it"), body: msg("In Add, write one line: “Dinner Fri 7pm” is a plan, “cinema or theatre?” a poll, “rent 4500” a cost. Tap another type if it guessed wrong."), href: "/app", icon: "pencil" } satisfies GoodToKnow]
+    : [{ id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true } satisfies GoodToKnow]),
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
@@ -145,5 +148,5 @@ export const START_STEPS: Record<StartStepId, { title: string; body: string; hre
   mark: { title: msg("Mark when you’re free"), body: msg("Paint your shifts or mark a few free evenings."), href: "/app/paint", icon: "calendar" },
   invite: { title: msg("Bring someone in"), body: msg("Plans need two. Send an invite from your space."), href: "/app/spaces", icon: "users" },
   plan: { title: msg("Make a plan"), body: msg("Pick a free time you share and turn it into a plan."), href: "/app/find-time", icon: "calendarCheck" },
-  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a to-do, for everyone in the space."), href: "/app/spaces", icon: "list" },
+  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a task, for everyone in the space."), href: "/app/spaces", icon: "list" },
 };

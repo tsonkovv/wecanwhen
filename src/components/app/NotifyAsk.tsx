@@ -19,7 +19,7 @@ const TITLE: Record<Moment, string> = {
   plan: msg("Get a nudge an hour before"),
   poll: msg("Know when a poll needs you"),
   answer: msg("Hear back when people answer"),
-  task: msg("Know when a to-do is yours"),
+  task: msg("Know when a task is yours"),
   reminder: msg("Get a nudge when it’s time"),
   install: msg("Now it can remind you"),
 };

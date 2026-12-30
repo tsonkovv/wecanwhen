@@ -225,7 +225,7 @@ export function line(it: Item, tz: string, today: string): string {
     case "poll_new": return `New poll: ${it.subject}`;
     case "poll_closing": return `Vote before it closes ${it.detail || "soon"}: ${it.subject}`;
     case "whos_in": return `${it.detail}: ${it.subject}`;
-    case "task_assigned": return `New to-do for you: ${it.subject}`;
+    case "task_assigned": return `New task for you: ${it.subject}`;
     case "task_due": return it.at ? `${it.subject} at ${time(it.at, tz)}` : `${it.subject}, due today`;
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
@@ -244,7 +244,7 @@ function single(it: Item, tz: string, today: string): Pick<Message, "title" | "b
     case "whos_in": return { title: it.subject, body: it.detail };
     case "task_assigned": {
       const when = it.at ? dayAndTime(it.at, tz) : capital(away(it.detail, today));
-      return { title: "New to-do for you", body: `${it.subject}${when ? ` · ${when}` : ""}${where}` };
+      return { title: "New task for you", body: `${it.subject}${when ? ` · ${when}` : ""}${where}` };
     }
     case "task_due": return { title: "Due today", body: line(it, tz, today) };
     case "groceries": return { title: "Shopping list", body: line(it, tz, today) };

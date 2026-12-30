@@ -85,7 +85,8 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
 
   // People here by name only: with an account, a poll's link lets them answer in the browser (WCW-153).
   const canLink = d.waiting.length > 0 && !!s.cloud?.userId && isUuid(d.space?.id ?? "") && (d.kind === "poll" || (d.kind === "event" && !d.allDay));
-  const ask = d.askable.length > 0 && (asks.on ?? asksFor(d.kind));
+  // A question mark asks, also where asking was turned off for this kind before.
+  const ask = d.askable.length > 0 && (asks.on ?? (/\?\s*$/.test(line) || asksFor(d.kind)));
   const byLink = canLink && !!asks.byLink;
 
   const counted = useRef(false);

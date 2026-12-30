@@ -525,7 +525,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
             <Icon icon={glyph("lock")} color="secondary" />
             <VStack gap={0.5}>
               <HStack gap={2} vAlign="center"><Text type="supporting" weight="medium">{tr("Vet, doctor and school visits")}</Text><Badge label="Pro" variant="purple" /></HStack>
-              <Text type="supporting" color="secondary">{tr("Add a time, a place and notes, or a to-do only you can see. Plain to-dos and chores stay free.")}</Text>
+              <Text type="supporting" color="secondary">{tr("Add a time, a place and notes, or a task only you can see. Plain tasks and chores stay free.")}</Text>
             </VStack>
           </HStack>
         </Card>
