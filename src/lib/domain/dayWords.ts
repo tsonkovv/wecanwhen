@@ -59,7 +59,7 @@ const SHORT: Record<Exclude<WordLang, "en">, string[]> = {
 const SHORT_ACCENTED = /(?<![\p{L}\d])(út|čt|pá|śr)(?![\p{L}\d])/giu;
 
 /** Words before a day that belong to it. The ones for "next" skip today. */
-const LEAD = "v|ve|na|w|we|v tento|v tuto|tento|tuto|tenhle|tuhle|toto|w ten|w tę|ten|tę|w najbliższy|w najbliższą|в|у|во|на|във|цю|цей|цієї|този|тази|on|this";
+const LEAD = "v|ve|na|w|we|od|від|от|v tento|v tuto|tento|tuto|tenhle|tuhle|toto|w ten|w tę|ten|tę|w najbliższy|w najbliższą|в|у|во|на|във|цю|цей|цієї|този|тази|on|this";
 const NEXT = "nast\\.?|w nast\\.?|příšt\\.|příští|v příští|přístí|w przyszły|w przyszłą|przyszły|przyszłą|przyszła|w następny|w następną|następny|następną|наступний|наступну|наступного|наступної|в наступний|в наступну|у наступну|следващия|следващата|следващ|следваща|next|on next";
 /** "Until Friday": the day a task is due. */
 const UNTIL = "do|до|по|by|until|till";
@@ -96,8 +96,26 @@ const REPEATS: [string, NonNullable<When["repeat"]>][] = [
   ["každý týden|týdně|co tydzień|każdego tygodnia|raz w tygodniu|щотижня|кожен тиждень|всяка седмица", "week"],
   ["každý měsíc|měsíčně|co miesiąc|miesięcznie|każdego miesiąca|щомісяця|кожен місяць|всеки месец", "month"],
 ];
+const EN_MONTHS = ["jan january", "feb february", "mar march", "apr april", "may", "jun june", "jul july", "aug august", "sep sept september", "oct october", "nov november", "dec december"].map((m) => m.split(" "));
 /** Every month by its name, for "19-21 Feb". */
 export const MONTH_NAME = [...MONTHS, "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december"].map(fold).join("|");
+/** "In March": the form the name takes after v, w, у. */
+const IN_MONTHS = ["lednu|styczniu|січні", "unoru|lutym|лютому", "breznu|marcu|березні", "dubnu|kwietniu|квітні", "kvetnu|maju|травні", "cervnu|czerwcu|червні", "cervenci|lipcu|липні", "srpnu|sierpniu|серпні", "zari|wrzesniu|вересні", "rijnu|pazdzierniku|жовтні", "listopadu|listopadzie|листопаді", "prosinci|grudniu|грудні"].map(fold);
+/** Which month a name of it is, 1 to 12. */
+export const monthOf = (name: string): number => MONTHS.findIndex((m, i) => [...fold(m).split("|"), ...EN_MONTHS[i], ...IN_MONTHS[i].split("|")].includes(name)) + 1;
+const SOME_DAY = new RegExp(String.raw`(?<![\p{L}\d])(?:(in|during|sometime in|v|ve|w|we|у|в|през)|(before|przed|pred|перед|преди)|(by the end of|end of|do konce|koncem|do konca|pod koniec|до кінця|до края на))\s+(${MONTH_NAME}|${IN_MONTHS.join("|")})(?![\p{L}\d])`, "u");
+/** "Gig in March": some day of it. "Before March", "by the end of February": the last day there is. */
+export function monthIn(f: string, today: string): { start: number; end: number; date: string; within?: number } | undefined {
+  const m = SOME_DAY.exec(f), mo = m ? monthOf(m[4]) : 0;
+  if (!m || !mo || /^\s+\d/.test(f.slice(m.index + m[0].length))) return undefined;
+  const span = { start: m.index, end: m.index + m[0].length };
+  const [y, now] = today.split("-").map(Number), year = mo < now || (m[2] && mo === now) ? y + 1 : y;
+  const last = new Date(Date.UTC(year, mo, 0)).toISOString().slice(0, 10), first = `${last.slice(0, 7)}-01`;
+  if (m[2]) return { ...span, date: plusDays(first, -1) };
+  if (m[3]) return { ...span, date: last };
+  const date = first < today ? today : first;
+  return { ...span, date, within: Number(last.slice(8)) - Number(date.slice(8)) + 1 };
+}
 const UK_EVERY = ["щонеділі", "щопонеділка", "щовівторка", "щосереди", "щочетверга", "щоп'ятниці", "щосуботи"];
 
 /** Hours as words: "v sedm", "o siódmej", "půl osmé", "wpół do ósmej". */
@@ -148,7 +166,7 @@ export function nextDayOfMonth(today: string, day: number): string | undefined {
   return undefined;
 }
 
-function dayAndMonth(today: string, d: number, m: number, year?: number): string | undefined {
+export function dayAndMonth(today: string, d: number, m: number, year?: number): string | undefined {
   const [y] = today.split("-").map(Number);
   for (const yy of year ? [year] : [y, y + 1]) {
     const t = new Date(Date.UTC(yy, m - 1, d));
@@ -176,7 +194,12 @@ const WORDED = new RegExp(String.raw`${A}(?:v|ve|o|na|kolem|kolo|okolo|о|об|�
 const HALF = new RegExp(String.raw`${A}(?:v\s+|o\s+|na\s+)?(?:pul|wpol do|pol do|о пів на|пів на)\s+(${HOUR_WORD}|\d{1,2})${Z}`, "u");
 const QUARTER_TO_NEXT = new RegExp(String.raw`${A}(?:ve?\s+)?(ctvrt|tri ctvrte|trictvrte|3\/4)\s+na\s+(${HOUR_WORD}|\d{1,2})${Z}`, "u");
 const QUARTER_PL = new RegExp(String.raw`${A}(?:o\s+)?(kwadrans po|za kwadrans)\s+(${HOUR_WORD}|\d{1,2})${Z}`, "u");
-const PART_AFTER = new RegExp(String.raw`${A}(\d{1,2})(?:[:.](\d{2}))?\s+(rano|vecer|vecera|wieczorem|dopoledne|odpoledne|po poludniu|вранці|вечора|вечерта|сутринта)${Z}`, "u");
+const PART_AFTER = new RegExp(String.raw`${A}(?:(?:v|ve|o|at|k|ke|na|kolem|okolo|около|о|об|в|у)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s+(rano|vecer|vecera|wieczorem|dopoledne|odpoledne|po poludniu|вранці|вечора|вечерта|сутринта)${Z}`, "u");
+
+const COUNTS = ["", "jeden|jedna|один|една|един|one|a|an", "dva|dve|dwa|dwie|два|дві|две|two", "tri|trzy|три|three", "ctyri|cztery|чотири|четири|four", "pet|piec|п'ять|пет|five", "sest|szesc|шість|шест|six"].map(fold);
+const countOf = (w: string | undefined) => (!w ? 1 : /^\d+$/.test(w) ? Number(w) : Math.max(1, COUNTS.findIndex((x, i) => i > 0 && x.split("|").includes(w))));
+const COUNT = String.raw`(\d{1,2}|${COUNTS.slice(1).join("|")})\s+`;
+const LATER = new RegExp(String.raw`${A}(?:(?:za|через|след)\s+(?:${COUNT})?(den|dny|dni|dnu|днів|дні|день|ден|дни|tyden|tydny|tydnu|tydzien|tygodnie|tygodni|тиждень|тижні|тижнів|седмица|седмици)|in\s+${COUNT}(days?|weeks?))${Z}`, "u");
 
 const EVENING_WORDS = rx("večeře|večeři|večeří|pivo|piva|kino|kina|film|divadlo|divadla|koncert|hospoda|hospody|párty|party|bar|oslava|drink|kolacja|kolację|kolacji|piwo|teatr|teatru|impreza|imprezy|pub|вечеря|вечерю|кіно|пиво|кино|dinner|supper|drinks|beers?|movies?|cinema|night|concert|gig");
 
@@ -221,6 +244,16 @@ export function readWhen(line: string, { today, langs = [] }: WhenContext): When
   const lead = `(?:(?:${LEAD}|${UNTIL})\\s+)?`;
   const monday = plusDays(today, (8 - weekdayOf(today)) % 7 || 7);
   if (!out.date) {
+    // "za týden", "za 14 dní", "in 2 weeks": counted from today; "za týden v pátek" is a week after that Friday.
+    const later = find(LATER);
+    if (later) {
+      const days = countOf(later[1] ?? later[3]) * (/^(?:t|w|с|т)/.test(later[2] ?? later[4]) ? 7 : 1);
+      const wd = days % 7 ? undefined : dayWords.find(([w]) => rx(`(?:${LEAD})\\s+(?:${w})`).test(f.slice(later.index + later[0].length, later.index + later[0].length + 16)));
+      if (wd) {
+        const m = rx(`(?:${LEAD})\\s+(?:${wd[0]})`).exec(f.slice(later.index + later[0].length));
+        if (m && setDay(later, plusDays(nextWeekday(today, wd[1]), days))) spans.push({ kind: "day", start: later.index + later[0].length + m.index, end: later.index + later[0].length + m.index + m[0].length });
+      } else setDay(later, plusDays(today, days));
+    }
     setDay(find(rx(NEXT_WEEK)), monday, 7);
     setDay(find(rx(THIS_WEEK)), today, ((7 - weekdayOf(today)) % 7) + 1);
     setDay(find(rx(`${lead}(?:${AFTER})`)), plusDays(today, 2));
@@ -231,7 +264,12 @@ export function readWhen(line: string, { today, langs = [] }: WhenContext): When
     for (const [w, wd] of dayWords) {
       if (out.date) break;
       const next = find(rx(`(?:${NEXT})\\s+(?:${w})`));
-      if (next) { const d = nextWeekday(today, wd); setDay(next, d === today ? plusDays(d, 7) : d); break; }
+      if (next) {
+        // "příští pátek" is Friday of next week; the nearest one is "tento". In English "next Friday" is the next one to come.
+        const d = nextWeekday(today, wd);
+        setDay(next, /^(?:on )?next/.test(next[0]) ? (d === today ? plusDays(d, 7) : d) : plusDays(monday, (wd + 6) % 7));
+        break;
+      }
       setDay(find(rx(`${lead}(?:${w})`)), nextWeekday(today, wd));
     }
     if (!out.date) setDay(find(rx(`(?:${NEXT})\\s+(?:weekend|vikend|víkend|вихідні|уикенд)`)), plusDays(nextWeekday(today, 6), weekdayOf(today) === 6 || weekdayOf(today) === 0 ? 0 : 7), 2);
@@ -287,7 +325,8 @@ export function readWhen(line: string, { today, langs = [] }: WhenContext): When
   let partAt: RegExpExecArray | null = null;
   for (const [words, p] of PARTS) {
     const m = find(rx(words));
-    if (m) { part = p; partAt = m; break; }
+    // "parents evening" is what it's called.
+    if (m && !(m[0] === "evening" && /\p{L}['’]?\s$/u.test(f.slice(0, m.index)))) { part = p; partAt = m; break; }
   }
   const setTime = (m: RegExpExecArray, from: number, to?: number) => {
     out.from = at(from);

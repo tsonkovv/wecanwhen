@@ -108,14 +108,18 @@ export function isInfinitive(raw: string, english = false): boolean {
 }
 
 /** Fetching: of something to buy it is shopping, of anything else a job ("pick up Leo"). */
-export const FETCH = /^(?:get|grab|pick up|take|vezmi|vem|vzit|przynies|wez|вземи|візьми)(?:\s+(?:some|from|at|z|ze|v|ve|w|we|od|із|з|от)\s+\p{L}+)?\s+/u;
+export const FETCH = /^(?:get|grab|pick up|take|vezmi|vem|vzit|vezmes|vezmete|przynies|wez|wezmiesz|wezmiecie|вземи|вземеш|візьми|візьмеш)(?:\s+(?:on the way|cestou|po ceste|po drodze|по дорозі|по пътя))?(?:\s+(?:some|from|at|z|ze|v|ve|w|we|od|із|з|от)\s+\p{L}+)?\s+/u;
 /** "Buy", "we're out of": what follows goes on the list. */
-export const BUY = /^(?:(?:please|pls|prosim|prosze)\s+)?(?:(?:we |i )?(?:need(?: to (?:buy|get))?|have no(?: more)?|no more|buy|out of|ran out of|we're out of|were out of|shopping list|shopping|nakupni seznam|seznam|lista zakupow|lista|kup(?:it|te|ime)?|nakoup(?:it)?|koupit|dokoupit|dosl[oay]?|dochazi|chybi|(?:uz )?neni|(?:uz )?nemame|nie ma(?: juz)?|nie mamy(?: juz)?|(?:вже )?немає|няма|potrebujeme|potrebuju|potrebuji|nakup|kup(?:ic|cie|my)?|kupic|dokupic|zakupy|brakuje(?: nam)?|skonczyl[oay]?(?: sie)?|potrzebujemy|potrzebuje|potrzebne|trzeba kupic|musime koupit|treba koupit|купити|купи|купить|треба купити|да купим|купете)(?: nam| jeste| jeszcze)?)\s*[:,-]?\s+/u;
+export const BUY = /^(?:(?:please|pls|prosim|prosze)\s+)?(?:(?:we |i )?(?:need(?: to (?:buy|get))?|have no(?: more)?|no more|buy|(?:(?:nearly |almost )?out of|(?:running )?low on)|ran out of|we're out of|we're (?:running )?low on|were out of|shopping list|shopping|nakupni seznam|seznam|lista zakupow|lista|kup(?:it|te|ime)?|nakoup(?:it)?|koupit|dokoupit|dosl[oay]?|dochazi|chybi|(?:uz )?neni|(?:uz )?nemame|nie ma(?: juz)?|nie mamy(?: juz)?|(?:вже )?немає|няма|potrebujeme|potrebuju|potrebuji|nakup|kup(?:ic|cie|my)?|kupic|dokupic|koupis|koupite|kupisz|kupicie|купиш|купите|zakupy|brakuje(?: nam)?|skonczyl[oay]?(?: sie)?|potrzebujemy|potrzebuje|potrzebne|trzeba kupic|musime koupit|treba koupit|купити|купи|купить|треба купити|да купим|купете)(?: nam| jeste| jeszcze)?(?: on the way| cestou| po ceste| po drodze| по дорозі| по пътя)?)\s*[:,-]?\s+/u;
 
 /** Money changes hands. */
 export const PAID = /(?<![\p{L}\d])(paid|spent|cost|costs|transfer|przelac|przelej|przelew|prevest|preved|owe|owes|bought|zaplatil[aiy]?|zaplaceno|platil[aiy]?|zaplatit|zaplat|zaplatime|stal[oay]?|utratil[aiy]?|koupil[aiy]?|dluzim|dluzi|zaplacil[aei]*(?:m|s|smy)?|zaplacilem|zaplacilam|zaplacic|placil[aei]*(?:m|s|smy)?|zaplacone|wydal[aei]*(?:m|s|smy)?|kosztowal[aoy]?|kupil[aei]*(?:m|s|smy)?|wisze|заплатив|заплатила|заплатили|платив|платих|платила|плати|платихме|платено)(?![\p{L}\d])/u;
+/** The same word beside the name, once whoever paid is out of the line: "pizza platil Petr", "pizza paid by Sam". */
+export const PAID_BESIDE = /(?:^|\s)(?:paid|zaplatil[aiy]?|platil[aiy]?|zaplacil[aei]*|placil[aei]*|заплатив|заплатила|платив|платила|платил|плати)(?:\s+by)?$/u;
+/** A list that begins with a place: "nákup v Lidlu" is where to go, not what to bring. */
+export const PLACE = /^(?:v|ve|w|we|u|at|in|в|у|във)\s+\p{L}/u;
 /** Said before what it was for: it goes from the cost's name. */
-export const PAID_LEAD = /^(?:(?:i|we|jsem|jsme|ja|my)\s+)?(?:have\s+|'ve\s+)?(?:paid|pay|spent|transfer|owes?|przelac|przelej|przelew|prevest|preved|zaplatil[aiy]?|zaplatit|platil[aiy]?|utratil[aiy]?|zaplacil[aei]*(?:m|s|smy)?|zaplacilem|zaplacilam|zaplacic|placil[aei]*(?:m|s|smy)?|wydal[aei]*(?:m|s|smy)?|заплатив|заплатила|платих)(?:\s+(?:jsem|jsme|si|sis))?(?:\s+(?:for|on|off|za|na|за))?(?=\s|$)/u;
+export const PAID_LEAD = /^(?:(?:i|we|jsem|jsme|ja|my)\s+)?(?:have\s+|'ve\s+)?(?:paid|pay|split|rozdelit|rozdel|podzielic|podziel|spent|transfer|owes?|przelac|przelej|przelew|prevest|preved|zaplatil[aiy]?|zaplatit|platil[aiy]?|utratil[aiy]?|zaplacil[aei]*(?:m|s|smy)?|zaplacilem|zaplacilam|zaplacic|placil[aei]*(?:m|s|smy)?|wydal[aei]*(?:m|s|smy)?|заплатив|заплатила|платих)(?:\s+(?:jsem|jsme|si|sis))?(?:\s+(?:for|on|off|za|na|за))?(?=\s|$)/u;
 export const COST = wordTest(`rent tax bill bills childcare nursery taxi uber bolt petrol gas fuel electricity electric internet broadband insurance deposit tickets ticket parking groceries subscription netflix spotify mortgage fine fee fees toll hotel airbnb phone
 daň poplatek poplatky nájem nájemné nájmu taxi taxík benzín benzin nafta naftu elektřina elektřinu elektrika elektriku plyn internet pojištění pojistka pojistku záloha zálohu účtenka účet faktura fakturu lístky lístek jízdenky parkování parkovné nákup nákupy hotel hypotéka hypotéku splátka dálniční předplatné školka školku školné kroužek kroužky obědy
 czynsz czynszu podatek taxi taksówka taksówkę benzyna benzynę paliwo prąd gaz internet ubezpieczenie kaucja kaucję rachunek rachunki faktura fakturę bilety bilet parking zakupy hotel kredyt rata ratę abonament przedszkole składka mandat paliwa
@@ -128,22 +132,31 @@ export const GIFT = wordTest("present presents gift gifts dárek dárky dárku p
 /** Asks the others something. */
 export const ASK = /^(?:(?:tak|a|ok|hey|so|hej|no)\s+)?(what|what's|whats|which|who|who's|whos|where|when|how|why|should|shall|do|does|did|are|is|can|could|co|kam|kde|kdy|kdo|jak|jaky|jaka|jake|jakou|jakej|ktery|ktera|ktere|kterou|ktery|proc|kolik|koho|komu|cim|chcete|chceme|mame|gdzie|kiedy|kto|jaki|jakie|jaka|jakiego|ktory|ktora|ktore|ktorego|ile|dlaczego|czy|kogo|czym|chcecie|bierzemy|що|де|куди|коли|хто|який|яка|яке|скільки|чи|какво|къде|кога|кой|коя|кое|колко|да ли)(?![\p{L}\d])/u;
 /** Asks with a question mark only: "any ideas for our anniversary?", "máte někdo vrtačku?". */
-export const ASK_ANY = /^(any|anyone|anybody|somebody|nejak\p{L}*|nekdo|mate|mas|ktos|jakies|jakis|macie|masz|хтось|маєте|якісь|имате|някой)(?![\p{L}\d])/u;
+export const ASK_ANY = /^(any|anyone|anybody|somebody|nejak\p{L}*|nekdo|mate|mas|ktos|jakies|jakis|macie|masz|хтось|маєш|маєте|якісь|имаш|имате|някой|muzes|muzete|mozesz|mozecie|можеш|можете|hodi se|vyhovuje|pasuje|odpowiada|підходить|удобно ли)(?![\p{L}\d])/u;
 /** "Can someone walk the dog?", "může někdo vyzvednout…", "czy ktoś może…": asks for a job to be done. */
 export const REQUEST = /^(?:(?:can|could|would|will) (?:someone|somebody|anyone|anybody|you|u|we|one of (?:you|us))(?: please| pls)?|(?:muze|mohl by|muzes|mohla bys|mohl bys|muzete|zvladne)(?: (?:prosim|nekdo|to|mi|nam))*|(?:czy )?(?:(?:ktos|moze ktos|ktos moze|mozesz|moglbys|moglabys|mozecie)(?: (?:prosze|moglby|moze|mi|nam))*)|(?:хтось може|може хтось|можеш|чи може хтось|може ли някой|можеш ли|някой може ли)(?: да)?)\s+/u;
+/** "Who's up for bowling Saturday?", "kdo jde v pátek na pivo?": an invitation; what follows is the plan. */
+export const INVITE = /^(?:(?:who'?s|who is|anyone|anybody|is anyone|somebody) (?:up|in|game|keen|down) for|who(?:'?s| is)? coming (?:to|for)|who (?:wants|fancies)(?: to(?: (?:come|go)(?: to)?)?)?|(?:do you |anyone |anybody )?fancy|(?:shall we|should we|let'?s|lets|(?:do you )?want to|wanna) (?:do|have|grab|go for|go to|go)|up for|(?:nekdo|kdo) (?:jde|pujde|chce|ma chut)(?: na)?|(?:ktos|kto) (?:idzie|pojdzie|chce|ma ochote)(?: na)?|хто (?:йде|піде|хоче)(?: на)?|кой (?:иде|идва|иска)(?: на)?)\s+(?:(?:a|an|some)\s+)?/u;
+/** "Drinks Friday anyone?": asked at the end. */
+export const ANYONE = /[\s,]+(?:anyone|anybody)(?=\s*[?!]*$)/iu;
+/** To be done or paid by then, in one word. */
+export const DUE = /(?<![\p{L}\d])(?:due|splatn(?:ost|e|a|y)|platne do|termin platnosci)(?![\p{L}\d])/u;
+/** Early by nature, or late: which seven "7:30" is. */
+export const MORNING = /(?<![\p{L}\d])(?:breakfast|brunch|morning|flight|fly|plane|train|bus|coach|airport|ferry|run|gym|swim|school|nursery|work|shift|alarm|wake|sunrise|assembly|snidane|snidani|rano|dopoledne|vlak|autobus|let|letadlo|sniadanie|pociag|samolot|lot|сніданок|вранці|потяг|закуска|сутрин\p{L}*|влак)(?![\p{L}\d])/u;
+export const LATE = /(?<![\p{L}\d])(?:tonight|evening|night|vecer|wieczor(?:em)?|ввечері|увечері|вечері|вечерта|party|parties)(?![\p{L}\d])/u;
 /** Of these, the ones a yes or a no answers. */
-export const ASK_YES_NO = /^(?:should|shall|do|does|did|are|is|can|could|chcete|chceme|mame|czy|chcecie|bierzemy|чи|да ли)$/u;
+export const ASK_YES_NO = /^(?:should|shall|do|does|did|are|is|can|could|chcete|chceme|mame|czy|chcecie|bierzemy|чи|да ли|mate|mas|macie|masz|маєш|маєте|имаш|имате|muzes|muzete|mozesz|mozecie|можеш|можете|hodi se|vyhovuje|pasuje|odpowiada|підходить|удобно ли)$/u;
 export const ASK_LATER = /(?<![\p{L}\d])(co|kam|kde|kdy|kdo|jaky|jakou|ktery|ktera|gdzie|kiedy|kto|jaki|jakie|ktory|ktora|what|where|when|which|who|що|де|коли|хто|какво|къде|кога|кой)(?![\p{L}\d])[^?]*\?\s*$/u;
 
 /** Between two answers: "pizza or sushi", "kino nebo divadlo", "piątek czy sobota", "Fri/Sat". Not in "w/ Tom". */
 export const OR = /\s+(?:or|nebo|anebo|ci|czy|albo|lub|vs\.?|versus|або|чи|или)\s+|\s*(?<!\d|(?<![\p{L}\d])[wbc])\/(?!\d)\s*/gu;
-export const AND = /\s*(?:,|;|\+|&|\n)\s*|\s+(?:and|a|i|oraz|plus|та|и|і)\s+/gu;
+export const AND = /\s*(?:,|;|\+|&|\n)\s*|\s+(?:and|'?n'?|a|i|oraz|plus|та|и|і)\s+/gu;
 
 /** With somebody: "coffee with Anna", "pivo s Petrem", "kawa z Olą", "oběd u mamky". */
 export const WITH = /(?<![\p{L}\d])(?:with|w\/|s|se|u|z|ze|з|із|у|със|с)\s*(?<=[\s/])\p{L}{2,}/u;
 
 /** Left hanging at an end once the day or the hour is out. */
-export const HANGING = "due|at|on|from|by|this|next|for|the|in|until|till|v|ve|na|o|od|do|s|w|we|z|za|u|po|pro|dla|kolem|około|koło|в|у|о|на|за|від|до|от|към|през|a|i|and|or";
+export const HANGING = "due|before|at|on|from|by|this|next|for|the|in|until|till|v|ve|na|o|od|do|s|w|we|z|za|u|po|pro|dla|kolem|około|koło|в|у|о|на|за|від|до|от|към|през|a|i|and|or";
 
 /** When something usually is, by its name, in every language: [hours, what it is by day]. */
 export const SLOTS: [RegExp, string, string][] = ([

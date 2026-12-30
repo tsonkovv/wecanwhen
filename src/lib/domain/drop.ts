@@ -6,8 +6,8 @@
  *
  * Pure: no framework, no clock of its own (pass `today` and `now`).
  */
-import { fold, MONTH_NAME, PART_HOURS, readWhen, type Part, type When, type WordLang } from "./dayWords";
-import { AND, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, CHORE, COST, DO, EITHER, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, isInfinitive, NEW, OR, PAID, PAID_LEAD, PARTY, REQUEST, SLOTS, WITH } from "./dropWords";
+import { dayAndMonth, fold, monthIn, monthOf, MONTH_NAME, nextDayOfMonth, PART_HOURS, readWhen, type Part, type When, type WordLang } from "./dayWords";
+import { AND, ANYONE, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, CHORE, COST, DO, DUE, EITHER, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, INVITE, isInfinitive, LATE, MORNING, NEW, OR, PAID, PAID_BESIDE, PAID_LEAD, PARTY, PLACE, REQUEST, SLOTS, WITH } from "./dropWords";
 import { parseAmountMinor, type Currency } from "./money";
 import { parseQuickPlan, parseQuickTask, plusDays, removeSpans, type RepeatPick } from "./quickEntry";
 
@@ -78,7 +78,7 @@ function moneyIn(f: string, line: string): Money[] {
 
 const cap = (s: string) => (s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s);
 const HANG_END = new RegExp(String.raw`(?:^|\s)(?:${fold(HANGING)})$`, "u");
-const HANG_START = new RegExp(String.raw`^(?:${fold("at|on|from|by|in|until|till|v|ve|do|od|w|we|в|у|до|від|от")})\s`, "u");
+const HANG_START = new RegExp(String.raw`^(?:${fold("at|on|from|by|in|until|till|od|від|от")})\s`, "u");
 /** What is left of a line once its day, hours and amount are out. */
 function tidy(s: string): string {
   let t = s.replace(/\s{2,}/g, " ").trim();
@@ -93,30 +93,66 @@ function tidy(s: string): string {
 const words = (f: string): string[] => f.match(/[\p{L}\d][\p{L}\d'’-]*/gu) ?? [];
 
 type Read = When & { allDay?: boolean; title: string; until?: string; /** No day was typed, only an hour. */ dayGuessed?: boolean };
-const FIRST_OF_TWO = new RegExp(String.raw`(?<![\p{L}\d.,:])(\d{1,2})\.?\s?[-–—]\s?(?=\d{1,2}(?:\.|st|nd|rd|th)?\s?(?:(?:${MONTH_NAME})(?![\p{L}\d])|\d{1,2}\.(?!\d)))`, "u");
-/** Day and hours in any of the five languages: the other languages' words first, then the English reader on the rest. */
-function readAll(line: string, ctx: DropContext, langs: WordLang[]): Read {
-  const f = fold(line);
-  const two = FIRST_OF_TWO.exec(f);
-  if (two) {
-    // "19-21 Feb", "19.–21. 2.": the last day has the month, the first one is that many days before it.
-    const last = readAll(" ".repeat(two.index + two[0].length) + line.slice(two.index + two[0].length), ctx, langs);
-    const back = last.date ? (Number(last.date.slice(8)) - Number(two[1]) + 31) % 31 : 0;
-    if (last.date && back > 0 && back < 31 && Number(two[1]) <= Number(last.date.slice(8))) {
-      const spans = [{ kind: "day" as const, start: two.index, end: two.index + two[0].length }, ...last.spans];
-      return { ...last, date: plusDays(last.date, -back), until: last.date, spans, title: tidy(removeSpans(line, spans)) };
-    }
+/** "19-21 Feb", "19.–21. 2.", "22.01-24.01", "od 1. do 14. července", "28 June to 3 July": the first day, then the last one, whose month is said. */
+const FROM = fold("od|z|from|від|от|з");
+const TO = String.raw`(?:\s?[-–—]\s?|\s+(?:${fold("do|až|az|to|till|until|through|по|до")})\s+)`;
+const NTH = "(?:st|nd|rd|th)?";
+const FIRST_LAST = new RegExp(String.raw`(?<![\p{L}\d.,:])(?:(?:${FROM})\s+)?(\d{1,2})${NTH}(?:\.\s?(\d{1,2})(?=\.|\s|[-–—])|\.?\s?(${MONTH_NAME})(?![\p{L}\d]))?\.?${TO}(\d{1,2})${NTH}(?:\.\s?(\d{1,2})(?![\d:])(\.)?|\.?\s?(${MONTH_NAME})(?![\p{L}\d]))`, "u");
+/** "Half 7", "quarter to nine", "half past seven", as a clock shows it and as long as it was typed. */
+const EN_HOURS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const EN_CLOCK = new RegExp(String.raw`(?<![\p{L}\d])(half(?: past)?|quarter past|quarter to)\s+(1[0-2]|[1-9]|${EN_HOURS.join("|")})(?![\p{L}\d:.])`, "iu");
+const asClock = (s: string) => s.replace(EN_CLOCK, (all, how: string, n: string) => {
+  const h = Number(n) || EN_HOURS.indexOf(n.toLowerCase()) + 1, to = /to$/i.test(how);
+  return `${to ? (h === 1 ? 12 : h - 1) : h}:${to ? "45" : /^half/i.test(how) ? "30" : "15"}`.padStart(all.length);
+});
+const DAY_PART = /(?<![\p{L}\d])((?:(?:on|this|next)\s+)?(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tmrw|tmr))\s+(?:in the\s+)?(morning|afternoon|evening|night|eve)(?![\p{L}\d])/u;
+const MONTH_FIRST = new RegExp(String.raw`(?<![\p{L}\d])(${MONTH_NAME})\s+(\d{1,2})${NTH}${TO}(\d{1,2})${NTH}(?![\p{L}\d:.])`, "u");
+const NO_MONTH = new RegExp(String.raw`(?<![\p{L}\d.,:])(?:from\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)${TO}(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?!\s?(?:${MONTH_NAME})(?![\p{L}\d]))(?![\p{L}\d])`, "u");
+const TWO_DAYS = new RegExp(String.raw`(?<![\p{L}\d])(?:(?:${FROM})\s+)?(\p{L}{2,12})${TO}(\p{L}{2,12})(?![\p{L}\d])`, "gu");
+function firstLast(f: string, today: string): { start: number; end: number; date: string; until: string; /** Could be hours too: "15-17.10". */ maybeHours: boolean } | undefined {
+  // "march 3-7", "24th-26th": the month first, or none at all.
+  const en = MONTH_FIRST.exec(f);
+  if (en) {
+    const mo = monthOf(en[1]), date = dayAndMonth(today, Number(en[2]), mo), until = date && dayAndMonth(today, Number(en[3]), mo, Number(date.slice(0, 4)));
+    if (date && until && until > date) return { start: en.index, end: en.index + en[0].length, date, until, maybeHours: false };
   }
-  // "sb-nd", "Fri–Sun": two days with a dash are the first and the last one.
-  const pair = /(?<![\p{L}\d])(\p{L}{2,9})\s?[-–—]\s?(\p{L}{2,9})(?![\p{L}\d])/u.exec(f);
-  if (pair) {
-    const [a, b] = [pair[1], pair[2]].map((w) => readWhen(cap(w), { today: ctx.today, langs }).date ?? parseQuickPlan(cap(w), ctx.today).date);
-    if (a && b && a !== b) {
-      const rest = line.slice(0, pair.index) + " ".repeat(pair[0].length) + line.slice(pair.index + pair[0].length), more = readAll(rest, ctx, langs);
-      return { ...more, date: a, until: b > a ? b : plusDays(b, 7), spans: [...more.spans, { kind: "day" as const, start: pair.index, end: pair.index + pair[0].length }].sort((x, y) => x.start - y.start), title: more.title };
-    }
+  const nth = NO_MONTH.exec(f), days = nth ? Number(nth[2]) - Number(nth[1]) : 0;
+  if (nth && days > 0) {
+    const until = nextDayOfMonth(today, Number(nth[2]));
+    if (until) return { start: nth.index, end: nth.index + nth[0].length, date: plusDays(until, -days), until, maybeHours: false };
+  }
+  const m = FIRST_LAST.exec(f);
+  if (!m) return undefined;
+  const lastMonth = m[7] ? monthOf(m[7]) : Number(m[5]), firstMonth = m[3] ? monthOf(m[3]) : m[2] ? Number(m[2]) : lastMonth;
+  if (!lastMonth || !firstMonth || lastMonth > 12 || firstMonth > 12) return undefined;
+  const until = dayAndMonth(today, Number(m[4]), lastMonth);
+  if (!until) return undefined;
+  const year = Number(until.slice(0, 4)), date = dayAndMonth(today, Number(m[1]), firstMonth, firstMonth > lastMonth ? year - 1 : year);
+  if (!date || date >= until) return undefined;
+  return { start: m.index, end: m.index + m[0].length, date, until, maybeHours: !m[7] && !m[6] && !m[2] };
+}
+/** Day and hours in any of the five languages: the other languages' words first, then the English reader on the rest. */
+function readAll(typed: string, ctx: DropContext, langs: WordLang[]): Read {
+  const raw = asClock(typed);
+  // "sat morning run", "friday night pizza": the part of the day goes with its day, and "sat" is one.
+  const partly = DAY_PART.exec(fold(raw)), partStart = partly ? partly.index + partly[1].length : 0, partEnd = partly ? partly.index + partly[0].length : 0;
+  const line = partly ? `${raw.slice(0, partly.index)}${partly[1].replace(/(\S)(\S*)$/, (_, a: string, b: string) => a.toUpperCase() + b)}${raw.slice(partStart)}` : raw;
+  const f = fold(line);
+  const blank = (a: number, b: number) => line.slice(0, a) + " ".repeat(b - a) + line.slice(b);
+  const between = (start: number, end: number, date: string, until: string): Read => {
+    const more = readAll(blank(start, end), ctx, langs);
+    return { ...more, date, until, within: undefined, dayGuessed: undefined, spans: [...more.spans, { kind: "day" as const, start, end }].sort((x, y) => x.start - y.start) };
+  };
+  const two = firstLast(f, ctx.today);
+  if (two && !(two.maybeHours && readWhen(blank(two.start, two.end), { today: ctx.today, langs }).date)) return between(two.start, two.end, two.date, two.until);
+  // "sb-nd", "Fri–Sun", "od pátku do neděle", "pátek až neděle": two days are the first and the last one.
+  const dayOf = (w: string) => readWhen(cap(w), { today: ctx.today, langs }).date ?? parseQuickPlan(cap(w), ctx.today).date;
+  for (const pair of f.matchAll(TWO_DAYS)) {
+    const [a, b] = [dayOf(pair[1]), dayOf(pair[2])];
+    if (a && b && a !== b) return between(pair.index, pair.index + pair[0].length, a, b > a ? b : plusDays(b, 7));
   }
   const own = readWhen(line, { today: ctx.today, langs });
+  if (partly && !own.part && !own.from) { own.part = partly[2] === "morning" ? "morning" : partly[2] === "afternoon" ? "afternoon" : "evening"; own.spans.push({ kind: "time", start: partStart, end: partEnd }); }
   let masked = line;
   for (const s of own.spans) masked = masked.slice(0, s.start) + " ".repeat(s.end - s.start) + masked.slice(s.end);
   const every = own.repeat ? undefined : parseQuickTask(masked, ctx.today, ctx.now ?? "00:00", []);
@@ -145,15 +181,43 @@ function readAll(line: string, ctx: DropContext, langs: WordLang[]): Read {
   if (!out.from && out.date && !out.allDay) {
     // "kolacja sob 19", "cinema Fri 8": a bare number after the day of something that happens is its hour.
     for (const s of spans) {
-      const m = s.kind === "day" ? /^\s+(?:(?:from|after|around|about|od|okolo|kolem|okolo|cca|asi|od ok\.?)\s+)?(\d{1,2})(?=\s*[?!]?\s*$|\s+\p{L}{2})/u.exec(f.slice(s.end)) : null;
+      let behind = f.slice(s.end);
+      for (const x of spans) if (x.start >= s.end) behind = behind.slice(0, x.start - s.end) + " ".repeat(x.end - x.start) + behind.slice(x.end - s.end);
+      // "kids party sat 2-4": the hours of it.
+      const pair = s.kind === "day" ? /^\s+(\d{1,2})\s?(?:-|–|—|to|az|do)\s?(\d{1,2})(?=\s*[?!]?\s*$)/u.exec(behind) : null;
+      if (pair && !out.until && Number(pair[1]) < 24 && Number(pair[2]) <= 24) {
+        const [a, b] = [Number(pair[1]), Number(pair[2])], pm = a < 7 && b <= 12 && !MORNING.test(f) ? 12 : 0, end = b + (b <= a && !pm ? 12 : pm);
+        if (end > a + pm && end <= 24) {
+          out.from = `${String(a + pm).padStart(2, "0")}:00`;
+          out.to = `${String(end).padStart(2, "0")}:00`;
+          spans.push({ kind: "time", start: s.end, end: s.end + pair[0].length });
+          break;
+        }
+      }
+      const m = s.kind === "day" ? /^\s+(?:(?:from|after|around|about|od|okolo|kolem|okolo|cca|asi|od ok\.?)\s+)?(\d{1,2})(?=\s*[?!]?\s*$|\s+\p{L}{2})/u.exec(behind) : null;
       const after = m ? f.slice(s.end + m[0].length) : "", h = m ? Number(m[1]) : 0;
       if (!m || h < 1 || h > 23 || new RegExp(`^\\s*(?:${CURRENCY}|ks|x|kg|g|l|ml|let|lat|lidi|osob|people|dn[iíuy])(?![\\p{L}\\d])`, "u").test(after)) continue;
       const w = words(f);
       if (!w.some((x) => EVENT(x) || EITHER(x) || GO(x)) && !WITH.test(f)) continue;
-      out.from = `${String(h < 8 || (h < 12 && /vecer|kolacj|dinner|cinema|kino|pub|pivo|piwo|drinks/.test(f)) ? h + 12 : h).padStart(2, "0")}:00`;
+      out.from = `${String(h < 8 || (h < 12 && /vecer|night|evening|kolacj|dinner|cinema|kino|pub|pivo|piwo|drinks/.test(f)) ? h + 12 : h).padStart(2, "0")}:00`;
       spans.push({ kind: "time", start: s.end, end: s.end + m[0].length });
       break;
     }
+  }
+  if (out.from) {
+    // "dinner 7:30", "cinema tonight 7:45": which half of the day, where only the minutes were typed.
+    const said = spans.find((s) => s.kind === "time" && /\d[:.]\d{2}/.test(f.slice(s.start, s.end))), text = said ? f.slice(said.start, said.end) : "";
+    const h = Number(out.from.slice(0, 2)), slot = SLOTS.find(([re]) => re.test(f))?.[1] ?? "", late = LATE.test(f) || slot >= "17", early = MORNING.test(f);
+    const english = !langs.some((l) => l !== "en");
+    if (said && h > 0 && h < 12 && !/(?:^|[^\d])0\d[:.]|\d\s*(?:am|pm|a\.m|p\.m|h)(?![\p{L}])/u.test(text) && !early && (late ? h >= 5 || english : english ? h < 8 : slot >= "12" && h < 6)) {
+      const later = (t: string) => (Number(t.slice(0, 2)) < 12 ? `${String(Number(t.slice(0, 2)) + 12).padStart(2, "0")}${t.slice(2)}` : t);
+      out.from = later(out.from);
+      if (out.to) out.to = later(out.to);
+    }
+  }
+  if (!out.date && !out.repeat && !out.from) {
+    const some = monthIn(f, ctx.today);
+    if (some && !spans.some((s) => s.start < some.end && s.end > some.start)) { out.date = some.date; out.within = some.within; spans.push({ kind: "day", start: some.start, end: some.end }); }
   }
   if (!out.date && out.from) {
     out.dayGuessed = true;
@@ -212,6 +276,9 @@ function answersIn(line: string, ctx: DropContext, langs: WordLang[]): { title: 
   let at = from;
   for (const [a, b] of cuts) { parts.push(line.slice(at, a)); at = b; }
   parts.push(line.slice(at));
+  // "5. nebo 6. března", "14 or 21 February": the month is said once and holds for every day before it.
+  const month = new RegExp(String.raw`(?<!\d)\d{1,2}(?:st|nd|rd|th)?\.?\s?((?:${MONTH_NAME})(?![\p{L}\d])|\d{1,2}\.(?!\d))`, "u").exec(fold(parts[parts.length - 1]));
+  if (month) parts.forEach((p, i) => { if (i < parts.length - 1 && /(?<![\d.:])\d{1,2}(?:st|nd|rd|th)?\.?\s*$/.test(p)) parts[i] = `${p.trim().replace(/\.$/, "")}${/^\d/.test(month[1]) ? "." : ""} ${month[1]}`; });
   let lead = "";
   const colon = /^([^:]{2,60}):\s+/u.exec(parts[0]);
   if (colon && !/\d$/.test(colon[1])) { lead = colon[1]; parts[0] = parts[0].slice(colon[0].length); }
@@ -272,10 +339,26 @@ function langsFor(line: string, lang: WordLang): WordLang[] {
 export function readDrop(raw: string, ctx: DropContext): Drop {
   let line = raw.normalize("NFC").replace(/\s+/g, " ").trim();
   // "can someone walk the dog tonight?" is the job, asked nicely.
-  const request = REQUEST.exec(fold(line));
-  if (request && request[0].length < line.length) line = line.slice(request[0].length).replace(/\s*\?$/, "");
-  const f = fold(line);
   const langs = langsFor(line, ctx.lang ?? "en");
+  let invited = false;
+  let request = REQUEST.exec(fold(line));
+  // "můžeš v pátek?" asks about the day; there is no job in it.
+  if (request && !readAll(line.slice(request[0].length), ctx, langs).title) request = null;
+  if (request) line = line.slice(request[0].length).replace(/\s*\?$/, "");
+  // "8ish" is eight.
+  line = line.replace(/(?<![\p{L}\d:.])(?:(?:at|around|about)\s+)?(\d{1,2}(?:[:.]\d{2})?)\s?-?ish(?!\p{L})/iu, "at $1");
+  // "who's up for bowling Saturday?" is the bowling, asked.
+  if (/\?\s*$/.test(line) || ANYONE.test(line)) line = line.replace(ANYONE, "");
+  const invite = INVITE.exec(fold(line));
+  if (invite && invite[0].length < line.length) {
+    const then = line.slice(invite[0].length), r = readAll(then, ctx, langs);
+    if (r.title && (r.date || words(fold(r.title)).some((w) => EVENT(w))) && !answersIn(then, ctx, langs)) { line = then; invited = true; }
+  }
+  // "zaplatit nájem do 15", without the dot nobody types on a phone: a day of the month, not an amount and not an hour.
+  const by = /(?<![\p{L}\d])(?:do|до)\s+(?:[1-9]|[12]\d|3[01])(?=\s*[?!]?$)/u.exec(fold(line));
+  if (by && !/(?<![\p{L}\d])(?:od|z|від|от|з)\s+\d/u.test(fold(line).slice(0, by.index)) && line.slice(0, by.index).trim().split(/\s+/).some((w) => { const x = fold(w); return DO(x) || COST(x) || PAID.test(x) || isInfinitive(w, !langs.some((l) => l !== "en")); }))
+    line = `${line.slice(0, by.index + by[0].length)}.${line.slice(by.index + by[0].length)}`;
+  const f = fold(line);
   const asks = /\?\s*$/.test(line);
   const read = readAll(line, ctx, langs);
   const base = { date: read.date, within: read.within, from: read.from, to: read.to, allDay: read.allDay, repeat: read.repeat, until: read.until };
@@ -302,7 +385,8 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   const after = (m: Money) => { let t = f; for (const s of read.spans) t = t.slice(0, s.start) + " ".repeat(s.end - s.start) + t.slice(s.end); return tidy(t.slice(m.end)); };
   const atEdge = (m: Money) => !after(m) || isPaid || (Number(m.raw.replace(/\s/g, "")) >= 100 && /^(?:za|for|на|за)\s/.test(fold(f.slice(m.end).trim())));
   const counts = (m: Money) => Number(m.raw.replace(/\s/g, "").replace(",", ".")) < 25 && !isPaid && !hasCost;
-  const amount = cents ?? (bare && (isPaid || hasCost || atEdge(bare)) && !(counts(bare) && (isBuyable(read.title, ctx) || hasEvent || rest.length === 1)) ? bare : undefined);
+  // "pick up kids 3" is at three.
+  const amount = cents ?? (bare && !(isDo(0) && counts(bare)) && (isPaid || hasCost || atEdge(bare)) && !(counts(bare) && (isBuyable(read.title, ctx) || hasEvent || rest.length === 1)) ? bare : undefined);
 
   /* ---- a choice ---- */
   if (!amount || (!amount.currency && !isPaid)) {
@@ -319,6 +403,9 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
     const paidBy = person && (person.first || /(?<![\p{L}])(?:paid|zaplatil|platil|zaplacil|placil|заплати)/u.test(f)) && !/(?<![\p{L}])(?:owes?|dluzi|wisi)(?![\p{L}])/u.test(f) ? person : undefined;
     const spans = [...read.spans.filter((s) => s.kind === "day" && !/^['’]s/.test(line.slice(s.end))), amount, ...(paidBy ? [paidBy] : [])].sort((a, b) => a.start - b.start);
     let title = tidy(removeSpans(line, spans));
+    // "pizza platil Petr": who paid is out, the word for it goes too.
+    const beside = paidBy && !paidBy.first ? PAID_BESIDE.exec(fold(title)) : null;
+    if (beside && beside.index > 0) title = tidy(title.slice(0, beside.index));
     const lead = PAID_LEAD.exec(fold(title));
     if (lead) title = tidy(title.slice(lead[0].length)).replace(/^(?:for|off|on|za|na)\s+/iu, "");
     return out("expense", amount.plain || isPaid || hasCost, {
@@ -326,6 +413,8 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
       from: undefined, to: undefined, usual: undefined, within: undefined, repeat: read.repeat,
     });
   }
+
+  if (invited) return out("event", true);
 
   /* ---- a question with no plan in it ---- */
   const ask = ASK.exec(f) ?? (asks ? ASK_ANY.exec(f) : null);
@@ -336,6 +425,14 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
       return out("poll", true, { title: cap(line.replace(/[?!.\s]+$/, "")), answers: [], yesNo: yesNo || undefined, from: undefined, to: undefined, usual: undefined, within: undefined });
     }
   }
+
+  const person = personIn(read.title, ctx.people);
+  const asTask = (sure: boolean) => {
+    // "bins Sam": theirs. "call Sam" and "Sam's homework" name somebody without giving them the job.
+    const give = person && !person.first && person.end >= fold(read.title).length && (!isDo(0) || /^(?:for|pro|dla|для|за|@)/.test(fold(read.title).slice(person.start))) ? person : undefined;
+    return out("task", sure, { title: cap(give ? tidy(read.title.slice(0, give.start)) : read.title), who: give?.id, usual: undefined, within: undefined });
+  };
+  if (DUE.test(f) && !read.from) return asTask(true);
 
   /* ---- things to buy, said so ---- */
   const fetch = FETCH.exec(fold(read.title));
@@ -358,6 +455,7 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   const buy = BUY.exec(fold(read.title) + " ");
   if (buy && buy[0].trim() !== fold(read.title)) {
     const text = read.title.slice(buy[0].length);
+    if (PLACE.test(fold(text))) return out("task", true, { usual: undefined, within: undefined });
     if (!text.split(/\s+/).some((w) => /^(?:tickets?|listky|bilety|bilet|jizdenky)$/.test(fold(w)))) {
       const items = asItems(text);
       return out("shopping", true, { title: items.length === 1 ? items[0] : cap(text), items, usual: undefined });
@@ -368,12 +466,6 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   if (BIRTHDAY.test(f) && !isDo(0) && !rest.some((w) => GIFT(w))) return out("event", true, read.from || PARTY.test(f) ? {} : { allDay: true, usual: undefined });
 
   /* ---- a job ---- */
-  const person = personIn(read.title, ctx.people);
-  const asTask = (sure: boolean) => {
-    // "bins Sam": theirs. "call Sam" and "Sam's homework" name somebody without giving them the job.
-    const give = person && !person.first && person.end >= fold(read.title).length && (!isDo(0) || /^(?:for|pro|dla|для|за|@)/.test(fold(read.title).slice(person.start))) ? person : undefined;
-    return out("task", sure, { title: cap(give ? tidy(read.title.slice(0, give.start)) : read.title), who: give?.id, usual: undefined, within: undefined });
-  };
   const leadVerb = isDo(0) || (/^\s*\p{L}+:\s/u.test(line) && isDo(1)) || (/^(?:please|pls|prosim|prosze|musim|musime|musisz|musimy|muszę|musze|nezapomenout|nezapomen|need|must|have|trzeba|treba|remember|dont|don't)$/.test(rest[0] ?? "") && (isDo(1) || isDo(2)));
   if (leadVerb || (request && !hasEvent)) return asTask(true);
   // "toaletní papír, mýdlo" goes to the shop, "papír" alone goes out.
@@ -384,6 +476,9 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   const goes = rest.some((w) => GO(w));
   const either = rest.some((w) => EITHER(w));
   const social = goes || WITH.test(f);
+  // "voda, chipsy, víno na pátek": things to bring for that day. "pizza a pivo v pátek" is the evening itself.
+  const parts = list(foldKeep(read.title));
+  if (parts.length > 1 && !read.from && !asks && !social && !hasEvent && parts.every((x) => isBuyable(x, ctx)) && parts.some((x) => words(fold(x)).some((w) => GROCERY(w) && !EITHER(w)))) return out("shopping", true, { items: asItems(read.title), usual: undefined });
   if (hasEvent || (either && (read.date || asks || social)) || (goes && rest.length > 1)) return read.repeat && !read.from ? asTask(false) : out("event", true);
   if (read.repeat) return asTask(!!rest.length);
 
