@@ -31,6 +31,19 @@ const shot = async (p, name) => {
 /** What it says, without the marks that keep a time on one line. */
 const says = async (el) => (await el.innerText()).replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
 const until = async (fn, what) => { for (const t = Date.now(); Date.now() - t < 6000; await new Promise((r) => setTimeout(r, 50))) if (await fn()) return ok(true, what); throw new Error('FAIL (timeout): ' + what); };
+/** Yes, and the moment after it in which a second tap does nothing. */
+const lighter = async (p) => { await card(p).getByRole('button', { name: 'Make it lighter' }).click(); await card(p).getByText('Low-battery day').waitFor(); await p.waitForTimeout(700); };
+const inView = (el) => el.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; });
+/** Letters that lie in the strip a quiet second line cuts away at its start (MetaLine). */
+const cut = (p) => p.evaluate(() => [...document.querySelectorAll('.meta-line')].filter((el) => el.offsetParent).flatMap((el) => {
+  const from = el.getBoundingClientRect().left + 0.85 * parseFloat(getComputedStyle(el).fontSize), walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), bad = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement.closest('.meta-dot')) continue;
+    const range = document.createRange(); range.selectNodeContents(n);
+    if ([...range.getClientRects()].some((r) => r.width > 1 && r.left < from - 1)) bad.push(n.data.slice(0, 40));
+  }
+  return bad;
+}));
 const pill = (p) => p.getByTestId('low-battery'), card = (p) => p.getByTestId('low-card');
 
 async function open(b, opts, lang) {
@@ -101,15 +114,14 @@ async function mine(b) {
 
   // Yes to all of it, a reload in between, and one Undo.
   await pill(p).click();
-  await card(p).getByRole('button', { name: 'Make it lighter' }).click();
-  await card(p).getByText('Low-battery day').waitFor();
+  await lighter(p);
   let s = await store(p);
   ok(JSON.stringify(due(s)) === JSON.stringify({ l0: '2027-03-12', l1: '2027-03-12', l2: '2027-03-12', l3: '2027-03-10' }), 'yes: the three tasks are on Friday, the rent is still today');
   ok(dinner(s).start === at(10, '19:00') && dinner(s).end === at(10, '22:00'), 'dinner stands as it was');
   const q = s.asks.at(-1);
   ok(s.asks.length === 1 && q.items[0] === 'l-e' && q.start === at(10, '19:00') && q.end === at(10, '19:30') && q.why === 'low_battery', 'Jamie is asked about 30 minutes of it, with the reason');
   ok(s.availability.some((a) => a.memberId === 'me' && a.status === 'busy' && a.start === at(11, '06:30') && a.end === at(11, '13:30')), 'my sleep is marked busy');
-  ok(/3 tasks moved[\s\S]*Dinner at ours[\s\S]*Waiting for Jamie[\s\S]*Your sleep is kept free/.test(await says(card(p))), 'the card says what became of it');
+  ok(/3 tasks moved[\s\S]*Fri 12 Mar[\s\S]*Vacuum the living room[\s\S]*Dinner at ours[\s\S]*Waiting for Jamie[\s\S]*Your sleep is kept free/.test(await says(card(p))), 'the card says what became of it');
   ok(/Moved isn’t missed, and your streaks stay/.test(await says(card(p))), 'and that moved isn’t missed');
   await shot(p, 'done');
   await p.reload();
@@ -131,8 +143,7 @@ async function mine(b) {
   await shot(p, 'choose');
   await row('Keep my sleep free').click();
   await row('Tell Jamie why').click();
-  await card(p).getByRole('button', { name: 'Make it lighter' }).click();
-  await card(p).getByText('Low-battery day').waitFor();
+  await lighter(p);
   s = await store(p);
   ok(due(s).l0 === '2027-03-13' && due(s).l1 === '2027-03-13' && due(s).l2 === '2027-03-10', 'only the two tasks moved, to Saturday');
   ok(s.asks.at(-1).start === at(12, '19:00') && !s.asks.at(-1).why, 'Jamie is asked about Friday, without the reason');
@@ -157,6 +168,7 @@ async function mine(b) {
   for (const name of [/tasks can wait/, 'Dinner at ours', 'Keep my sleep free']) await row(name).click();
   await card(p).getByRole('button', { name: 'Take it easy' }).click();
   await card(p).getByText('Rest well. Your streaks stay.').waitFor();
+  await p.waitForTimeout(700);
   ok(due(await store(p)).l0 === '2027-03-10', 'nothing ticked: nothing moves, and the day counts as low battery all the same');
   await press('Undo');
 
@@ -182,6 +194,7 @@ async function theirs(b) {
   };
   await askMe();
   const q = p.getByTestId('asked-card'), text = await says(q);
+  ok(/Jamie suggests a shorter version/.test(text), 'Jamie suggests a shorter version, not another time');
   ok(/Jamie has a low battery today and still wants this time together\./.test(text), 'the question says why, in a warm voice');
   ok(/19:00–19:30/.test(text) && /Instead of Wed 10 Mar · 19:00–22:00/.test(text) && /Does the short version work for you\?/.test(text), 'and what would change');
   ok(dinner(await store(p)).end === at(10, '22:00'), 'nothing has changed before my answer');
@@ -201,6 +214,66 @@ async function theirs(b) {
   await ctx.close();
 }
 
+/** A long list on a small phone: every tap hits what it was meant for, and the answer is where I look. */
+async function many(b) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } });
+  await seed(p);
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), t = s.tasks.find((x) => x.id === 'l0');
+    for (let i = 4; i < 9; i++) s.tasks.push({ ...t, id: `l${i}`, title: `Sort shelf ${i}` });
+    s.tasks.push({ ...t, id: 'l9', title: 'Take antibiotics' });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
+  await pill(p).click();
+  await card(p).getByRole('checkbox', { name: '8 tasks can wait' }).waitFor();
+  ok(!/antibiotics/.test(await says(card(p))) && /Sort shelf 8/.test(await says(card(p))), 'every task that would go is named; the medicine stays');
+  const more = card(p).getByRole('button', { name: 'Choose for Dinner at ours' });
+  await card(p).getByRole('button', { name: 'Choose the tasks and the day' }).click();
+  await card(p).getByRole('button', { name: /^Show \d+ more$/ }).focus();
+  await p.keyboard.press('Enter');
+  await until(() => p.evaluate(() => document.activeElement?.type === 'checkbox' && [...document.querySelectorAll('.low-choose input[type=checkbox]')].indexOf(document.activeElement) === 5), '"Show more": the keyboard goes on with the first task it brought');
+  await more.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(500);
+  const y = (await more.boundingBox()).y;
+  await more.click();
+  await card(p).getByRole('radio', { name: 'Another day' }).waitFor();
+  await p.waitForTimeout(500);
+  ok(Math.abs((await more.boundingBox()).y - y) < 2, 'a second row opens where I tapped, and the list above stays open');
+  await card(p).getByRole('radio', { name: 'Another day' }).click();
+  await card(p).getByRole('button', { name: 'Make it lighter' }).dblclick({ delay: 40 });
+  await card(p).getByText('Low-battery day').waitFor();
+  await p.waitForTimeout(1200);
+  ok(await card(p).getAttribute('data-phase') === 'done' && new URL(p.url()).pathname === '/app', 'a double tap on yes is one yes: no Undo, no link');
+  ok(await inView(card(p).getByText('Low-battery day')), 'what became of it is in view');
+  await shot(p, 'many-done');
+
+  // They said yes to Friday, and it is late: what can't be asked any more isn't undone.
+  const answer = (to, by) => p.evaluate(([w, a]) => {
+    const x = JSON.parse(localStorage.getItem('wcw-data-v1')), e = x.events.find((y) => y.id === 'l-e'), k = x.asks.find((y) => y.start);
+    if (a === 'yes') { e.start = k.start; e.end = k.end; }
+    k.answers = { 'demo-jamie': a };
+    if (w) x.asks.push({ id: 'counter', spaceId: e.spaceId, kind: 'event', items: ['l-e'], by: 'demo-jamie', at: Date.now(), start: w[0], end: w[1] });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(x));
+  }, [to, by]);
+  await answer([at(13, '18:00'), at(13, '21:00')], 'change');
+  await p.reload();
+  await until(async () => /Jamie: change · Wed 10 Mar · 19:00–22:00/.test((await says(card(p))).replace(/\n/g, '')), 'Jamie would rather another time: dinner still stands where it was');
+  ok(/Jamie suggests another time[\s\S]*Sat 13 Mar · 18:00–21:00/.test(await says(p.getByTestId('asked-card'))), 'and that time is mine to say yes to');
+  await answer(undefined, 'yes');
+  await p.clock.setFixedTime(new Date('2027-03-10T22:30:00+01:00'));
+  await p.reload();
+  await card(p).getByRole('button', { name: 'Undo' }).click();
+  await pill(p).waitFor();
+  await until(async () => /This stays: Dinner at ours, Fri 12 Mar 19:00–22:00/.test(await says(p.locator('body'))), 'Undo at half past ten says that dinner stays on Friday');
+  const s = await store(p);
+  ok(dinner(s).start === at(12, '19:00') && due(s).l0 === '2027-03-10', 'and the tasks are back');
+  await p.waitForTimeout(700);
+  ok(await inView(pill(p)), 'the button is in view again');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
 /** Nothing on, and less motion wanted. */
 async function light(b) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
@@ -212,6 +285,7 @@ async function light(b) {
   await shot(p, 'light-day');
   await card(p).getByRole('button', { name: 'Take it easy' }).click();
   await card(p).getByRole('button', { name: 'Tell someone' }).waitFor();
+  await p.waitForTimeout(700);
   ok(/Rest well\. Your streaks stay\./.test(await says(card(p))), 'and it wishes a good rest; somebody can be told in the chat');
   await p.clock.setFixedTime(new Date('2027-03-11T04:59:00+01:00'));
   await p.reload();
@@ -233,6 +307,7 @@ async function fits(b, lang, width = 320) {
     await p.waitForTimeout(500);
     await shot(p, `${lang}-${width}-${what.replace(/ /g, '-')}`);
     const c = await p.evaluate(() => [...document.querySelectorAll('[data-testid="low-card"] button, [data-testid="low-card"] label, [data-testid="low-card"] .astryx-text, [data-testid="low-battery"]')].filter((el) => el.offsetParent && !el.closest('.chip-strip') && [el, ...el.querySelectorAll('*')].some((x) => x.clientWidth > 1 && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible')).map((el) => el.innerText.slice(0, 40)));
+    c.push(...await cut(p));
     ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: ${what} fits ${width} px ${c.join(' | ')}`);
   };
   await check('the button');
@@ -246,6 +321,14 @@ async function fits(b, lang, width = 320) {
   await card(p).locator('.astryx-button').filter({ hasNot: p.locator('svg') }).nth(-2).click();
   await p.locator('[data-testid="low-card"][data-phase="done"]').waitFor();
   await check('what became of it');
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    s.asks.find((a) => a.start).answers = { 'demo-jamie': 'no' };
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
+  await card(p).waitFor();
+  await check('a no');
   ok(!errors.length, `${lang}: no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }
@@ -253,10 +336,11 @@ async function fits(b, lang, width = 320) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   if (process.env.LOW_OFF) await off(b);
-  else if (process.env.LOW_ONLY === 'mine') await mine(b);
-  else if (process.env.LOW_ONLY === 'fits') await Promise.all([fits(b, 'cs'), fits(b, 'pl')]);
+  else if (process.env.LOW_ONLY === 'mine') await Promise.all([mine(b), theirs(b), many(b), light(b)]);
+  else if (process.env.LOW_ONLY === 'fits') for (const w of [320, 360]) { await Promise.all([fits(b, 'cs', w), fits(b, 'pl', w)]); await Promise.all([fits(b, 'uk', w), fits(b, 'bg', w)]); }
   else {
-    await Promise.all([mine(b), theirs(b), light(b)]);
+    await Promise.all([mine(b), theirs(b)]);
+    await Promise.all([many(b), light(b)]);
     await Promise.all([fits(b, 'cs'), fits(b, 'pl'), fits(b, 'uk')]);
     await Promise.all([fits(b, 'bg'), fits(b, 'pl', 390), fits(b, 'uk', 390)]);
   }

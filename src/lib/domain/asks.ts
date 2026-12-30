@@ -4,7 +4,8 @@
  *
  * Where an answer lives: a plan's yes and no are its "who's in" answers, a poll's yes is a vote; the rest is on the ask.
  * An ask with a time of its own (`start`, `end`) offers a plan another time. The plan moves only when the person who
- * asked first says yes to that. Everybody answers for themselves alone (WCW-256).
+ * asked first says yes to that; with nobody like that, when everybody asked has said yes (WCW-260). Everybody answers for
+ * themselves alone (WCW-256).
  *
  * Pure: no framework, no clock of its own (pass `now`).
  */
@@ -84,11 +85,19 @@ export const offers = (s: AskState, eventId: string) => s.asks.filter((a) => a.k
 const isAt = (e: EventLike, a: Ask) => a.start === e.start && a.end === e.end;
 /** Offered, and still a time the plan could move to: each person's newest, not yet the plan's own. */
 const standing = (s: AskState, e: EventLike, now: number) => offers(s, e.id).filter((o, i, all) => all.findIndex((x) => x.by === o.by) === i && !isAt(e, o) && o.start! > now && now - o.at <= ASK_DAYS * DAY);
-/** Offers the plan's maker still has to answer, newest first. Whatever they said closes one: a yes moved the plan there. */
-export const openOffers = (s: AskState, e: EventLike, now: number): Ask[] => {
+/** Who can be asked in a space: everybody in it who can answer, but whoever asks. */
+const othersOf = (space: AskState["spaces"][number] | undefined, by: string, canJoin: boolean) => (space?.members ?? []).map((m) => m.id).filter((id) => id !== by && canAnswer(space!, id, canJoin));
+/** Everybody who decides about an offer has said yes to it. */
+const allSaidYes = (s: AskState, o: Ask, canJoin: boolean) => {
+  const asked = whoDecides(s, o.items[0], o.by, othersOf(byId(s.spaces, o.spaceId), o.by, canJoin));
+  return Object.keys(o.answers ?? {}).length > 0 && asked.every((id) => o.answers?.[id] === "yes");
+};
+/** Offers still to be answered, newest first. The last yes closes one (it moved the plan there), and so does any other word. */
+export const openOffers = (s: AskState, e: EventLike, now: number, canJoin: boolean): Ask[] => {
+  const words = (o: Ask) => Object.values(o.answers ?? {}), taken = (o: Ask) => words(o).includes("change") || allSaidYes(s, o, canJoin);
   // One of them was taken: everybody is being asked afresh, so a time offered before it isn't a question any more.
-  const settled = Math.max(0, ...offers(s, e.id).filter((o) => Object.values(o.answers ?? {}).some((a) => a !== "no")).map((o) => o.at));
-  return standing(s, e, now).filter((o) => o.at > settled && !Object.keys(o.answers ?? {}).length);
+  const settled = Math.max(0, ...offers(s, e.id).filter(taken).map((o) => o.at));
+  return standing(s, e, now).filter((o) => o.at > settled && words(o).every((a) => a === "yes") && !taken(o));
 };
 /**
  * Plans with who offered the very time they have now among those going: the offer was that person's own yes. So who's in and
@@ -106,6 +115,9 @@ export const takenOffers = (s: AskState, now: number): Ask[] => s.asks.filter((a
   return !!e && isAt(e, a) && e.end > now && !e.rsvp?.[ME];
 });
 
+/** I asked about the plan first, so another time I say is where it goes. */
+export const isMyPlan = (s: Pick<AskState, "asks">, eventId: string) => firstAsk(s, eventId)?.by === ME;
+
 /** Who says yes to another time for a plan: whoever asked about it first, else everybody (`others`). */
 export function whoDecides(s: Pick<AskState, "asks">, eventId: string, by: string, others: string[]): string[] {
   const maker = firstAsk(s, eventId)?.by;
@@ -116,7 +128,7 @@ export function whoDecides(s: Pick<AskState, "asks">, eventId: string, by: strin
 export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): AskView | undefined {
   const space = byId(s.spaces, ask.spaceId);
   if (!space) return undefined;
-  const others = space.members.map((m) => m.id).filter((id) => id !== ask.by && canAnswer(space, id, canJoin));
+  const others = othersOf(space, ask.by, canJoin);
   const here = <T extends { spaceId: string }>(x: T | undefined) => (x && x.spaceId === ask.spaceId ? x : undefined);
   const own = { ...(ask.answers ?? {}) } as Record<string, Said>;
   const old = now - ask.at > ASK_DAYS * DAY;
@@ -130,10 +142,10 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
       if (!e) return undefined;
       if (ask.start) {
         const asked = whoDecides(s, e.id, ask.by, others);
-        // A no stays: whoever offered it reads it there.
-        return make({ titles: [e.title], asked, said: own, over: !standing(s, e, now).includes(ask) || Object.values(own).includes("yes"), when: ask.start });
+        // A no stays: whoever offered it reads it there. It needs everybody's yes, so any other word settles it.
+        return make({ titles: [e.title], asked, said: own, over: !standing(s, e, now).includes(ask) || allSaidYes(s, ask, canJoin), settled: Object.values(own).some((a) => a !== "yes"), when: ask.start });
       }
-      const open = new Set(openOffers(s, e, now).map((o) => o.by)), said: Record<string, Said> = {};
+      const open = new Set(openOffers(s, e, now, canJoin).map((o) => o.by)), said: Record<string, Said> = {};
       for (const id of others) {
         const a = e.rsvp?.[id];
         if (a) said[id] = a === "going" ? "yes" : a;

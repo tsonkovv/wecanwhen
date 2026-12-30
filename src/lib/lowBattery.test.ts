@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
 import { sayChange, sayNo, sayYes } from "./askAnswer";
-import { viewOf } from "./domain/asks";
-import { canWait, lighterDay, makeLighter, planWord, putBack, suggested } from "./lowBattery";
+import { viewOf, waitingForMe } from "./domain/asks";
+import { canWait, lighterDay, makeLighter, planWord, putBack, settleYes, suggested } from "./lowBattery";
 import { emptyState, getState, replaceState, type AvailabilityEntry, type CalEvent, type Space, type State, type Task } from "./store";
 
 const HOME = "home", MINE = "mine", H = 3_600_000, WED = "2026-12-30", THU = "2026-12-31", FRI = "2027-01-01", SAT = "2027-01-02";
@@ -33,6 +33,19 @@ describe("a lighter day (WCW-260)", () => {
       for (const t of [task("Vacuum"), task("Fix the shelf", { kind: "home" } as Partial<Task>), task("Vacuum", { repeat: { every: "week", interval: 1, start: WED } }), task("Paint the fence"), task("Umýt okna"), task("Umyć okna"), task("Помити вікна"), task("Измий прозорците")]) expect([t.title, canWait(t)]).toEqual([t.title, true]);
     });
 
+    it("care for a child, an animal or my health is for today, and so is what says so itself", () => {
+      const stays = [
+        "Pick up Mia from kindergarten", "Collect the kids from school", "Give Tom his antibiotics", "Insulin", "Feed the cat", "Walk the dog", "Pick up prescription", "Renew parking permit (last day)", "Pack for tomorrow’s flight", "Cook dinner", "Buy food for tonight", "Put out the recycling", "Call grandma today", "Nappies",
+        "Vyzvednout děti ze školky", "Vyzvednout Miu ze školy", "Vzít prášky", "Antibiotika", "Nakrmit kočku", "Vyvenčit psa", "Zavolat babičce dnes", "Uvařit večeři", "Koupit dárek k narozeninám",
+        "Odebrać dziecko z przedszkola", "Odebrać dzieci ze szkoły", "Wziąć antybiotyk", "Nakarmić kota", "Wyprowadzić psa", "Ugotować obiad", "Zadzwonić dzisiaj do babci",
+        "Забрати дітей зі школи", "Забрати дитину з садочка", "Випити антибіотик", "Погодувати кота", "Вигуляти собаку", "Приготувати вечерю", "Подзвонити бабусі сьогодні",
+        "Вземи детето от градината", "Вземи децата от училище", "Вземи антибиотика", "Нахрани котката", "Разходи кучето", "Сготви вечеря", "Обади се на баба днес",
+      ];
+      expect(stays.filter((t) => canWait(task(t)))).toEqual([]);
+      const waits = ["Clean the bathroom", "Pick up the dry cleaning", "Return the parcel", "Iron the shirts", "Wash the car", "Water the plants", "Vyzvednout balík", "Vyžehlit košile", "Umýt auto", "Zalít kytky", "Posprzątać łazienkę", "Odebrać paczkę", "Podlać kwiaty", "Прибрати ванну", "Забрати посилку", "Полити квіти", "Изчисти банята", "Вземи пратката", "Полей цветята"];
+      expect(waits.filter((t) => !canWait(task(t)))).toEqual([]);
+    });
+
     it("the day they go to: the first one without a shift and not full", () => {
       start({ tasks: [task("Vacuum")] });
       expect(look().to).toBe(THU);
@@ -43,6 +56,11 @@ describe("a lighter day (WCW-260)", () => {
       // The day after a night shift is for sleep.
       start({ tasks: [task("Vacuum")], availability: [said("me", WED, "22:00", "06:00", "busy")] });
       expect(look().to).toBe(FRI);
+      // A day full of plans is no quieter one.
+      start({ tasks: [task("Vacuum")], events: [plan("Moving day", THU, "08:00", "12:00"), plan("Lunch", THU, "12:30", "15:00")] });
+      expect(look().to).toBe(FRI);
+      start({ tasks: [task("Vacuum")], events: [plan("Moving day", THU, "08:00", "12:00", { rsvp: { me: "no" } }), plan("Lunch", THU, "12:30", "15:00")] });
+      expect(look().to).toBe(THU);
       // A shift every day: tomorrow it is.
       start({ tasks: [task("Vacuum")], availability: Array.from({ length: 8 }, (_, i) => said("me", addDays(WED, i), "07:00", "19:00", "busy")) });
       expect(look().to).toBe(THU);
@@ -98,6 +116,46 @@ describe("a lighter day (WCW-260)", () => {
       expect([p.asks, p.choice, at(p.short), at(p.later)]).toEqual([[], "keep", `${WED} 18:00-18:30`, `${THU} 18:00-19:30`]);
     });
 
+    it("my own plan goes only to hours that are mine: not into a shift, a to-do with an hour or the time it has", () => {
+      const yoga = plan("Yoga", THU, "11:00", "12:00", { spaceId: MINE }), night = said("me", WED, "22:00", "06:00", "busy", MINE);
+      start({ events: [yoga], availability: [night] });
+      expect([look().to, at(look().plans[0].later), look().plans[0].choice]).toEqual([FRI, `${FRI} 11:00-12:00`, "later"]);
+      start({ events: [yoga], availability: [night, said("me", FRI, "10:00", "13:00", "busy")] });
+      expect(look().plans).toEqual([]);
+      start({ events: [yoga], availability: [night], tasks: [task("Dentist", { due: FRI, time: "11:00", assignee: "me" } as Partial<Task>)] });
+      expect(look().plans).toEqual([]);
+      // Half past midnight belongs to tonight, and tomorrow at that hour is this very time.
+      start({ events: [plan("Night train", THU, "00:30", "02:00", { spaceId: MINE })] });
+      expect(at(look().plans[0].later)).toBe("none");
+    });
+
+    it("a plan of many in my sleep stays too, unless I say so", () => {
+      const crowd: Space = { ...home, id: "crowd", kind: "friends", members: [...home.members, { id: "ida", name: "Ida", account: true }] };
+      start({ spaces: [crowd], events: [plan("Brunch", THU, "11:00", "13:00", { spaceId: "crowd" })], availability: [said("me", WED, "22:00", "06:00", "busy", "crowd"), ...["me", "tom", "ida"].map((m) => said(m, SAT, "10:00", "15:00", "free", "crowd"))] });
+      expect([at(look().plans[0].later), look().plans[0].choice]).toEqual([`${SAT} 11:00-13:00`, "keep"]);
+    });
+
+    it("what Tom asks me about already is answered there, not here", () => {
+      const e = plan("Dinner", WED, "19:00", "22:00", { id: "din" });
+      start({ events: [e], asks: [{ id: "q", spaceId: HOME, kind: "event", items: ["din"], by: "tom", at: NOW - H, start: e.start, end: e.start + H / 2, why: "low_battery" }] });
+      expect(look().plans).toEqual([]);
+      start({ events: [e], asks: [{ id: "q", spaceId: HOME, kind: "event", items: ["din"], by: "tom", at: NOW - H, start: e.start, end: e.start + H / 2, answers: { me: "no" } }] });
+      expect(look().plans).toHaveLength(1);
+    });
+
+    it("a plan that is on already is named, and the day isn’t called light", () => {
+      start({ events: [plan("Dinner", WED, "19:00", "22:00")], availability: both(FRI, "17:00", "23:00") });
+      const l = look(atLocal(WED, "19:05"));
+      expect([l.plans, l.running]).toEqual([[], { title: "Dinner", end: atLocal(WED, "22:00") }]);
+      expect(look(atLocal(WED, "18:55")).running).toBeUndefined();
+    });
+
+    it("a plan in my sleep that has nowhere to go is named beside it", () => {
+      start({ events: [plan("Vet for Rex", THU, "10:00", "10:30", { id: "vet" })], availability: [said("me", WED, "22:00", "06:00", "busy")] });
+      expect(look().plans).toEqual([]);
+      expect(look().sleep?.over).toEqual([{ id: "vet", title: "Vet for Rex", start: atLocal(THU, "10:00") }]);
+    });
+
     it("a name nobody has joined as can’t be asked", () => {
       start({ spaces: [{ ...home, members: [home.members[0], { id: "tom", name: "Tom" }] }], events: [plan("Dinner", WED, "19:00", "21:00")] });
       expect([look().plans[0].asks, look().plans[0].choice]).toEqual([[], "keep"]);
@@ -125,6 +183,14 @@ describe("a lighter day (WCW-260)", () => {
       const l = look();
       expect([at(l.plans[0].later), l.plans[0].choice]).toEqual([`${SAT} 11:00-12:30`, "later"]);
       expect(l.tasks.map((t) => [t.title, t.waits])).toEqual([["Collect the parcel", true], ["Vet", false]]);
+    });
+
+    it("a busy evening has a next time together too, also a shorter one", () => {
+      start({ events: [plan("Dinner", WED, "19:00", "22:00")], availability: both(SAT, "16:00", "18:00") });
+      expect([at(look().plans[0].later), at(look().next)]).toEqual(["none", `${SAT} 16:00-18:00`]);
+      // Another day for the plan itself is that time.
+      start({ events: [plan("Dinner", WED, "19:00", "22:00")], availability: both(FRI, "17:00", "23:00") });
+      expect([at(look().plans[0].later), at(look().next)]).toEqual([`${FRI} 19:00-22:00`, `${FRI} 19:00-22:00`]);
     });
 
     it("no plan tonight: the next time together, from tomorrow on", () => {
@@ -160,7 +226,7 @@ describe("a lighter day (WCW-260)", () => {
       const [vac, rent, wk] = getState().tasks;
       expect([vac.due, rent.due, wk.due]).toEqual([l.to, WED, WED]);
       expect(vac).toMatchObject({ title: "Vacuum", note: "Under the bed too", assignee: "me", editedBy: "me" });
-      expect(d.tasks).toEqual([{ id: "vac", from: WED, to: l.to }]);
+      expect(d.tasks).toEqual([{ id: "vac", from: WED, to: l.to, who: "me" }]);
     });
 
     it("asks about the plan and leaves it where it is", () => {
@@ -183,7 +249,7 @@ describe("a lighter day (WCW-260)", () => {
 
     it("one tap puts all of it back before anybody has answered", () => {
       const d = go();
-      putBack(d);
+      putBack(d, NOW);
       expect(plain(getState())).toEqual(plain(was));
       expect(getState().activity).toEqual(was.activity);
     });
@@ -195,7 +261,7 @@ describe("a lighter day (WCW-260)", () => {
       yesFromTom();
       expect(at(event())).toBe(`${WED} 19:00-19:30`);
       expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "yes", by: "tom" });
-      putBack(d);
+      putBack(d, NOW);
       expect(at(event())).toBe(`${WED} 19:00-22:00`);
       const [ask] = getState().asks;
       expect(getState().asks).toHaveLength(1);
@@ -207,17 +273,48 @@ describe("a lighter day (WCW-260)", () => {
       const d = go();
       noFromTom();
       expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "no", by: "tom" });
-      putBack(d);
+      putBack(d, NOW);
       expect(plain(getState())).toEqual(plain(was));
     });
 
     it("Tom moves it somewhere else: his time stands, also after Undo", () => {
       const d = go();
       changeFromTom({ start: atLocal(SAT, "19:00"), end: atLocal(SAT, "21:00") });
+      // It is a question back to me; dinner stands until I say yes, and then it is his time.
+      expect(at(event())).toBe(`${WED} 19:00-22:00`);
       expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "change", by: "tom" });
-      putBack(d);
+      const [q] = waitingForMe(getState(), NOW, true);
+      expect(q.ask).toMatchObject({ by: "tom", start: atLocal(SAT, "19:00") });
+      sayYes(getState(), q);
       expect(at(event())).toBe(`${SAT} 19:00-21:00`);
-      expect(getState().asks).toEqual([]);
+      expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "moved" });
+      expect(putBack(d, NOW).map((e) => e.id)).toEqual(["din"]);
+      expect(at(event())).toBe(`${SAT} 19:00-21:00`);
+    });
+
+    it("once its old time has begun a plan stays where we agreed it is; the rest goes back", () => {
+      for (const [plans, there] of [[{ din: "short" }, `${WED} 19:00-19:30`], [{ din: "later" }, `${FRI} 19:00-22:00`]] as const) {
+        replaceState(was);
+        const d = go({ plans });
+        yesFromTom();
+        expect(putBack(d, atLocal(WED, "20:30")).map((e) => e.id)).toEqual(["din"]);
+        expect(at(event())).toBe(there);
+        expect(getState().tasks[0].due).toBe(WED);
+        expect(getState().asks.every((a) => !!a.start === false)).toBe(true);
+      }
+    });
+
+    it("says nothing of a plan that is back where it was", () => {
+      const d = go();
+      expect(putBack(d, NOW)).toEqual([]);
+    });
+
+    it("a task somebody has taken on since is theirs", () => {
+      const s0 = start({ tasks: [task("Water the plants", { id: "pl" })] }), l = look(), d = makeLighter(l, suggested(l), NOW);
+      void s0;
+      replaceState({ ...getState(), tasks: [{ ...getState().tasks[0], assignee: "tom" }] });
+      putBack(d, NOW);
+      expect(getState().tasks[0]).toMatchObject({ due: l.to, assignee: "tom" });
     });
 
     it("leaves alone what somebody changed since: a task done, moved or gone", () => {
@@ -225,7 +322,7 @@ describe("a lighter day (WCW-260)", () => {
       const [vac, rent, wk] = getState().tasks;
       replaceState({ ...getState(), tasks: [{ ...vac, done: true }, { ...rent, due: SAT }] });
       void wk;
-      putBack(d);
+      putBack(d, NOW);
       expect(getState().tasks.map((t) => [t.id, t.due, t.done])).toEqual([["vac", l.to, true], ["rent", SAT, false]]);
     });
 
@@ -248,8 +345,35 @@ describe("a lighter day (WCW-260)", () => {
     const l = look(), d = makeLighter(l, { ...suggested(l), plans: { gym: "short" } }, NOW);
     expect(at(getState().events[0])).toBe(`${WED} 18:00-18:30`);
     expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "done" });
-    putBack(d);
+    putBack(d, NOW);
     expect(plain(getState())).toEqual(plain(was));
+  });
+
+  describe("a plan of three that I ask about", () => {
+    const crowd: Space = { ...home, id: "crowd", kind: "friends", members: [...home.members, { id: "ida", name: "Ida", account: true }] };
+    const word = (d: ReturnType<typeof makeLighter>) => planWord(getState(), d.plans[0], NOW);
+    const says = (answers: Record<string, "yes" | "no" | "change">) => replaceState({ ...getState(), asks: getState().asks.map((a) => ({ ...a, answers })) });
+    let d: ReturnType<typeof makeLighter>;
+    beforeEach(() => {
+      start({ spaces: [crowd], events: [plan("Cinema", WED, "19:00", "22:00", { id: "cin", spaceId: "crowd" })] });
+      const l = look();
+      d = makeLighter(l, { ...suggested(l), plans: { cin: "short" } }, NOW);
+    });
+    it("waits for all of them, and one no settles it", () => {
+      says({ tom: "yes" });
+      expect(word(d)).toEqual({ is: "waiting" });
+      expect(settleYes(getState(), d, NOW, true)).toBe(false);
+      says({ tom: "yes", ida: "no" });
+      expect(word(d)).toEqual({ is: "no", by: "ida" });
+    });
+    it("two yeses that crossed on the way: my phone moves it, once", () => {
+      says({ tom: "yes", ida: "yes" });
+      expect(settleYes(getState(), d, NOW, true)).toBe(true);
+      expect(at(getState().events[0])).toBe(`${WED} 19:00-19:30`);
+      expect(word(d)).toEqual({ is: "yes" });
+      replaceState({ ...getState(), events: [{ ...getState().events[0], end: atLocal(WED, "22:00") }] });
+      expect(settleYes(getState(), d, NOW, true)).toBe(false);
+    });
   });
 
   it("asked once tonight, it doesn’t offer the same plan again", () => {

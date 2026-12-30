@@ -100,7 +100,7 @@ describe("another time for a plan", () => {
 
   it("taken: the plan is at that time, and whoever offered it is in", () => {
     const moved = { ...s, events: [pizza({ start: theirs.start, end: theirs.end, rsvp: { me: "going" } })] };
-    expect(openOffers(moved, moved.events[0], NOW)).toEqual([]);
+    expect(openOffers(moved, moved.events[0], NOW, true)).toEqual([]);
     expect(waiting(moved)).toEqual([]);
     expect(askedByMe(moved, NOW, true)[0].said).toEqual({ [TOM]: "yes" });
   });
@@ -112,10 +112,10 @@ describe("another time for a plan", () => {
   });
 
   it("a time that has passed is no offer any more, and neither is one nobody answered for two weeks", () => {
-    expect(openOffers(s, s.events[0], theirs.start! + 1)).toEqual([]);
+    expect(openOffers(s, s.events[0], theirs.start! + 1, true)).toEqual([]);
     const far = { ...theirs, start: NOW + 40 * DAY, end: NOW + 40 * DAY + 2 * H };
-    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 13 * DAY)).toHaveLength(1);
-    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 15 * DAY)).toEqual([]);
+    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 13 * DAY, true)).toHaveLength(1);
+    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 15 * DAY, true)).toEqual([]);
   });
 
   it("taken, and then the plan moves once more: that offer is answered, the new time is the question", () => {
@@ -138,8 +138,8 @@ describe("another time for a plan", () => {
     const taken = answered(theirs, ALEX, "yes"), at = { start: theirs.start, end: theirs.end }, third = { start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H };
     const kais = (when: number) => ask({ id: "kais", by: KAI, at: when, ...third });
     const e = pizza({ ...at, rsvp: { me: "going" } });
-    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at - 1)] }, e, NOW)).toEqual([]);
-    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at + 1)] }, e, NOW).map((a) => a.id)).toEqual(["kais"]);
+    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at - 1)] }, e, NOW, true)).toEqual([]);
+    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at + 1)] }, e, NOW, true).map((a) => a.id)).toEqual(["kais"]);
   });
 
   it("who offered the time the plan has now is going, on every phone; my own answer only my phone writes down", () => {
@@ -152,12 +152,47 @@ describe("another time for a plan", () => {
 
   it("somebody's newer time stands in for their older one", () => {
     const newer = { ...theirs, id: "newer", at: NOW, start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H };
-    expect(openOffers({ ...s, asks: [mine, theirs, newer] }, s.events[0], NOW).map((a) => a.id)).toEqual(["newer"]);
+    expect(openOffers({ ...s, asks: [mine, theirs, newer] }, s.events[0], NOW, true).map((a) => a.id)).toEqual(["newer"]);
   });
 
   it("mine was refused: I can see that", () => {
     const own = { ...theirs, by: ALEX }, his = { ...mine, by: TOM }, said = { ...s, asks: [his, { ...own, answers: { [TOM]: "no" as const } }] };
     expect(askedByMe(said, NOW, true)).toMatchObject([{ ask: { id: "offer" }, said: { [TOM]: "no" }, waiting: [] }]);
+  });
+});
+
+describe("another time when several people decide (WCW-260)", () => {
+  // Nobody asked about the plan first, so it is everybody's: Tom offers another time, Kai and I answer.
+  const spaces = [{ id: HOME, kind: "friends", members: [someone(ALEX, "Alex"), someone(TOM, "Tom"), someone(KAI, "Kai")] }];
+  const offer = (over: Partial<Ask> = {}) => ask({ id: "offer", start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H, ...over });
+  const s = (over: Partial<Ask> = {}, e = pizza()) => state({ spaces, events: [e], asks: [offer(over)] });
+
+  it("one yes isn’t everybody’s: it stays a question for the rest", () => {
+    const one = s({ answers: { [KAI]: "yes" } });
+    expect(waiting(one)).toEqual(["offer"]);
+    expect(viewOf(one, one.asks[0], NOW, true)).toMatchObject({ over: false, waiting: [ALEX], said: { [KAI]: "yes" } });
+    expect(openOffers(one, one.events[0], NOW, true).map((a) => a.id)).toEqual(["offer"]);
+  });
+
+  it("one no settles it, and so does another time", () => {
+    for (const a of ["no", "change"] as const) {
+      const one = s({ answers: { [KAI]: a } });
+      expect(waiting(one)).toEqual([]);
+      expect(viewOf(one, one.asks[0], NOW, true)).toMatchObject({ over: false, waiting: [] });
+      expect(openOffers(one, one.events[0], NOW, true)).toEqual([]);
+    }
+  });
+
+  it("everybody’s yes is one", () => {
+    const all = s({ answers: { [KAI]: "yes", [ALEX]: "yes" } });
+    expect(viewOf(all, all.asks[0], NOW, true)).toMatchObject({ over: true, waiting: [] });
+    expect(openOffers(all, all.events[0], NOW, true)).toEqual([]);
+  });
+
+  it("a yes on the way doesn’t close what somebody else offered before it", () => {
+    const before = ask({ id: "before", by: KAI, at: NOW - 2 * H, start: NOW + 3 * DAY, end: NOW + 3 * DAY + H });
+    const two = state({ spaces, events: [pizza()], asks: [before, offer({ answers: { [KAI]: "yes" } })] });
+    expect(openOffers(two, two.events[0], NOW, true).map((a) => a.id)).toEqual(["offer", "before"]);
   });
 });
 

@@ -201,6 +201,23 @@ select pg_temp.check('night shift: 22 to 6 is one, a day shift and a whole weeke
   and not private.is_night_shift('2026-12-26 08:00+01', '2026-12-28 08:00+01', 'Europe/Prague')
   and not private.is_night_shift('2026-12-28 23:00+01', '2026-12-29 02:30+01', 'Europe/Prague'));
 
+-- The sleep after a night shift that somebody marked busy (WCW-260) is that sleep, not another night shift. On a night without a clock change.
+savepoint sleep;
+delete from public.availability where space_id = (select home from ids);
+update public.events set deleted_at = now() where space_id = (select home from ids);
+create temp table night as select d as at from (select ((now() at time zone 'Europe/Prague')::date + n)::timestamp as d from generate_series(3, 4) n) x
+  where (d + interval '1 day') at time zone 'Europe/Prague' - d at time zone 'Europe/Prague' = interval '24 hours' order by d limit 1;
+create or replace function pg_temp.next_clock() returns text language sql as $$ select to_char(private.next_together((select home from ids)) at time zone 'Europe/Prague' - (select at from night), 'HH24:MI') $$;
+insert into public.availability (space_id, member_id, starts_at, ends_at, status)
+  select home, m.id, at at time zone 'Europe/Prague', (at + interval '1 day') at time zone 'Europe/Prague', 'free' from ids join public.space_members m on m.space_id = ids.home, night;
+insert into public.availability (space_id, member_id, starts_at, ends_at, status)
+  select home, ana_m, (at - interval '6 hours') at time zone 'Europe/Prague', (at + interval '3 hours') at time zone 'Europe/Prague', 'busy' from ids, night;
+select pg_temp.check('together: after a shift until three, the sleep until ten', pg_temp.next_clock() = '10:00');
+insert into public.availability (space_id, member_id, starts_at, ends_at, status)
+  select home, ana_m, (at + interval '3 hours') at time zone 'Europe/Prague', (at + interval '10 hours') at time zone 'Europe/Prague', 'busy' from ids, night;
+select pg_temp.check('together: the same with that sleep marked busy', pg_temp.next_clock() = '10:00');
+rollback to savepoint sleep;
+
 -- Sender API as service_role
 create temp table polls_q as select array_agg(id) as a from private.push_queue where kind = 'poll_new';
 grant select on polls_q to service_role;

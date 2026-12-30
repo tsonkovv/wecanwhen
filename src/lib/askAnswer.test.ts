@@ -66,6 +66,35 @@ describe("one tap for an answer (WCW-259)", () => {
     });
   });
 
+  describe("another time for a plan that isn’t mine to move (WCW-260)", () => {
+    const dinner = { id: "e1", spaceId: HOME, title: "Dinner", ...fri, allDay: false, rsvp: { me: "going" as const, tom: "going" as const } }, short = { start: fri.start, end: fri.start + H / 2 };
+    const sun = { start: sat.start + 24 * H, end: sat.end + 24 * H };
+    it.each<[string, Ask[]]>([["nobody asked about it first", []], ["Tom did", [ask({ at: NOW - 2 * H })]]])("change is my time for theirs, and the plan waits for a yes: %s", (_, before) => {
+      start({ events: [dinner], asks: [...before, ask({ id: "a2", ...short, why: "low_battery" })] });
+      const was = getState(), v = waiting().find((x) => x.ask.id === "a2")!, r = sayChange(getState(), v, sun);
+      expect(getState().events[0]).toEqual(dinner);
+      expect(getState().asks.at(-1)).toMatchObject({ by: "me", kind: "event", items: ["e1"], ...sun });
+      expect(getState().asks.at(-1)!.why).toBeUndefined();
+      expect(getState().asks.find((a) => a.id === "a2")!.answers).toEqual({ me: "change" });
+      expect(viewOf(getState(), getState().asks.at(-1)!, NOW, true)?.waiting).toEqual(["tom"]);
+      expect(waiting()).toEqual([]);
+      andBack(r, was);
+    });
+
+    it("in a group it moves with the last yes", () => {
+      const trio: Space = { ...home, kind: "friends", members: [...home.members, { id: "ida", name: "Ida", account: true }] };
+      const offer = ask({ id: "a2", ...short });
+      start({ spaces: [trio], events: [dinner], asks: [offer] });
+      const was = getState(), r = sayYes(getState(), first());
+      expect(getState().events[0]).toEqual(dinner);
+      expect(getState().asks[0].answers).toEqual({ me: "yes" });
+      andBack(r, was);
+      start({ spaces: [trio], events: [dinner], asks: [{ ...offer, answers: { ida: "yes" } }] });
+      sayYes(getState(), first());
+      expect(getState().events[0]).toMatchObject(short);
+    });
+  });
+
   it("a plan of whole days stays one: the same number of days, from another day on", () => {
     const trip = { id: "e1", spaceId: HOME, title: "Ski", start: atLocal("2027-02-03", "00:00"), end: atLocal("2027-02-06", "00:00"), allDay: true, rsvp: { me: "going" as const } };
     const to = daysFrom("2027-02-10", trip);

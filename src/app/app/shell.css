@@ -335,6 +335,9 @@
   .meta-part.is-whole { white-space: nowrap; }
   .meta-part:first-child { margin-inline-start: .85em; }
   .meta-dot { display: inline-block; width: .85em; text-align: center; white-space: pre-wrap; }
+  /* A long part breaks inside: its second line starts where its first word does, not in the strip that is cut away. */
+  .meta-part:not(.is-whole, :first-child) { padding-inline-start: .85em; }
+  .meta-part:not(.is-whole) > .meta-dot { margin-inline-start: -.85em; }
   /* The way back (BackLink.tsx), over a screen's title. Its words start where the title does; the
      44 px of thumb room reach up into the page's own top padding. */
   .back-link { display: flex; margin-block: -12px -4px; }

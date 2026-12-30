@@ -10,6 +10,7 @@ import { forgetBuys, recordBuys } from "./buys";
 import { forgetAskSeen } from "./askSeen";
 import { forgetAsk } from "./dropAsk";
 import { forgetLow } from "./lowDay";
+import { forgetPlanDays } from "./planDays";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -1320,6 +1321,7 @@ export const actions = {
     forgetAsk();
     forgetAskSeen();
     forgetLow();
+    forgetPlanDays();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

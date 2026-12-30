@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { atLocal } from "./dates";
 import type { LowDay } from "./lowBattery";
-import { dropLow, forgetLow, noteLow, parseLow, stillLow } from "./lowDay";
+import { adoptLow, dropLow, forgetBack, forgetLow, noteLow, parseLow, stillLow } from "./lowDay";
 
 const DAY = "2027-03-10", H = 3_600_000, at = atLocal(DAY, "15:00");
 const last: LowDay = {
@@ -18,7 +18,7 @@ describe("the low-battery day this phone knows about", () => {
   it.each<[string, object]>([
     ["no owner", { who: undefined }], ["no day", { day: 5 }], ["a day that is none", { day: "tomorrow" }], ["no time", { at: null }], ["a task without its old day", { tasks: [{ id: "t", to: DAY }] }],
     ["a plan without its old time", { plans: [{ id: "e", to: { start: 1, end: 2 } }] }], ["a question that is no id", { plans: [{ ...last.plans[0], ask: 7 }] }],
-    ["hours that are no ids", { rest: [1] }], ["a sleep without an end", { sleep: { start: 1 } }],
+    ["hours that are no ids", { rest: [1] }], ["a sleep without an end", { sleep: { start: 1 } }], ["a task of nobody known", { tasks: [{ ...last.tasks[0], who: 3 }] }],
   ])("has nothing to take back from a damaged one: %s", (_, bad) => expect(kept({ ...last, who: "me", ...bad })).toBeUndefined());
 
   it("keeps the days when the rest is damaged, and drops what is no day", () => {
@@ -46,12 +46,46 @@ describe("its days", () => {
     noteLow("me", { ...last, day: "2027-03-02" });
     noteLow("me", last);
     expect(days()).toEqual(["2027-03-02", DAY]);
-    dropLow();
+    dropLow(at);
     expect(days()).toEqual(["2027-03-02"]);
     expect(parseLow(store.get("wcw-low-battery-v1") ?? null).last).toBeUndefined();
-    dropLow();
+    dropLow(at);
     expect(days()).toEqual(["2027-03-02"]);
     forgetLow();
     expect(store.size).toBe(0);
+  });
+
+  const now = () => parseLow(store.get("wcw-low-battery-v1") ?? null);
+  it("somebody who signs in the same day keeps the Undo", () => {
+    noteLow("", last);
+    adoptLow("", at);
+    expect(now().last?.who).toBe("");
+    adoptLow("ana", at);
+    expect(now().last).toEqual({ ...last, who: "ana" });
+    adoptLow("ben", at);
+    expect(now().last?.who).toBe("ana");
+  });
+
+  it("what it moved is forgotten once the night is over; the day itself stays, so no streak counts it", () => {
+    noteLow("ana", last);
+    adoptLow("ana", at + 12 * H);
+    expect(now().last).toBeDefined();
+    adoptLow("ana", at + 15 * H);
+    expect(now()).toEqual({ days: [DAY] });
+  });
+
+  it("after Undo it remembers the plans it asked about until the account has answered", () => {
+    noteLow("ana", last);
+    dropLow(at + H);
+    expect(now()).toEqual({ days: [], back: { who: "ana", at: at + H, plans: last.plans } });
+    forgetBack();
+    expect(now()).toEqual({ days: [] });
+    // Without anybody asked, or without an account, there is nothing to wait for.
+    noteLow("ana", { ...last, plans: [{ ...last.plans[0], ask: undefined }] });
+    dropLow(at + H);
+    expect(now()).toEqual({ days: [] });
+    noteLow("", last);
+    dropLow(at + H);
+    expect(now()).toEqual({ days: [] });
   });
 });

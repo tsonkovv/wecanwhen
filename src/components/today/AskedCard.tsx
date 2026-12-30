@@ -61,7 +61,7 @@ function wordOf(v: AskView, to: Change, isAllDay = false): string {
 }
 
 /** What it is, when, and what I have said about that time: enough to answer without opening it. */
-function about(s: State, v: AskView, now: number): { line?: string; /** Why they ask. */ why?: string; note?: string; question: string } {
+function about(s: State, v: AskView, now: number): { line?: string; /** Why they ask. */ why?: string; note?: string; question: string; /** The same start, and home earlier. */ isShorter?: boolean } {
   const id = v.ask.items[0], name = memberName(s, v.ask.by), sp = spaceById(s, v.ask.spaceId);
   switch (v.ask.kind) {
     case "event": {
@@ -70,8 +70,9 @@ function about(s: State, v: AskView, now: number): { line?: string; /** Why they
       const w = v.ask.start && v.ask.end ? { start: v.ask.start, end: v.ask.end, allDay: e.allDay } : e;
       const mine = sp && !w.allDay ? mineThen(s, sp, w, e.id) : undefined;
       const said = !mine ? "" : "title" in mine ? tr("There’s already a plan then: {title}", { title: mine.title }) : mine.is === "free" ? tr("You’re free then") : tr("You’re busy then");
+      const isShorter = !!v.ask.start && w.start === e.start && w.end < e.end;
       return v.ask.start
-        ? { line: whenText(w), why: v.ask.why ? whyText(name, isoFromMs(v.ask.at) === isoFromMs(now)) : undefined, note: [tr("Instead of {when}", { when: whenText(e) }), said].filter(Boolean).join(". "), question: w.start === e.start && w.end < e.end ? tr("Does the short version work for you?") : tr("Does that work for you?") }
+        ? { isShorter, line: whenText(w), why: v.ask.why ? whyText(name, isoFromMs(v.ask.at) === isoFromMs(now)) : undefined, note: [tr("Instead of {when}", { when: whenText(e) }), said].filter(Boolean).join(". "), question: isShorter ? tr("Does the short version work for you?") : tr("Does that work for you?") }
         : { line: whenText(e), note: said, question: tr("Are you coming?") };
     }
     case "task": {
@@ -167,19 +168,19 @@ function Question({ s, v, now, more, name: field, onAnswer }: { s: State; v: Ask
     const t = setTimeout(() => choice.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }), 300);
     return () => clearTimeout(t);
   }, [changing]);
-  const name = memberName(s, v.ask.by), { line, why, note, question } = about(s, v, now);
+  const name = memberName(s, v.ask.by), { line, why, note, question, isShorter } = about(s, v, now);
   const poll = v.ask.kind === "poll" ? s.polls.find((p) => p.id === v.ask.items[0]) : undefined;
   const spaces = s.spaces.filter((x) => x.kind !== "personal").length;
   const sp = spaceById(s, v.ask.spaceId);
-  // Mine is the last yes a plan was waiting for: everybody is in, the moment Who's in celebrates too.
-  const isPeak = v.ask.kind === "event" && v.waiting.length === 1 && Object.values(v.said).every((x) => x === "yes");
+  // Mine is the last yes a plan was waiting for: everybody is in, the moment Who's in celebrates too. Not for somebody's low battery.
+  const isPeak = v.ask.kind === "event" && !v.ask.why && v.waiting.length === 1 && Object.values(v.said).every((x) => x === "yes");
   return (
     <VStack gap={3} className={settled ? undefined : "asked-new"}>
       <HStack gap={3} vAlign="start">
         <Face s={s} id={v.ask.by} size="md" tooltip={false} />
         <StackItem size="fill">
           <VStack gap={0.5}>
-            <Text type="supporting" color="secondary">{metaLine([v.ask.start ? tr("{name} suggests another time", { name }) : tr("{name} asks", { name }), spaces > 1 && sp ? spaceLabel(sp) : "", more ? trn(more, "{n} more after this", "{n} more after this") : ""].filter(Boolean).join(" · "))}</Text>
+            <Text type="supporting" color="secondary">{metaLine([isShorter ? tr("{name} suggests a shorter version", { name }) : v.ask.start ? tr("{name} suggests another time", { name }) : tr("{name} asks", { name }), spaces > 1 && sp ? spaceLabel(sp) : "", more ? trn(more, "{n} more after this", "{n} more after this") : ""].filter(Boolean).join(" · "))}</Text>
             <Text type="large" weight="semibold" textWrap="pretty" id={says} ref={field} tabIndex={-1} className="asked-name">{v.titles.join(", ")}</Text>
             {line && <Text weight="medium" hasTabularNumbers>{line}</Text>}
             {why && <Text textWrap="pretty" data-testid="asked-why">{why}</Text>}

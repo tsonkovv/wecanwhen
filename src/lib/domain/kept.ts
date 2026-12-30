@@ -109,6 +109,7 @@ const isISO = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2
 
 /** The same week (Monday-based) as `day`? Used for "this week is paused". */
 export const sameWeek = (a: string, b: string) => weekOf(a) === weekOf(b);
+export const weeksAgo = (day: string, today: string) => weekOf(today) - weekOf(day);
 
 /** Paused weeks, kept as any day of the week; old ones dropped like answers. */
 export function readPaused(raw: string | null, today: string): string[] {
