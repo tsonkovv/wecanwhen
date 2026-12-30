@@ -4088,5 +4088,30 @@
     "few": "společné body tento týden, ve všech prostorech",
     "many": "společného bodu tento týden, ve všech prostorech",
     "other": "společných bodů tento týden, ve všech prostorech"
-  }
+  },
+  "The answers are in": "Odpovědi jsou tady",
+  "See when it works. Not in yet? Add your times.": "Podívej se, kdy to vychází. Ještě tam nejsi? Přidej své časy.",
+  "{names} answered this link too.": {
+    "one": "Další odpověď na tenhle odkaz: {names}.",
+    "few": "Další odpovědi na tenhle odkaz: {names}.",
+    "many": "Další odpovědi na tenhle odkaz: {names}.",
+    "other": "Další odpovědi na tenhle odkaz: {names}."
+  },
+  "Put the answers together": "Spojit odpovědi",
+  "Everyone goes into one link. Nobody else sees it until you send it.": "Všichni budou v jednom odkazu. Nikdo jiný ho neuvidí, dokud ho nepošleš.",
+  "There’s no room for {names}: one link holds up to {n} people. Nobody else sees it until you send it.": "Už se nevejde: {names}. Jeden odkaz pojme nejvýš {n} lidí. Nikdo jiný ho neuvidí, dokud ho nepošleš.",
+  "Each name counts once: {names}. Two different people? One of them needs another name.": "Každé jméno se počítá jednou: {names}. Jsou to dva různí lidé? Jeden z nich potřebuje jiné jméno.",
+  "One link holds up to {n} ideas. Left out: {list}.": "Jeden odkaz pojme nejvýš {n} nápadů. Nevejde se: {list}.",
+  "Keep the answers apart": "Nechat odpovědi zvlášť",
+  "Send it to everyone": "Poslat všem",
+  "Nobody else sees this until you send it.": "Nikdo jiný to neuvidí, dokud to nepošleš.",
+  "Your times are filled in from your earlier answer. Check them, then see when it works.": "Časy jsou vyplněné podle tvojí dřívější odpovědi. Projdi je a podívej se, kdy to vychází.",
+  "Your free times are filled in. Check them, then get your link.": "Tvůj volný čas je vyplněný. Projdi ho a pak si vezmi svůj odkaz.",
+  "Ask someone else when they’re free. Your times are filled in already.": "Zeptej se někoho dalšího, kdy má volno. Tvoje časy už jsou vyplněné.",
+  "Asking a group? Answers can come back one by one. Open each of them here to see when you’re all free.": "Ptáš se celé skupiny? Odpovědi můžou chodit po jedné. Otevři tady každou z nich a uvidíš, kdy máte všichni volno.",
+  "{names} have answered. Open your link to see when you’re all free.": "Odpovědi: {names}. Otevři svůj odkaz a uvidíš, kdy máte všichni volno.",
+  "{names} have answered. Open your link and put the answers together to see when you’re all free.": "Odpovědi: {names}. Otevři svůj odkaz, spoj odpovědi a uvidíš, kdy máte všichni volno.",
+  "Can a whole group answer one link?": "Může na jeden odkaz odpovědět celá skupina?",
+  "Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send the joined link to everyone. Whoever answers the newest link is added to the answers already in it.": "Ano. Když všichni klepnou na první odkaz, vrátí se každá odpověď jako samostatný odkaz: otevři je jeden po druhém na telefonu, ze kterého odešel ten první, a klepni na „Spojit odpovědi“. Výsledný odkaz pak pošli všem. Kdo odpoví na nejnovější odkaz, přidá se k odpovědím, které v něm už jsou.",
+  "group friends several people answers together": "skupina přátelé kamarádi více lidí odpovědi spojit"
 }

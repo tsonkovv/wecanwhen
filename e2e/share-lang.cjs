@@ -67,7 +67,7 @@ async function phone(b, locale, width = 390) {
   await P.p.getByTestId('best-bet').waitFor();
   ok(await P.p.locator('span.ft-cell.is-shared').count() === 3, 'an English phone opens the Czech link in English and gets the 3 shared evenings');
   const back = await P.p.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
-  ok(new URL(back).pathname === '/t', 'and answers with an English link');
+  ok(new URL(back).pathname === '/t/result', 'and answers with an English link');
   await A.p.goto(link);
   await A.p.getByRole('heading', { level: 1 }).waitFor();
   await A.p.reload();

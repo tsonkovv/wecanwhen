@@ -201,6 +201,12 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 .ft-wait.is-nudge h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--violet); vertical-align: middle; animation: ft-wait-pulse 1.6s ease-in-out 3; }
 .ft-wait .ft-cardbtns .btn { min-height: 48px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .ft-wait .ft-status:empty { display: none; }
+/* Somebody else answered the same link: one tap puts every answer in one place (WCW-263). */
+.ft-others { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--violet) 45%, var(--border)); background: var(--surface); box-shadow: var(--shadow-1, none); }
+.ft-others p { margin: 0; overflow-wrap: anywhere; }
+.ft-others p:first-child { font-weight: 600; color: var(--ink); }
+.ft-others .btn { padding-block: 8px; }
+.ft-others .btn svg { flex: none; }
 @keyframes ft-wait-pulse { 50% { transform: scale(1.5); opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .ft-wait.is-nudge h2::before { animation: none; } }
 

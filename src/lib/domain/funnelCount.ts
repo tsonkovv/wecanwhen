@@ -13,6 +13,7 @@
  * No framework imports.
  */
 import { CHANNELS, type Channel } from "./channels";
+import { isTogetherPath } from "./togetherPath";
 
 export const FUNNEL_COUNT_ON: boolean = true; // Plamen 2026-12-20 11:04 UTC (card): yes, with the privacy paragraph
 
@@ -101,4 +102,4 @@ export function segmentRequest(cfg: { url: string; key: string }, step: SegmentS
  * somebody's times in it, which counts as link_opened.
  */
 export const isVisit = (pathname: string, hash: string): boolean =>
-  !/^\/app(\/|$)/.test(pathname) && !(/\/t\/?$/.test(pathname) && /^#[12]/.test(hash));
+  !/^\/app(\/|$)/.test(pathname) && !(isTogetherPath(pathname) && /^#[12]/.test(hash));

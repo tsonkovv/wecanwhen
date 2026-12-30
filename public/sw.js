@@ -251,6 +251,9 @@ self.addEventListener("message", (event) => {
   }
 });
 
+/** A free-time link has an address per language and per kind of preview (WCW-263), all of them the page kept as /t. */
+const TOGETHER = /^(?:\/(?:cs|pl|uk|bg))?\/t(?:\/(?:days|weekends|result))?$/;
+
 const isStatic = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/");
 
 self.addEventListener("fetch", (event) => {
@@ -264,7 +267,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const shell = await caches.open(SHELL);
-        const cached = () => shell.match(path).then((hit) => hit || (path.startsWith("/app") ? shell.match("/app") : undefined));
+        const cached = () => shell.match(path).then((hit) => hit || (path.startsWith("/app") ? shell.match("/app") : TOGETHER.test(path) ? shell.match("/t") : undefined));
         let saved = Promise.resolve();
         const network = fetch(req).then((res) => {
           if (res.ok && PAGE_PATHS.has(path)) saved = shell.put(path, res.clone()).catch(() => {});
@@ -276,7 +279,7 @@ self.addEventListener("fetch", (event) => {
         // with a blank screen (seconds; forever on a stalled one). Fresh pages still
         // win on a normal connection, but after SLOW_MS this release's own cached copy
         // of the page opens instead, and the network answer only refreshes the cache (WCW-108).
-        const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(async () => (PAGE_PATHS.has(path) ? cached() : undefined));
+        const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(async () => (PAGE_PATHS.has(path) || TOGETHER.test(path) ? cached() : undefined));
         try {
           return await Promise.race([network, late.then((hit) => hit || network)]);
         } catch {

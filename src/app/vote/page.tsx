@@ -16,9 +16,9 @@ export const metadata: Metadata = {
     siteName: BRAND.name,
     title: "You're invited to vote",
     description: "Tap your answer and type your name. No app, no sign-up.",
-    images: [{ url: "/og/together.png", width: 1200, height: 630, alt: `Vote by ${BRAND.name}` }],
+    images: [{ url: "/og/vote.png", width: 1200, height: 630, alt: `Vote by ${BRAND.name}` }],
   },
-  twitter: { card: "summary_large_image", images: ["/og/together.png"] },
+  twitter: { card: "summary_large_image", images: ["/og/vote.png"] },
 };
 
 export default function VotePage() {

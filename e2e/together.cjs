@@ -207,7 +207,7 @@ const THIRD = {
     const L = await then(b, { store: { 'wcw-together-name': 'Ana', 'wcw-together-sent': old } });
     await open(L.p, B + '/t');
     const said = await cardText(L.p);
-    ok(/^They answered .*Open the link they sent back to see your overlap\./.test(said) && !/See our overlap/.test(said) && await L.p.getByRole('link', { name: 'Open my link' }).getAttribute('href') === solo, 'an answer the live version saw: the card doesn’t promise the overlap in a link without it');
+    ok(/^They answered .*Open the link they sent back to see your overlap\./.test(said) && !/See our overlap/.test(said) && await L.p.getByRole('link', { name: 'Open my link' }).evaluate((a) => a.href) === solo, 'an answer the live version saw: the card doesn’t promise the overlap in a link without it');
     await open(L.p, linkOf([['Ana', '4040000', '0'], ['Sam', '4000000', '0']]));
     await open(L.p, B + '/t');
     ok(await L.p.getByRole('link', { name: 'See our overlap' }).isVisible(), 'the answer opened again: See our overlap');
@@ -383,7 +383,7 @@ const THIRD = {
   await A.p.reload();
   await A.p.getByRole('heading', { name: 'No answer yet?' }).waitFor();
   ok(await A.p.getByRole('button', { name: 'Nudge them' }).isVisible(), 'after a day: Nudge them');
-  ok(await A.p.getByRole('link', { name: 'Open my link' }).getAttribute('href') === link, 'Open my link is the same link');
+  ok(await A.p.getByRole('link', { name: 'Open my link' }).evaluate((a) => a.href) === link, 'Open my link is the same link');
   await A.p.screenshot({ path: path.join(SHOTS, 'together-1b-nudge.png') });
 
   // ---------- guest on a fresh phone ----------

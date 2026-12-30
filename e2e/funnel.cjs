@@ -107,6 +107,38 @@ const settle = (p) => p.waitForTimeout(800);
   await A.p.getByTestId('best-bet').waitFor();
   await settle(A.p);
   ok(n(A, 'answered') === 1 && n(A, 'overlap_shown') === 0, 'somebody added on the sender’s phone is counted; the overlap on this page is not Today’s');
+  // WCW-263: how many people a link gets, and whether somebody who answered makes one of their own.
+  ok(n(A, 'three_in') === 1 && n(A, 'four_in') === 0, 'Alex, Petr and Robin: three people in one link');
+  const G = await ctxOf(b, devices['iPhone 13']);
+  await G.p.goto(link);
+  await G.p.getByRole('button', { name: /^Evenings/ }).click();
+  await G.p.getByLabel('Your name').fill('Joe');
+  await G.p.getByRole('button', { name: 'Show our overlap' }).click();
+  await G.p.getByTestId('best-bet').waitFor();
+  ok(n(G, 'three_in') === 0, 'Joe’s answer to the first link is two people');
+  const joe = await G.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  await A.p.goto('about:blank');
+  await A.p.goto(joe);
+  await A.p.getByRole('button', { name: 'Put the answers together' }).click();
+  await A.p.getByRole('button', { name: 'Send it to everyone' }).waitFor();
+  await settle(A.p);
+  ok(n(A, 'four_in') === 1, 'put together with Joe’s: four people, so three answers to one link');
+  await P.p.goto('about:blank');
+  await P.p.goto(joe);
+  await P.p.getByTestId('filled-in').waitFor();
+  await P.p.getByRole('button', { name: 'Show our overlap' }).click();
+  await P.p.getByTestId('best-bet').waitFor();
+  await settle(P.p);
+  ok(n(P, 'answered') === 1 && n(P, 'link_opened') === 1 && n(P, 'three_in') === 1, 'Petr opens Joe’s answer too: the third person in it, but neither another opened link nor another answer');
+  await sheet(P, false);
+  await P.p.getByRole('button', { name: 'Send it back' }).click();
+  await P.p.getByRole('button', { name: 'Make my own link' }).click();
+  ok(n(P, 'own_link') === 0, 'a link of one’s own counts once it is made');
+  await P.p.getByRole('button', { name: 'Get my link' }).click();
+  await P.p.getByRole('button', { name: 'Send the link' }).waitFor();
+  await settle(P.p);
+  ok(n(P, 'own_link') === 1 && n(P, 'link_made') === 1 && n(A, 'own_link') === 0, 'Petr’s own link after answering Alex’s');
+
   const O = await ctxOf(b, devices['iPhone 13']);
   await O.p.goto(B + '/app');
   await settle(O.p);
@@ -129,7 +161,7 @@ const settle = (p) => p.waitForTimeout(800);
   ok(n(O, 'link_opened') === 0 && !O.steps.some((s) => /^answer/.test(s)), 'the sender under another name neither opened nor answered it');
 
   // Every request carries only the six known fields, never the link, a name or a size.
-  for (const s of [...A.segs, ...P.segs]) ok(Object.keys(s).every((k) => ALLOWED.has(k)) && !JSON.stringify(s).includes('Alex'), `only fixed fields in ${s.p_step}`);
+  for (const s of [...A.segs, ...P.segs, ...G.segs]) ok(Object.keys(s).every((k) => ALLOWED.has(k)) && !JSON.stringify(s).includes('Alex'), `only fixed fields in ${s.p_step}`);
 
   // WCW-195 homepage demo A/B: the arm's visit, the demo's start and reveal, the tap on the
   // button and the link made on /t are counted for that arm (Math.random pinned to the demo arm).
