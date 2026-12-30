@@ -16,20 +16,21 @@ interface Kept { days: string[]; /** Today's, and whose planner it was. */ last?
 const EMPTY: Kept = { days: [] };
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isHours = (v: unknown) => isRec(v) && typeof v.start === "number" && typeof v.end === "number";
 /** Damaged or from another release: then there is nothing to take back, rather than something half. */
 function isLast(v: unknown): v is NonNullable<Kept["last"]> {
-  if (!isRec(v) || typeof v.day !== "string" || typeof v.at !== "number" || typeof v.who !== "string") return false;
-  const { tasks, plans, rest } = v;
-  return Array.isArray(tasks) && tasks.every((t) => isRec(t) && [t.id, t.from, t.to].every((x) => typeof x === "string"))
-    && Array.isArray(plans) && plans.every((p) => isRec(p) && typeof p.id === "string" && isHours(p.was) && isHours(p.to))
-    && Array.isArray(rest) && rest.every((x) => typeof x === "string");
+  if (!isRec(v) || !isDay(v.day) || typeof v.at !== "number" || typeof v.who !== "string") return false;
+  const { tasks, plans, rest, sleep } = v;
+  return Array.isArray(tasks) && tasks.every((t) => isRec(t) && typeof t.id === "string" && isDay(t.from) && isDay(t.to))
+    && Array.isArray(plans) && plans.every((p) => isRec(p) && typeof p.id === "string" && (p.ask === undefined || typeof p.ask === "string") && isHours(p.was) && isHours(p.to))
+    && Array.isArray(rest) && rest.every((x) => typeof x === "string") && (sleep === undefined || isHours(sleep));
 }
 export function parseLow(raw: string | null): Kept {
   try {
     const v: unknown = JSON.parse(raw ?? "null");
     if (!isRec(v)) return EMPTY;
-    return { days: Array.isArray(v.days) ? v.days.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [], ...(isLast(v.last) ? { last: v.last } : {}) };
+    return { days: Array.isArray(v.days) ? v.days.filter(isDay) : [], ...(isLast(v.last) ? { last: v.last } : {}) };
   } catch { return EMPTY; }
 }
 
