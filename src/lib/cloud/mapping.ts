@@ -18,7 +18,7 @@ import { remindOf, type Remind } from "../domain/remind";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import { ACTIONS, LISTS, type Activity, type ActivityAction, type ActivityList } from "../domain/activity";
-import { ASK_KINDS, isAskAnswer, withTaken, type Ask, type AskAnswer, type AskKind } from "../domain/asks";
+import { ASK_KINDS, isAskAnswer, isAskWhy, withTaken, type Ask, type AskAnswer, type AskKind } from "../domain/asks";
 import type { Ingredient, Meal, MealTemplate } from "../domain/meals";
 import { ITEM_CHECKS } from "../domain/validate";
 import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
@@ -69,7 +69,7 @@ export interface MealRow {
 export interface MealTemplateRow { id: string; space_id: string; title: string; ingredients: Ingredient[]; serves: number; method: string | null; created_at?: string }
 
 /** Questions (WCW-259), migration 20261230090000_asks.sql. The database stamps created_by, and only that person can take one back. */
-export interface AskRow { id: string; space_id: string; item_kind: string; item_ids: string[]; starts_at: string | null; ends_at: string | null; created_by?: string | null; created_at?: string }
+export interface AskRow { id: string; space_id: string; item_kind: string; item_ids: string[]; starts_at: string | null; ends_at: string | null; created_by?: string | null; created_at?: string; /** Why (WCW-260), migration 20261230120000_ask_reason.sql. */ reason?: string | null }
 export interface AskAnswerRow { space_id: string; ask_id: string; member_id: string; answer: AskAnswer; created_by?: string | null }
 
 export interface CloudRows {
@@ -270,7 +270,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     if (!by || !(ASK_KINDS as readonly string[]).includes(a.item_kind) || !a.item_ids?.length) return [];
     return [{
       id: a.id, spaceId: a.space_id, kind: a.item_kind as AskKind, items: a.item_ids, by, at: ms(a.created_at),
-      ...(a.starts_at && a.ends_at ? { start: ms(a.starts_at), end: ms(a.ends_at) } : {}), ...(answersByAsk.has(a.id) ? { answers: answersByAsk.get(a.id) } : {}),
+      ...(a.starts_at && a.ends_at ? { start: ms(a.starts_at), end: ms(a.ends_at) } : {}), ...(isAskWhy(a.reason) ? { why: a.reason } : {}), ...(answersByAsk.has(a.id) ? { answers: answersByAsk.get(a.id) } : {}),
     }];
   });
 
@@ -376,6 +376,7 @@ export const mealTemplateRow = (t: MealTemplate): MealTemplateRow => ({
 /** A question goes up once and is never changed; the time it was asked is the database's. */
 export const askRow = (a: Ask): AskRow => ({
   id: a.id, space_id: a.spaceId, item_kind: a.kind, item_ids: a.items, starts_at: a.start ? iso(a.start) : null, ends_at: a.start && a.end ? iso(a.end) : null,
+  ...(a.why && a.start ? { reason: a.why } : {}), // only when there is one, so that every other question goes up before the column exists
 });
 /** My answer to somebody's question, or null without one. */
 export const askAnswerRow = (a: Ask, me: MeMap): AskAnswerRow | null =>

@@ -17,6 +17,9 @@ export type AskKind = "event" | "task" | "shopping" | "poll" | "expense";
 export const ASK_KINDS: readonly AskKind[] = ["event", "task", "shopping", "poll", "expense"];
 export type AskAnswer = "yes" | "change" | "no";
 export const ASK_ANSWERS: readonly AskAnswer[] = ["yes", "change", "no"];
+/** A low-battery day: "Alex has a low battery today". */
+export type AskWhy = "low_battery";
+export const isAskWhy = (v: unknown): v is AskWhy => v === "low_battery";
 export const isAskAnswer = (v: unknown): v is AskAnswer => v === "yes" || v === "change" || v === "no";
 
 export interface Ask {
@@ -31,6 +34,8 @@ export interface Ask {
   /** Another time for a plan. */
   start?: number;
   end?: number;
+  /** Why, when whoever asks wants it said (WCW-260): one fixed word, never their own. */
+  why?: AskWhy;
   /** Member id → answer. For a plan and a poll only what they can't hold themselves. */
   answers?: Record<string, AskAnswer>;
 }

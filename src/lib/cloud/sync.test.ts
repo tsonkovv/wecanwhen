@@ -1261,6 +1261,33 @@ describe("sync engine (WCW-036)", () => {
       expect([outbox(), heldOps(), store.getState().asks]).toEqual([[], [], []]);
     });
 
+    it("says why when I want it said, and still asks where the database can't hold that yet (WCW-260)", async () => {
+      const start = Date.parse("2026-12-19T18:00:00Z"), late = { start: start + 86_400_000, end: start + 88_200_000 };
+      let isOld = false;
+      db.hook = (c) => {
+        if (c.table !== "asks" || c.action !== "upsert") return;
+        const row = [c.payload].flat()[0] as object;
+        if (isOld && "reason" in row) return { error: { code: "PGRST204", message: "Could not find the 'reason' column of 'asks' in the schema cache" }, status: 400 };
+        Object.assign(row, { created_by: U, created_at: "2026-12-14T10:00:00Z" });
+      };
+      await boot(linked());
+      const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
+      const a = store.actions.ask({ spaceId: S, kind: "event", items: [E], ...late, why: "low_battery" }), b = store.actions.ask({ spaceId: S, kind: "event", items: [E] });
+      await sync.syncNow();
+      expect(db.rows("asks").map((r) => [r.id, r.reason])).toEqual([[a, "low_battery"], [b, undefined]]);
+      store.actions.unask(a);
+      await sync.syncNow();
+      isOld = true;
+      const again = store.actions.ask({ spaceId: S, kind: "event", items: [E], ...late, why: "low_battery" });
+      await sync.syncNow();
+      expect([db.rows("asks").map((r) => r.id).sort(), outbox(), heldOps()]).toEqual([[again, b].sort(), [], []]);
+    });
+
+    it("reads why somebody asks, and nothing it doesn't know", () => {
+      const why = (reason: string | null) => rowsToLocal(rows({ members: members as never, asks: [{ ...theirs(), reason }] }), U).data.asks?.[0].why;
+      expect([why("low_battery"), why("hungover"), why(null)]).toEqual(["low_battery", undefined, undefined]);
+    });
+
     it("the public release doesn't read them", async () => {
       vi.stubEnv("NEXT_PUBLIC_DROP_IT_IN", "");
       await boot(linked());

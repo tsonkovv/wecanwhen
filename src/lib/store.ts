@@ -9,6 +9,7 @@ import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategor
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetAskSeen } from "./askSeen";
 import { forgetAsk } from "./dropAsk";
+import { forgetLow } from "./lowDay";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -679,7 +680,7 @@ export const actions = {
   },
 
   /** Asks the others in the space about something that is there (WCW-259). Returns its id, for Undo. */
-  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end">): string {
+  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end" | "why">): string {
     const ask: Ask = { ...a, id: uid(), by: ME, at: Date.now() };
     update((s) => ({ asks: [...s.asks, ask] }));
     return ask.id;
@@ -773,6 +774,21 @@ export const actions = {
       if (before) actions.putTask(before);
       if (logged) { const lid = logged.id; update((s) => ({ activity: s.activity.filter((a) => a.id !== lid) })); }
     };
+  },
+  /**
+   * Several tasks to another day in one change (WCW-260); everything else about them stays. `since`: this puts them back
+   * where a move at that time took them from, so its own lines leave the history again.
+   */
+  moveTasks(moves: readonly { id: string; due: string }[], { at: now = Date.now(), since }: { at?: number; since?: number } = {}) {
+    const to = new Map(moves.map((m) => [m.id, m.due]));
+    update((s) => {
+      const moved = s.tasks.filter((t) => to.has(t.id) && to.get(t.id) !== t.due);
+      if (!moved.length) return {};
+      const activity = since === undefined
+        ? moved.reduce((list, t) => logTask(list, t, "edited", now), s.activity)
+        : s.activity.filter((a) => !(to.has(a.itemId) && a.by === ME && a.action === "edited" && a.at >= since));
+      return { tasks: s.tasks.map((t) => (moved.includes(t) ? { ...t, due: to.get(t.id)!, editedBy: ME, editedAt: now } : t)), activity };
+    });
   },
   /**
    * Changes a long-term reminder (WCW-224): what, when, how often, how early, who. A changed
@@ -1303,6 +1319,7 @@ export const actions = {
     forgetLog();
     forgetAsk();
     forgetAskSeen();
+    forgetLow();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

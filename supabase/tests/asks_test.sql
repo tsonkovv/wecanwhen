@@ -78,6 +78,22 @@ select pg_temp.check('a question that is there stays as it was asked', pg_temp.r
 select pg_temp.fails('nothing asked about', 'insert into public.asks (space_id, item_kind, item_ids) select home, ''task'', array[]::uuid[] from ids');
 select pg_temp.fails('an end before the start', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, ''event'', array[ev], now(), now() - interval ''1 hour'' from ids');
 select pg_temp.fails('a time for something that is no plan', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at) select home, ''task'', array[task], now(), now() + interval ''1 hour'' from ids');
+-- why somebody asks (WCW-260): one fixed word, only with another time for a plan, and never in an alert
+savepoint why;
+insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at, reason) select home, 'event', array[ev], now() + interval '2 days', now() + interval '2 days 30 minutes', 'low_battery' from ids;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+select pg_temp.check('the other person reads why', (select reason from public.asks where starts_at is not null) = 'low_battery');
+select pg_temp.check('the alert does not tell', not exists (select 1 from public.asks a where pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') ilike '%batter%'));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c9');
+select pg_temp.check('a stranger reads nothing of it', (select count(*) from public.asks where reason is not null) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
+select pg_temp.check('the export has it', public.export_my_data()::text like '%low_battery%');
+rollback to savepoint why;
+select pg_temp.fails('no words of their own', 'insert into public.asks (space_id, item_kind, item_ids, starts_at, ends_at, reason) select home, ''event'', array[ev], now() + interval ''2 days'', now() + interval ''3 days'', ''I am ill'' from ids');
+select pg_temp.fails('no reason without another time', 'insert into public.asks (space_id, item_kind, item_ids, reason) select home, ''event'', array[ev], ''low_battery'' from ids');
 select pg_temp.check('sent twice it is there once', pg_temp.rows('insert into public.asks (id, space_id, item_kind, item_ids) select q, home, ''event'', array[ev] from ids on conflict do nothing') = 0);
 -- a task given to Ben: one alert, not two
 with a as (insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[task] from ids returning id) update ids set chore = (select id from a);

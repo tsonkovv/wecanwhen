@@ -23,7 +23,8 @@ import { celebrate } from "@/lib/celebrate";
 import { offerPro } from "@/lib/proTriggers";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planToAsk, keptCount, milestoneReached, repaired, streakState } from "@/lib/domain/kept";
-import { loadKept, loadPaused, loadSkipped, saveKept, skip } from "@/lib/kept";
+import { loadKept, loadSkipped, saveKept, skip } from "@/lib/kept";
+import { pausedDays } from "@/lib/lowDay";
 import { countFunnelStep, countStep } from "@/lib/togetherCount";
 import { useToast } from "@/components/ui/toast";
 import { haptic } from "@/lib/prefs";
@@ -69,10 +70,10 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const offerBudget = !!space && BUDGET_KINDS.has(space.kind) && !s.budgets.some((b) => b.spaceId === space.id) && (!SIMPLIFY || hasExpense(s, space.id));
 
   const kept = () => {
-    const paused = loadPaused();
-    const before = streakState(loadKept(), today, paused);
+    const was = loadKept();
+    const before = streakState(was, today, pausedDays(was));
     const log = saveKept(plan.id, "kept", day);
-    const after = streakState(log, today, paused);
+    const after = streakState(log, today, pausedDays(log));
     setStreak(after.weeks);
     const m = milestoneReached(before.weeks, after.weeks);
     setMilestone(m);

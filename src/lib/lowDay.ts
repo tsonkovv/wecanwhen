@@ -1,0 +1,78 @@
+/**
+ * The low-battery day this phone knows about (WCW-260): what was made lighter today, so that one tap takes it back, and the
+ * days themselves, so that no streak counts them against anybody. On this device only, never synced or sent.
+ */
+import { useSyncExternalStore } from "react";
+import { addDays, atLocal } from "./dates";
+import { gentleDays, type KeptLog } from "./domain/kept";
+import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { loadPaused } from "./kept";
+import type { LowDay } from "./lowBattery";
+
+const KEY = "wcw-low-battery-v1", EVT = "wcw-low-battery";
+/** As many days as the longest streak looks back. */
+const KEEP = 400;
+interface Kept { days: string[]; /** Today's, and whose planner it was. */ last?: LowDay & { who: string } }
+const EMPTY: Kept = { days: [] };
+
+const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isHours = (v: unknown) => isRec(v) && typeof v.start === "number" && typeof v.end === "number";
+/** Damaged or from another release: then there is nothing to take back, rather than something half. */
+function isLast(v: unknown): v is NonNullable<Kept["last"]> {
+  if (!isRec(v) || typeof v.day !== "string" || typeof v.at !== "number" || typeof v.who !== "string") return false;
+  const { tasks, plans, rest } = v;
+  return Array.isArray(tasks) && tasks.every((t) => isRec(t) && [t.id, t.from, t.to].every((x) => typeof x === "string"))
+    && Array.isArray(plans) && plans.every((p) => isRec(p) && typeof p.id === "string" && isHours(p.was) && isHours(p.to))
+    && Array.isArray(rest) && rest.every((x) => typeof x === "string");
+}
+export function parseLow(raw: string | null): Kept {
+  try {
+    const v: unknown = JSON.parse(raw ?? "null");
+    if (!isRec(v)) return EMPTY;
+    return { days: Array.isArray(v.days) ? v.days.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [], ...(isLast(v.last) ? { last: v.last } : {}) };
+  } catch { return EMPTY; }
+}
+
+let rawWas: string | null | undefined, was: Kept = EMPTY;
+function read(): Kept {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch { /* blocked storage: nothing kept */ }
+  if (raw !== rawWas) { rawWas = raw; was = parseLow(raw); }
+  return was;
+}
+function write(v: Kept) {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* it still was done, only Undo is gone with the screen */ }
+  try { window.dispatchEvent(new Event(EVT)); } catch { /* no window (tests) */ }
+}
+
+export function noteLow(who: string, last: LowDay) {
+  write({ days: [...new Set([...read().days, last.day])].sort().slice(-KEEP), last: { ...last, who } });
+}
+/** Taken back: it was a day like any other. */
+export function dropLow() {
+  const { days, last } = read();
+  write({ days: days.filter((d) => d !== last?.day) });
+}
+export function forgetLow() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  try { window.dispatchEvent(new Event(EVT)); } catch { /* no window */ }
+}
+
+/** The night belongs to its evening: it stands until five in the morning. */
+export const stillLow = (last: LowDay, now: number) => now >= atLocal(last.day, "00:00") && now < atLocal(addDays(last.day, 1), "05:00");
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener(EVT, cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(EVT, cb); window.removeEventListener("storage", cb); };
+};
+const useKept = () => useSyncExternalStore(subscribe, read, () => EMPTY);
+export function useLowDay(who: string, now: number): LowDay | undefined {
+  const { last } = useKept();
+  return last && last.who === who && stillLow(last, now) ? last : undefined;
+}
+export const lowDays = (): string[] => (LOW_BATTERY ? read().days : EMPTY.days);
+export const useLowDays = (): string[] => { const { days } = useKept(); return LOW_BATTERY ? days : EMPTY.days; };
+
+/** Weeks the streak skips: those somebody paused, and the gentle ones. */
+export const pausedDays = (log: KeptLog): string[] => (LOW_BATTERY ? [...loadPaused(), ...gentleDays(log, lowDays())] : loadPaused());

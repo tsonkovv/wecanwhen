@@ -67,7 +67,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   }),
   // Questions about these things (WCW-259)
   asks: rec({
-    id: str, spaceId: str, kind: oneOf(["event", "task", "shopping", "poll", "expense"]), items: listOf(str), by: str, at: num, start: opt(num), end: opt(num),
+    id: str, spaceId: str, kind: oneOf(["event", "task", "shopping", "poll", "expense"]), items: listOf(str), by: str, at: num, start: opt(num), end: opt(num), why: opt(str),
     answers: opt((x) => isRec(x) && Object.values(x).every(oneOf(["yes", "change", "no"]))),
   }),
   mealTemplates: rec({ id: str, spaceId: str, title: str, ingredients: listOf(ingredient), serves: num, method: opt(str), createdAt: num }),
