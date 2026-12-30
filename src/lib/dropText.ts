@@ -25,6 +25,7 @@ export function slotText(s: State, space: Pick<Space, "members"> | undefined, sl
 
 /** The time offered instead: one tap takes it. */
 export const otherText = (space: Pick<Space, "members"> | undefined, slot: Slot) => {
-  const when = `${fmtDayShort(slot.start)} ${fmtTimeRange(slot.start, slot.end)}`;
+  // The day stays on one line: Czech "Oba máte volno: ne" with "10. 1." below it reads as "no" ("ne" is Sunday and no).
+  const when = `${fmtDayShort(slot.start).replace(/ /g, "\u00a0")} ${fmtTimeRange(slot.start, slot.end)}`;
   return slot.kind !== "confirmed" ? tr("Could fit: {when}", { when }) : (space?.members.length ?? 0) === 2 ? tr("Both free: {when}", { when }) : tr("Everyone free: {when}", { when });
 };
