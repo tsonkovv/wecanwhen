@@ -112,7 +112,7 @@ const asClock = (s: string) => s.replace(EN_CLOCK, (all, how: string, n: string)
   const h = Number(n) || EN_HOURS.indexOf(n.toLowerCase()) + 1, to = /to$/i.test(how);
   return `${to ? (h === 1 ? 12 : h - 1) : h}:${to ? "45" : /^half/i.test(how) ? "30" : "15"}`.padStart(all.length);
 });
-const DAY_PART = /(?<![\p{L}\d])((?:(?:on|this|next)\s+)?(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tmrw|tmr))\s+(?:in the\s+)?(morning|afternoon|evening|night|eve)(?![\p{L}\d])/u;
+const DAY_PART = /(?<![\p{L}\d])((?:(?:on|this|next)\s+)?(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tmrw|tmr|tomoz))\s+(?:in the\s+)?(morning|afternoon|evening|night|eve)(?![\p{L}\d])/u;
 const UNTIL_END = /(?<![\p{L}\d])(?:by|until|till|do|до)\s+$/u, UNTIL_START = /^(?:by|until|till|do|до)\s/u;
 const MONTH_FIRST = new RegExp(String.raw`(?<![\p{L}\d])(${MONTH_NAME})\s+(\d{1,2})${NTH}${TO}(\d{1,2})${NTH}(?![\p{L}\d:.])`, "u");
 const NO_MONTH = new RegExp(String.raw`(?<![\p{L}\d.,:])(?:from\s+)?(?:the\s+)?(\d{1,2})${NTH}${TO}(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?!\s?(?:${MONTH_NAME})(?![\p{L}\d]))(?![\p{L}\d])`, "u");
@@ -290,7 +290,8 @@ function answersIn(line: string, ctx: DropContext, langs: WordLang[]): { title: 
   const month = new RegExp(String.raw`(?<!\d)\d{1,2}(?:st|nd|rd|th)?\.?\s?((?:${MONTH_NAME})(?![\p{L}\d])|\d{1,2}\.(?!\d))`, "u").exec(fold(parts[parts.length - 1]));
   if (month) parts.forEach((p, i) => { if (i < parts.length - 1 && /(?<![\d.:])\d{1,2}(?:st|nd|rd|th)?\.?\s*$/.test(p)) parts[i] = `${p.trim().replace(/\.$/, "")}${/^\d/.test(month[1]) ? "." : ""} ${month[1]}`; });
   let lead = "";
-  const colon = /^([^:]{2,60}):\s+/u.exec(parts[0]);
+  // "barva: bílá / zelená", "barva - bílá / zelená"
+  const colon = /^([^:]{2,60}?)(?::|\s[-–—])\s+(?=\p{L})/u.exec(parts[0]);
   if (colon && !/\d$/.test(colon[1])) { lead = colon[1]; parts[0] = parts[0].slice(colon[0].length); }
   // "barva do ložnice, modrá nebo zelená?": what comes before the first comma is what it is about.
   if (!lead && parts.length > 2 && /^\s*,/.test(line.slice(cuts[0][0])) && (ASK.test(fold(parts[0])) || (words(parts[0]).length > 2 && parts.slice(1).every((p) => words(p).length < 3)))) lead = parts.shift()!;

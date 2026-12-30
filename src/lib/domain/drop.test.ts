@@ -166,6 +166,12 @@ describe("Drop it in: ways of saying it that went wrong once", () => {
       const d = on(line as string, lang as string);
       expect([d.date, d.within, d.title]).toEqual([date, within, title]);
     });
+  it("what a third round of never-seen lines got wrong", () => {
+    expect(on("take parcel back to post office tomoz", "en")).toMatchObject({ kind: "task", date: "2027-01-14", title: "Take parcel back to post office" });
+    expect(on("need more coffee", "en")).toMatchObject({ kind: "shopping", items: ["Coffee"] });
+    expect(on("došel toaleťák a jar", "cs")).toMatchObject({ kind: "shopping", items: ["Toaleťák", "Jar"] });
+    expect(on("barva do loznice - zelena / modra / bila", "cs")).toMatchObject({ kind: "poll", title: "Barva do loznice", answers: [{ label: "Zelena" }, { label: "Modra" }, { label: "Bila" }] });
+  });
   it("the month it already is starts today", () => expect(on("cinema in january", "en")).toMatchObject({ date: "2027-01-13", within: 19 }));
   it.each([["renew passport before March", "2027-02-28", "Renew passport"], ["renew car insurance before 14 feb", "2027-02-14", "Renew car insurance"]])(
     "%s: the last day for it", (line, date, title) => expect(on(line, "en")).toMatchObject({ kind: "task", date, title }));

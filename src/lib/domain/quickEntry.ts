@@ -180,7 +180,7 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
     const lead = prev && ["on", "this", "next"].includes(prevWord!) && !taken(prev.index!, s) ? prev.index! : s;
     if (word === "today") { date = today; take("day", lead, e); }
     else if (word === "tonight") { date = today; tonight = true; take("day", lead, e); }
-    else if (["tomorrow", "tmrw", "tmr", "tomorow"].includes(word)) { date = plusDays(today, 1); take("day", lead, e); }
+    else if (["tomorrow", "tmrw", "tmr", "tomorow", "tomoz", "tomos"].includes(word)) { date = plusDays(today, 1); take("day", lead, e); }
     else if (word === "weekend") { date = weekdayOf(today) === 0 ? today : nextWeekday(today, 6); take("day", lead, e); }
     else {
       const wd = WEEKDAYS.find(([re]) => re.test(word))?.[1];
