@@ -41,8 +41,8 @@ export interface Said {
 
 /** Keeps an answer, with everything that goes with it. `at`: where it was tapped. */
 export function sayPlan(plan: CalEvent, a: KeptAnswer, today: string, at?: Element | null): Said {
-  const was = keptLog(getState()!), before = streakState(was, today, pausedDays(was));
-  const log = answerPlan(plan, a), after = streakState(log, today, pausedDays(log));
+  const was = keptLog(getState()!), before = streakState(was, today, pausedDays(was, getState()!));
+  const log = answerPlan(plan, a), after = streakState(log, today, pausedDays(log, getState()!));
   // Moved is its own answer, not a miss (roadmap C3); neither touches the weeks in a row.
   if (a !== "kept") { haptic("soft"); return { plan, a, weeks: after.weeks, total: keptCount(log), milestone: null, isBack: false }; }
   const milestone = milestoneReached(before.weeks, after.weeks), isBack = repaired(before, after);

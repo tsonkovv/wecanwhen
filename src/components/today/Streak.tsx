@@ -12,6 +12,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { nextMilestone, streakState, type Streak, type WeekMark } from "@/lib/domain/kept";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { noteDaily } from "@/lib/funnel";
 import { keptLog, keptPlanFor } from "@/lib/planAnswer";
 import { pausedDays } from "@/lib/lowDay";
@@ -20,17 +21,17 @@ import type { State } from "@/lib/store";
 
 /** The streak worth showing on Today, or null: two weeks or more, or one week with a quiet week covered. */
 export function streakFor(s: State, today: string): Streak | null {
-  const log = keptLog(s), st = streakState(log, today, pausedDays(log));
+  const log = keptLog(s), st = streakState(log, today, pausedDays(log, s));
   return st.weeks >= 2 || st.frozen ? st : null;
 }
 
 const MARK_LABEL: Record<WeekMark, string> = { kept: "kept", paused: "paused", covered: "covered", open: "open", none: "none" };
 
-/** What is next for the run, never a scolding. */
-export function runLine(st: Streak): string {
+/** What is next for the run, never a scolding. `isLastOpen`: how last week was isn't said yet. A week with points and no plan wasn't a quiet one (WCW-261). */
+export function runLine(st: Streak, isLastOpen = false): string {
   const next = nextMilestone(st.weeks);
-  return st.frozen
-    ? tr("Last week was quiet, so your streak waited. Keep one plan this week and it carries on.")
+  return st.frozen && !isLastOpen
+    ? TOGETHER_SCORE ? tr("No plan was kept last week, so your streak waited. Keep one this week and it carries on.") : tr("Last week was quiet, so your streak waited. Keep one plan this week and it carries on.")
     : next ? trn(next - st.weeks, "{n} more week to the next milestone.", "{n} more weeks to the next milestone.") : tr("Time together, week after week.");
 }
 export const EightWeeks = ({ st }: { st: Streak }) => <HStack gap={1} aria-hidden="true">{st.marks.map((m, i) => <span key={i} className="streak-week" data-mark={MARK_LABEL[m]} />)}</HStack>;

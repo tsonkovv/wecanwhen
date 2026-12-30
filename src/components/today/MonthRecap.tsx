@@ -41,16 +41,16 @@ function rowsOf(r: Recap) {
   return [
     { big: String(r.plans), label: trn(r.plans, "plan together", "plans together") },
     { big: String(r.kept), label: trn(r.kept, "kept", "kept") },
-    { big: fmtHours(r.hours * 3_600_000), label: tr("of time together") },
+    ...(r.hours > 0 ? [{ big: fmtHours(r.hours * 3_600_000), label: tr("of time together") }] : []), // whole days have no hours
     ...(r.streak >= 2 ? [{ big: String(r.streak), label: trn(r.streak, "week in a row", "weeks in a row") }] : []),
   ];
 }
 
-/** A month in numbers. All-day entries are no plans of their own, unless somebody said that one happened (WCW-261). */
+/** A month in numbers. All-day entries are no plans of their own, unless somebody said that one happened; one I couldn't come to is not mine (WCW-261). */
 function recapOf(s: State, month: string): Recap {
   const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
   const log = keptLog(s);
-  return monthRecap(s.events.filter((e) => !e.allDay || (TOGETHER_SCORE && log[e.id]?.a === "kept")), shared, log, month, pausedDays(log));
+  return monthRecap(s.events.filter((e) => (TOGETHER_SCORE ? (!e.allDay || log[e.id]?.a === "kept") && e.rsvp?.[ME] !== "no" : !e.allDay)), shared, log, month, pausedDays(log, s));
 }
 
 /** Last month's recap when it is due and not seen on this device, or null (also used by the weekly card). */

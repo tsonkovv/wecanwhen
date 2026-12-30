@@ -3739,6 +3739,12 @@
     "one": "Миналата седмица: {n} обща точка.",
     "other": "Миналата седмица: {n} общи точки."
   },
+  "Last week: {n} plans kept.": {
+    "one": "Миналата седмица: {n} спазен план.",
+    "other": "Миналата седмица: {n} спазени плана."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "Миналата седмица нямаше спазен план, затова серията ти изчака. Спази един тази седмица и тя продължава.",
+  "No plan was kept last week, so your streak waited.": "Миналата седмица нямаше спазен план, затова серията ти изчака.",
   "This week: {n} points together.": {
     "one": "Тази седмица: {n} обща точка.",
     "other": "Тази седмица: {n} общи точки."

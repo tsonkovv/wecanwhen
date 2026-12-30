@@ -88,6 +88,22 @@ describe("which plan is asked about", () => {
   });
 });
 
+describe("what comes after a plan that happened", () => {
+  it("is called off when the answer was a slip or is another one", async () => {
+    const heard: string[] = [];
+    vi.stubGlobal("window", { dispatchEvent: (e: CustomEvent) => void heard.push(`${e.type} ${String(e.detail)}`), addEventListener() {}, removeEventListener() {} });
+    try {
+      const { answerPlan, takeBackPlan, plan } = await evening(), off = () => heard.splice(0).filter((x) => x.startsWith("wcw-pro-trigger-off"));
+      answerPlan(plan(), "kept");
+      expect(off()).toEqual([]);
+      takeBackPlan(plan());
+      expect(off()).toEqual(["wcw-pro-trigger-off kept"]);
+      answerPlan(plan(), "missed");
+      expect(off()).toEqual(["wcw-pro-trigger-off kept"]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
 describe("a tick and its un-tick on phones whose clocks differ", () => {
   it("what I do after somebody else comes after it, also when my clock is behind", async () => {
     const { actions, getState, sp } = await evening();
@@ -122,6 +138,18 @@ describe("the phone changes hands", () => {
     expect([Object.keys(loadKept()), loadPaused(), loadSkipped(), kept.get("wcw-plan-days")]).toEqual([["p"], [day], ["q"], '{"p":["2027-01-01"]}']);
     bringBackKept("ana"); // once
     expect(Object.keys(loadKept())).toEqual(["p"]);
+  });
+
+  it("so do the days I took easy; what can still be taken back stays where it is", async () => {
+    const { setAsideKept, bringBackKept } = await import("./kept"), low = () => JSON.parse(kept.get("wcw-low-battery-v1") ?? "null");
+    kept.set("wcw-low-battery-v1", JSON.stringify({ days: ["2027-01-05"], back: { who: "ana", plans: [] } }));
+    setAsideKept("ana");
+    expect(low()).toEqual({ days: [], back: { who: "ana", plans: [] } });
+    kept.set("wcw-low-battery-v1", JSON.stringify({ days: ["2027-01-12"] })); // on that phone, signed out
+    bringBackKept("ana");
+    expect(low()).toEqual({ days: ["2027-01-05", "2027-01-12"] });
+    setAsideKept("ana"); bringBackKept("dan");
+    expect(low().days).toEqual([]);
   });
 
   it("what was noted before the first sign-in stays with whoever signs in", async () => {

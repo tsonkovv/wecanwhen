@@ -70,7 +70,7 @@ function Plan({ s, plan, onSaid }: { s: State; plan: CalEvent; onSaid: (id: stri
 
 export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, onSaid }: { s: State; week: Week; joined: ReadonlySet<string>; now: number; today: string; isOpen: boolean; onOpenChange: (open: boolean) => void; onSaid: (id: string, isAnswered: boolean) => void }) {
   const prefs = usePrefs();
-  const { score, last, run, isPaused } = week;
+  const { score, last, run, isPaused, isLastOpen } = week;
   const plans = weekPlans(s, joined, now);
   const marks = score.days.filter((d) => d.points > 0).map((d) => `${fmtDayShort(parseISODate(d.day).getTime())}: ${trn(d.points, "{n} point", "{n} points")}`);
   return (
@@ -112,7 +112,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
         <VStack gap={3} className="week-run">
           <VStack gap={1}>
             <Heading level={3}>{runWords(run) || tr("Weeks in a row")}</Heading>
-            <Text type="supporting" color="secondary" textWrap="pretty">{isPaused ? pausedWords(run) : run.weeks >= 2 || run.frozen ? runLine(run) : tr("A week counts when one plan together happened. A quiet week is covered once.")}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{isPaused ? pausedWords(run) : run.weeks >= 2 || run.frozen ? runLine(run, isLastOpen) : tr("A week counts when one plan together happened. A quiet week is covered once.")}</Text>
           </VStack>
           <EightWeeks st={run} />
           <HStack>

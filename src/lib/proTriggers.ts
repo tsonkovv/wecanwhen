@@ -26,3 +26,10 @@ export function offerPro(trigger: ProTrigger, spaceId?: string | null, delayMs?:
   if (!PRO_TRIGGERS_ON || typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent<ProTriggerDetail>(PRO_TRIGGER_EVENT, { detail: { trigger, spaceId, delayMs } }));
 }
+
+export const PRO_CALL_OFF_EVENT = "wcw-pro-trigger-off";
+/** What led to an offer was a slip (WCW-261): one that still waits for its moment isn't made. */
+export function callOffPro(trigger: ProTrigger): void {
+  if (!PRO_TRIGGERS_ON || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<ProTrigger>(PRO_CALL_OFF_EVENT, { detail: trigger }));
+}

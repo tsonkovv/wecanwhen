@@ -15,11 +15,11 @@
   .low-card { scroll-margin-block: 12px; }
   /* Large text: a long word or a time breaks inside its row, never past the card. */
   .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
-  .low-card .meta-part { position: relative; }
-  .low-card .meta-part.is-whole { white-space: normal; }
-  .low-card .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  :is(.low-card, .week-plans) .meta-part { position: relative; }
+  :is(.low-card, .week-plans) .meta-part.is-whole { white-space: normal; }
+  :is(.low-card, .week-plans) .meta-part:not(:first-child) { padding-inline-start: .85em; }
   /* Beside the words, not in front of them: a line breaks after a dot, and a long link left the dot a line of its own. */
-  .low-card .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
+  :is(.low-card, .week-plans) .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
   .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
   .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
   .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }
@@ -234,7 +234,8 @@
 
 /* ---------- Today together (WCW-261) ---------- */
 @layer app {
-  .score { all: unset; box-sizing: border-box; display: grid; gap: 6px; width: 100%; padding: 14px 14px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: inherit; transition: var(--press-back); }
+  .score { all: unset; box-sizing: border-box; display: grid; gap: 6px; width: 100%; padding: 14px 14px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: var(--radius-container) var(--radius-container) 0 0; transition: var(--press-back); }
+  .score:last-child { border-radius: var(--radius-container); }
   .score:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
   .score-top { display: flex; align-items: end; justify-content: space-between; gap: 12px; min-height: 58px; }
   .score-n, .score-head { font-family: var(--font-family-heading); font-weight: 800; color: var(--color-text-primary); }
@@ -270,6 +271,8 @@
     .score-foot { min-height: 20px; }
     .score:has(.score-days) .score-foot { display: contents; }
     .score:has(.score-days) .score-foot > :last-child { order: 4; } /* the way in stands at the end of the row */
+    .score.is-quiet { grid-template-columns: 1fr; }
+    .score-words > :first-child { align-self: end; } /* on the line of the number, whatever is kept free above it */
   }
   /* What was just ticked arrives; what was there when the screen opened is simply there. */
   @media (prefers-reduced-motion: no-preference) {
@@ -286,13 +289,13 @@
   .day-said .plan-acts { margin-inline-end: -44px; }
   @media (max-width: 359px) { .day-no { margin-inline-start: -8px; } }
 
-  /* The sheet's lines begin where its headings do. */
-  .week-plans { margin-inline: calc(-1 * var(--spacing-2)); }
-  .week-plans .meta-part.is-whole { white-space: normal; }
-
   .score-how { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .score-how li { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; gap: 10px; }
   .score-how strong { font-family: var(--font-family-heading); font-size: 20px; font-weight: 800; line-height: 1.2; text-align: end; font-variant-numeric: tabular-nums; }
 }
-@layer app-overrides { @media (max-width: 359px) { .day-no .astryx-button { padding-inline: 8px; } } }
+@layer app-overrides {
+  @media (max-width: 359px) { .day-no .astryx-button { padding-inline: 8px; } }
+  /* The sheet's lines begin where its headings do. */
+  .week-plans { margin-inline: calc(-1 * var(--spacing-2)); }
+}
 @keyframes score-full { 40% { translate: 0 -3px; } }

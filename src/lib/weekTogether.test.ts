@@ -39,6 +39,18 @@ describe("the week as the card and its sheet read it", () => {
   });
 });
 
+describe("last week", () => {
+  const plan = (day: string, over: object = {}) => ({ id: "p", spaceId: "home", title: "Dinner", start: atLocal(day, "19:00"), end: atLocal(day, "21:00"), allDay: false, ...over });
+  const at = (events: object[], activity: Activity[] = []) => weekTogether({ ...state(activity), spaces: [{ id: "home", name: "Home", kind: "couple", members: [{ id: ME, name: "Alex" }, { id: "ana", name: "Ana" }] }], events } as never, home, today).isLastOpen;
+  it("isn't told as one without a plan while nobody has said how its plan was", () => {
+    expect(at([plan("2026-12-26")])).toBe(true);
+    expect(at([plan("2026-12-26")], [line("2026-12-26", "missed", "home", "plans", "p")])).toBe(false);
+    expect(at([plan("2026-12-26", { rsvp: { me: "no" } })])).toBe(false);
+    expect(at([plan("2026-12-29")])).toBe(false); // this week's
+    expect(at([plan("2026-12-21")])).toBe(false); // too long ago to be asked about
+  });
+});
+
 describe("the number somebody saw last", () => {
   it("is kept for each view, and starts over with the week", () => {
     expect(seenScore("all", today)).toBeUndefined();

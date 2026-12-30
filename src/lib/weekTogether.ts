@@ -5,18 +5,25 @@
  */
 import { useSyncExternalStore } from "react";
 import { addDays, isoFromMs } from "./dates";
-import { ASK_WINDOW_MS, streakState, type Streak } from "./domain/kept";
+import { ASK_WINDOW_MS, sameWeek, streakState, type Streak } from "./domain/kept";
+import { answerLine } from "./domain/planAnswers";
 import { weekDays, weekScore, type WeekScore } from "./domain/score";
 import { isPaused, pauseTurn, SEEN, watchPause } from "./kept";
 import { pausedDays } from "./lowDay";
 import { keptLog } from "./planAnswer";
 import { ME, type CalEvent, type State } from "./store";
 
-export interface Week { score: WeekScore; /** last week's points */ last: number; run: Streak; isPaused: boolean }
+export interface Week { score: WeekScore; /** last week's points */ last: number; run: Streak; isPaused: boolean; /** somebody can still say how a plan of last week was */ isLastOpen: boolean }
 
 export function weekTogether(s: State, spaces: ReadonlySet<string>, today: string): Week {
-  const log = keptLog(s), points = (day: string) => weekScore(s.activity, spaces, day, isoFromMs);
-  return { score: points(today), last: points(addDays(today, -7)).total, run: streakState(log, today, pausedDays(log)), isPaused: isPaused(today) };
+  const log = keptLog(s), points = (day: string) => weekScore(s.activity, spaces, day, isoFromMs, s.events);
+  return { score: points(today), last: points(addDays(today, -7)).total, run: streakState(log, today, pausedDays(log, s)), isPaused: isPaused(today), isLastOpen: isLastOpen(s, Date.now(), today) };
+}
+
+/** Nobody has said yet how a plan of last week was, in any space: then nothing is said about that week either. */
+export function isLastOpen(s: State, now: number, today: string): boolean {
+  const shared = new Set(s.spaces.filter((x) => x.members.some((m) => m.id !== ME)).map((x) => x.id)), last = addDays(today, -7);
+  return weekPlans(s, shared, now).some((e) => sameWeek(isoFromMs(e.start), last) && !answerLine(s.activity, e));
 }
 
 /** The plans the week page asks about: what has begun here in the last days, newest first. Not one I said I can't come to. */

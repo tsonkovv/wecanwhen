@@ -4,7 +4,7 @@
  * where there were four: the question about yesterday's plan, today's tasks and chores of the spaces you share, what is left to
  * buy, and the weeks in a row. The rows are picked in src/lib/dayRows.ts, the points counted in src/lib/domain/score.ts.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -14,22 +14,22 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useGlide } from "@/components/ui/Glide";
-import { GlideCard } from "@/components/ui/GlideCard";
+import { GlideCard, newHop } from "@/components/ui/GlideCard";
 import { glyph } from "@/components/ui/glyph";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { metaLine } from "@/components/ui/MetaLine";
 import { useLeaving } from "@/components/ui/Sheet";
 import { nextTogether } from "@/lib/countdown";
-import { addDays, fmtDayTime, fmtTime, fmtTimeRange, isoFromMs, isPastNight } from "@/lib/dates";
+import { addDays, fmtDayTime, fmtRange, fmtTime, fmtTimeRange, isoFromMs, isPastNight } from "@/lib/dates";
 import { dayRows, type DayRow, type DayTakes } from "@/lib/dayRows";
 import type { KeptAnswer } from "@/lib/domain/kept";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { answerLine } from "@/lib/domain/planAnswers";
-import { weekScore } from "@/lib/domain/score";
+import { weekDays, weekScore } from "@/lib/domain/score";
 import { noteDaily } from "@/lib/funnel";
 import { tr, trn } from "@/lib/i18n";
-import { skip } from "@/lib/kept";
+import { loadSkipped, skip } from "@/lib/kept";
 import { keptPlanFor, takeBackPlan } from "@/lib/planAnswer";
 import { haptic, showsScore, usePrefs } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
@@ -52,6 +52,8 @@ export interface DayCtx { joined: ReadonlySet<string>; takes: DayTakes; /** The 
 
 /** When something was tapped. */
 const tapTime = () => Date.now();
+/** A question is about the time its plan has: with a new one it is another. */
+const turnOf = (e: CalEvent) => `${e.id} ${e.start}`;
 
 /** Keyed by day and space, so a new day or another space starts it afresh. */
 export function DayTogether(props: { s: State; now: number; today: string; day: DayCtx }) {
@@ -69,18 +71,24 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
   // ---------- Did it happen? One question at a time, and after its answer none in its place under the thumb. ----------
   const [asked, setAsked] = useState<string[]>([]);
   const [said, setSaid] = useState<Said[]>([]), [gone, setGone] = useState<Record<string, number>>({});
+  const planOf = (id: string) => s.events.find((x) => x.id === id);
   /** When a question was settled: put away, or answered by anybody. A plan that is no more settles itself. */
-  const settledAt = (id: string) => { const e = s.events.find((x) => x.id === id); return gone[id] ?? (e && e.end <= now ? answerLine(s.activity, e)?.at : 0); };
+  const settledAt = (id: string) => { const e = planOf(id); return e ? gone[turnOf(e)] ?? (e.end <= now ? answerLine(s.activity, e)?.at : 0) : 0; };
   // Another one follows only when its plan ended after that, while the app was open.
   const ask = keptPlanFor(s, now, (id) => joined.has(id)), settled = asked.map(settledAt);
   if (ask && !asked.includes(ask.id) && settled.every((at) => at !== undefined && at < ask.end)) setAsked([...asked, ask.id]);
   const unsay = (id: string) => setSaid(said.filter((x) => x.plan.id !== id));
-  const put = (id: string) => { setGone({ ...gone, [id]: tapTime() }); unsay(id); };
-  const say = (plan: CalEvent, a: KeptAnswer, at?: Element | null) => setSaid([...said.filter((x) => x.plan.id !== plan.id), sayPlan(plan, a, today, at)]);
+  const put = (id: string) => { const e = planOf(id); if (e) setGone({ ...gone, [turnOf(e)]: tapTime() }); unsay(id); };
+  // What an answer brings, or takes along again, moves the rows under it at once: the next tap, meant for one that stood there, isn't for what stands there now.
+  const [hop] = useState(newHop);
+  const calm = (e: MouseEvent) => { if (e.detail && hop.isOn() && !(e.target as Element).closest("[data-asks]")) { e.preventDefault(); e.stopPropagation(); } };
+  const say = (plan: CalEvent, a: KeptAnswer, at?: Element | null) => { hop.start(); setSaid([...said.filter((x) => x.plan.id !== plan.id), sayPlan(plan, a, today, at)]); };
+  /** It was a slip: what is over is asked about again, also while another question is open. */
+  const undo = (id: string) => { hop.start(); unsay(id); const e = planOf(id); if (e && e.end <= now && !asked.includes(id)) setAsked([...asked, id]); };
 
   const week = weekTogether(s, joined, today), total = week.score.total;
   const counted = useMemo(() => { const t = hasCountdown ? nextTogether(s, now) : null; return t?.kind === "plan" ? t.event.id : undefined; }, [s, now, hasCountdown]);
-  const questions = asked.filter((id) => gone[id] === undefined).map((id) => s.events.find((e) => e.id === id && e.end <= now)).filter((e) => !!e);
+  const questions = asked.map(planOf).filter((e) => !!e && e.end <= now && gone[turnOf(e)] === undefined && !loadSkipped().includes(e.id)) as CalEvent[];
   // What was ticked while it was on is thanked for where it stood.
   const stay = new Set(said.map((x) => x.plan.id).filter((id) => !questions.some((q) => q.id === id) && s.events.some((e) => e.id === id && answerLine(s.activity, e))));
   const rows = dayRows(s, joined, { now, today, takes, counted, stay, still: (items) => drawn(items, waiting).filter((x) => !sitsDone(x, waiting)) });
@@ -118,11 +126,11 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
   // An answer stays with what follows it until it is put away: thanks, what it cost, a new time.
   const answered = (x: Said) => (
     <ListItem
-      key={x.plan.id} align="start" className="day-said" data-testid="day-said"
+      key={x.plan.id} align="start" className="day-said" data-testid="day-said" data-asks
       startContent={x.a === "kept"
-        ? <CheckboxInput label={tr("It happened: {title}", { title: x.plan.title })} isLabelHidden value onChange={() => { haptic("soft"); takeBackPlan(x.plan); unsay(x.plan.id); }} />
+        ? <CheckboxInput label={tr("It happened: {title}", { title: x.plan.title })} isLabelHidden value onChange={() => { haptic("soft"); takeBackPlan(x.plan); undo(x.plan.id); }} />
         : <span className="day-glyph"><Icon icon={glyph("calendarCheck")} color="secondary" /></span>}
-      label={<PlanSaid s={s} said={x} title={isOneOfMany ? x.plan.title : undefined} more={showsScore(prefs) ? lastWeek(s, joined, x, week.score.days[0].day) : undefined} onGone={() => put(x.plan.id)} onUndo={() => unsay(x.plan.id)} />}
+      label={<PlanSaid s={s} said={x} title={isOneOfMany ? x.plan.title : undefined} more={showsScore(prefs) ? itsWeek(s, joined, x, week.score.days[0].day) : undefined} onGone={() => put(x.plan.id)} onUndo={() => undo(x.plan.id)} />}
       endContent={<IconButton label={tr("Close")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={() => { haptic("soft"); put(x.plan.id); }} />}
     />
   );
@@ -141,7 +149,7 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
       />
     ) : (
       <ListItem
-        key={plan.id} align="start" className="day-ask" data-testid="day-asked"
+        key={plan.id} align="start" className="day-ask" data-testid="day-asked" data-asks
         startContent={<CheckboxInput label={tr("It happened: {title}", { title: plan.title })} isLabelHidden value={false} onChange={(_, e) => say(plan, "kept", e.target)} />}
         label={<Text weight="medium" textWrap="pretty">{tr("Did “{plan}” happen?", { plan: plan.title })}</Text>}
         description={
@@ -187,12 +195,18 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
     else list.push(stay.has(r.id) ? askRow(r.plan) : planRow(r));
   }
 
-  // "Show more" goes away with the tap: whoever works with the keyboard carries on at the first row it brought.
   const box = useRef<HTMLDivElement>(null), isOpening = useRef(false);
+  // The week page was opened from a row that another one has replaced since (the score was switched off or on there): the keyboard carries on at that one.
+  const isAway = isOpen || isLeaving, wasAway = useRef(false);
+  useEffect(() => {
+    if (wasAway.current && !isAway && document.activeElement === document.body) box.current?.querySelector<HTMLElement>(".score")?.focus({ preventScroll: true });
+    wasAway.current = isAway;
+  }, [isAway]);
+  // "Show more" goes away with the tap: whoever works with the keyboard carries on at the first row it brought.
   useEffect(() => {
     if (!isAll || !isOpening.current) return;
     isOpening.current = false;
-    box.current?.querySelectorAll("li")[ROWS]?.querySelector<HTMLElement>("input, a, button")?.focus({ preventScroll: true });
+    box.current?.querySelectorAll(".day-rows li")[ROWS]?.querySelector<HTMLElement>("input, a, button")?.focus({ preventScroll: true });
   }, [isAll]);
 
   const isTask = (id: string) => s.tasks.some((t) => t.id === id);
@@ -205,24 +219,24 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
   const more = isAll || list.length <= ROWS + 1 ? 0 : list.length - ROWS;
   if (!hasWeek && !list.length && !isOpen && !isLeaving) return null;
   return (
-    <VStack gap={3} as="section" aria-labelledby="day-h" data-testid="day-together" data-tour="day-together">
+    <VStack gap={3} as="section" aria-labelledby="day-h" data-testid="day-together" data-tour="day-together" ref={box}>
       <SectionHeader id="day-h" title={tr("Today together")} />
-      <GlideCard padding={0}>
+      <GlideCard padding={0} hop={hop}>
         {hasStrip && <ScoreStrip week={week} where={s.activeSpaceId ?? "all"} today={today} spaces={joined.size} isStarting={isStarting} onOpen={open} />}
         {hasWeek && !hasStrip && <WeekRow week={week} onOpen={open} />}
-        {list.length > 0 && <div className="day-rows" ref={box} data-under={hasWeek || undefined}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{more ? list.slice(0, ROWS) : list}</List></HoldMenu></div>}
+        {list.length > 0 && <div className="day-rows" data-under={hasWeek || undefined} onClickCapture={calm}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{more ? list.slice(0, ROWS) : list}</List></HoldMenu></div>}
         {more > 0 && <div className="day-more"><Button variant="ghost" size="lg" width="100%" label={trn(more, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); isOpening.current = true; setAll(true); }} /></div>}
       </GlideCard>
       <span className="sr-only" role="status">{heard}</span>
-      <WeekSheet s={s} week={week} joined={joined} now={now} today={today} isOpen={isOpen} onOpenChange={setOpen} onSaid={(id, isAnswered) => { if (isAnswered) return put(id); unsay(id); setGone(Object.fromEntries(Object.entries(gone).filter(([k]) => k !== id))); }} />
+      <WeekSheet s={s} week={week} joined={joined} now={now} today={today} isOpen={isOpen} onOpenChange={setOpen} onSaid={(id, isAnswered) => { if (isAnswered) return put(id); unsay(id); const e = planOf(id); setGone(Object.fromEntries(Object.entries(gone).filter(([k]) => !e || k !== turnOf(e)))); }} />
     </VStack>
   );
 }
 
-/** A plan of last week raises last week's number, not the one above: so it says that one. */
-function lastWeek(s: State, joined: ReadonlySet<string>, x: Said, monday: string): string | undefined {
+/** A plan of a week that is over raises that week's number, not the one above: so it says that one. */
+function itsWeek(s: State, joined: ReadonlySet<string>, x: Said, monday: string): string | undefined {
   const day = isoFromMs(x.plan.start);
-  if (x.a !== "kept" || day >= monday || day < addDays(monday, -7)) return undefined;
-  const n = weekScore(s.activity, joined, day, isoFromMs).total;
-  return `${trn(n, "Last week: {n} point", "Last week: {n} points")}.`;
+  if (x.a !== "kept" || day >= monday) return undefined;
+  const n = weekScore(s.activity, joined, day, isoFromMs, s.events).total, [first] = weekDays(day);
+  return `${day >= addDays(monday, -7) ? trn(n, "Last week: {n} point", "Last week: {n} points") : `${fmtRange(first, addDays(first, 6))}: ${trn(n, "{n} point", "{n} points")}`}.`;
 }

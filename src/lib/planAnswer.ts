@@ -8,6 +8,7 @@ import { planToAsk, type KeptAnswer, type KeptLog } from "./domain/kept";
 import { keptLogWith } from "./domain/planAnswers";
 import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { dropKept, loadKept, loadSkipped, saveKept } from "./kept";
+import { callOffPro } from "./proTriggers";
 import { actions, getState, ME, type CalEvent, type State } from "./store";
 
 export const keptLog = (s: Pick<State, "activity" | "events">): KeptLog =>
@@ -18,6 +19,7 @@ type Plan = Pick<CalEvent, "id" | "start">;
 /** Says how a plan went, and gives back what is known now. The phone keeps its own note too: without the switch that is all there is. */
 export function answerPlan(plan: Plan, a: KeptAnswer): KeptLog {
   const mine = saveKept(plan.id, a, isoFromMs(plan.start));
+  if (a !== "kept") callOffPro("kept");
   if (!TOGETHER_SCORE) return mine;
   actions.sayPlan(plan.id, a);
   return keptLog(getState()!);
@@ -27,6 +29,7 @@ export function answerPlan(plan: Plan, a: KeptAnswer): KeptLog {
 export function takeBackPlan(plan: Plan, before?: KeptAnswer): KeptLog {
   if (before) return answerPlan(plan, before);
   dropKept(plan.id);
+  callOffPro("kept");
   if (TOGETHER_SCORE) actions.sayPlan(plan.id, "reopened");
   return keptLog(getState()!);
 }

@@ -68,6 +68,13 @@ describe("the week's points (WCW-261)", () => {
     expect(total([plan("kept", told, sun), plan("reopened", told + H, mon)], "2027-01-10")).toBe(0);
   });
 
+  it("put right in the calendar alone, its points go with it, also into the week before", () => {
+    const mon = MON + 19 * H, sun = mon - DAY, l = [plan("kept", MON + DAY, mon)], now = [{ id: "p", start: sun }], at = (week: string) => weekScore(l, new Set(["s"]), week, dayOf, now).total;
+    expect([at("2027-01-10"), at(WEEK)]).toEqual([PLAN_POINTS, 0]);
+    expect(weekScore(l, new Set(["s"]), WEEK, dayOf, [{ id: "p", start: mon + 7 * DAY }]).total).toBe(PLAN_POINTS); // the next one, still to come
+    expect(weekScore(l, new Set(["s"]), WEEK, dayOf, []).total).toBe(PLAN_POINTS); // deleted
+  });
+
   it("an un-tick takes the tick of that day back, or the one of the last hour over midnight", () => {
     expect(total([line("done", MON + 9 * H), line("undone", MON + 20 * H)])).toBe(0);
     expect(total([line("done", MON + 23.5 * H), line("undone", MON + 24.2 * H)])).toBe(0);

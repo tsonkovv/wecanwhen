@@ -1,7 +1,7 @@
 -- "Did it happen?" gets one answer for everybody in the space (WCW-261, Wave 1 slice 3 "Today together").
 --
 -- The answer is a line in the list history that already syncs: list 'plans', one of four words, whose it is and when. Never the
--- plan's name: the line is called "Plan", and `was` holds when the plan was. Read by the members of the space and written under
+-- plan's name: the line is called "Plan", and `was` holds when the plan was (for one over several days also when it ended). Read by the members of the space and written under
 -- their own name like every other line, never rewritten or taken out; the newest one counts, `reopened` takes the one before
 -- back. It stays 420 days, because the weeks in a row are counted from it; the rest of the history still goes after 30 days.
 -- Both also in a space where nobody writes anything any more: a line used to go only when the space wrote a new one, so now a

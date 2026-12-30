@@ -304,6 +304,7 @@ async function open_(b) {
   ok(!(await p.getByText('Coming up').count()), 'today’s plans don’t stand under "Coming up" as well');
   await card(p).getByTestId('day-asked').getByRole('button', { name: 'It didn’t' }).click();
   ok(!/quiet week/i.test(await says(minute(p))), 'nor while the trip is still on');
+  await p.waitForTimeout(550); // as somebody who has read it: a tap sooner than that isn't for this row (see quick)
   await card(p).getByRole('checkbox', { name: 'It happened: Weekend away' }).click();
   await until(async () => /This week: 30 points together\./.test(await says(minute(p))), 'then its points');
   await wants({ score: false });
@@ -417,7 +418,7 @@ async function first(b) {
   await ctx.close();
 }
 
-async function fits(b, lang, width = 320) {
+async function fits(b, lang, width = 320, textSize = undefined) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: width === 320 ? 640 : 844 } }, lang);
   await seed(p, { asked: true, on: true, history: [...Array.from({ length: 12 }, (_, i) => ['tasks', 'done', at(8, '10:00') + i]), ...[17, 24].map((d) => { const s = +new Date(`2027-02-${d}T19:00:00+01:00`); return ['plans', 'kept', s + 3 * 3600e3, 'me', s]; }), ['plans', 'kept', at(3, '22:00'), 'me', at(3, '19:00')]] });
   await p.evaluate(() => { // a link as a title: nothing in it to break at
@@ -425,11 +426,12 @@ async function fits(b, lang, width = 320) {
     for (const x of [...s.tasks, ...s.events]) if (['d0', 'p0', 'p1'].includes(x.id)) x.title = `https://example.com/${x.id}/4f8a2c77d1e94b5e9c0d1b6a3f5e7788`;
     localStorage.setItem('wcw-data-v1', JSON.stringify(s));
   });
+  if (textSize) await p.evaluate((v) => { const x = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...x, textSize: v })); }, textSize);
   await p.reload();
   await card(p).waitFor();
   const check = async (what) => {
     await p.waitForTimeout(500);
-    await shot(p, `${lang}-${width}-${what.replace(/ /g, '-')}`);
+    await shot(p, `${lang}-${width}${textSize ? '-large' : ''}-${what.replace(/ /g, '-')}`);
     const c = await tight(p);
     ok(!c.length, `${lang}: ${what} fits ${width} px ${c.join(' | ')}`);
   };
@@ -444,8 +446,190 @@ async function fits(b, lang, width = 320) {
   await score(p).click();
   await sheet(p).waitFor();
   await check('the sheet');
+  if (textSize) { // the phone's own setting on top: now the second lines break
+    await p.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'));
+    const c = await cut(p);
+    ok(!c.length, `${lang}: with still larger text its second lines keep their first letters ${c.join(' | ')}`);
+  }
   ok(!english.test(await own(sheet(p))), `${lang}: nor on the sheet`);
   ok(!errors.length, `${lang}: no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** With the largest text a phone offers here: a quiet second line that breaks keeps its first letters. */
+const large = (b, lang) => fits(b, lang, 390, 'xl');
+const prefs = (p, o) => p.evaluate((x) => { const v = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...v, ...x })); }, o);
+/** Plans at Home, straight into the data: [id, title, start, end, over]. */
+const plansAt = (p, list) => p.evaluate((all) => {
+  const s = JSON.parse(localStorage.getItem('wcw-data-v1')), spaceId = s.spaces.find((x) => x.members.some((m) => m.id === 'demo-jamie')).id;
+  for (const [id, title, start, end, over] of all) s.events.push({ id, spaceId, title, start, end, allDay: false, ...over });
+  localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+}, list);
+const when = (iso) => +new Date(iso);
+/** A plan that happened on that evening, as one line of history. */
+const evening = (iso) => ['plans', 'kept', when(`${iso}T22:00:00+01:00`), 'me', when(`${iso}T19:00:00+01:00`)];
+
+/** An answer brings room for what follows it: the card goes with its rows, and a quick next tap does nothing it wasn't meant for. */
+async function quick(b, width) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: 844 } });
+  await seed(p, { asked: true, on: true });
+  await card(p).waitFor();
+  const box = row(p, 'It happened: Dinner at ours'), next = row(p, TITLES[0]);
+  await next.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.waitForTimeout(300);
+  /** For half a second, on every frame: how far the card's edge is from the end of what is in it. */
+  const edge = (act) => Promise.all([p.evaluate(() => new Promise((done) => {
+    const el = document.querySelector('.day-rows').parentElement, from = performance.now(), off = [];
+    const look = () => { off.push(Math.abs(el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)); if (performance.now() - from < 700) requestAnimationFrame(look); else done(Math.round(Math.max(...off))); };
+    look();
+  })), act()]).then(([n]) => n);
+  const spot = await next.boundingBox(), tap = () => p.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  ok(await edge(async () => { await box.click(); await p.waitForTimeout(100); await tap(); }) <= 2, `${width}: "It happened": the card's edge goes with its rows`);
+  ok(new URL(p.url()).pathname === '/app' && !(await p.getByRole('dialog').count()), 'a quick tap where the next box stood opens nothing');
+  ok(await points(p) === 30 && await next.count() === 1 && await row(p, 'It happened: Climbing').count() === 1, 'and ticks nothing it wasn’t meant for');
+  ok(await edge(() => card(p).getByTestId('day-said').getByRole('button', { name: 'Undo' }).click()) <= 2, 'Undo: the edge goes with them too');
+  await next.click();
+  await until(async () => await points(p) === 1, 'after that moment the next box is ticked as ever');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** A slip while another question is open, and a plan that gets a new time while Today is open: each is asked about in its turn. */
+async function again(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { asked: true });
+  await plansAt(p, [['tea', 'Tea', at(10, '14:00'), at(10, '15:02')]]);
+  await p.reload();
+  const said = card(p).getByTestId('day-said'), asked = (title) => card(p).getByTestId('day-asked').filter({ hasText: title });
+  await row(p, 'It happened: Tea').click();
+  await said.waitFor();
+  await p.clock.runFor(5 * 60_000); // Tea is over; last night's dinner has no answer yet
+  await said.getByRole('button', { name: 'Undo' }).click();
+  await until(async () => await asked('Tea').count() === 1 && await asked('Dinner at ours').count() === 1, 'an answer that was a slip: asked about again, also beside another question');
+  await asked('Tea').getByRole('button', { name: 'We moved it' }).click();
+  await said.getByRole('button', { name: 'Close' }).click();
+  await asked('Dinner at ours').getByRole('button', { name: 'Not now' }).click();
+  await until(async () => !(await card(p).getByTestId('day-asked').count()), 'both put away');
+  await elsewhere(ctx, 'const e = s.events.find((x) => x.id === "tea"); e.start = a[0]; e.end = a[1];', [at(10, '16:00'), at(10, '17:00')]);
+  await p.clock.fastForward(2 * 3600_000);
+  await p.clock.runFor(61_000);
+  await until(async () => await asked('Tea').count() === 1 && !(await asked('Dinner at ours').count()), 'its new time is over too: asked about once more, and only that one');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** Two weeks away together after three weeks in a row: they hold all the time, the points are found, nobody calls it quiet. */
+async function away(b) {
+  const trip = [['trip', 'Holiday', when('2027-02-27T08:00:00+01:00'), at(14, '15:00')]], before = ['2027-02-03', '2027-02-10', '2027-02-17'].map(evening);
+  const start = async (now, history = before, plans = trip) => {
+    const x = await open(b, devices['iPhone 13'], undefined, now);
+    await seed(x.p, { history });
+    await plansAt(x.p, plans);
+    await prefs(x.p, { sundayMinute: true, work: 'shifts' });
+    await x.p.reload();
+    await card(x.p).waitFor();
+    return x;
+  };
+  const a = await start('2027-03-08T09:00:00+01:00');
+  ok(/3 weeks in a row/.test(await says(score(a.p))), 'away for the second week, nothing said yet: the weeks in a row are there');
+  await a.ctx.close();
+
+  const { ctx, p, errors } = await start('2027-03-14T18:00:00+01:00');
+  ok(!/quiet week|No plan was kept/i.test(await says(minute(p))), 'back on Sunday evening: no word on a quiet week');
+  await card(p).getByRole('checkbox', { name: 'It happened: Holiday' }).click();
+  const said = card(p).getByTestId('day-said');
+  await until(async () => /22\D+28 Feb: 30 points\./.test(await says(said)), 'the answer says which week the points went to');
+  ok(/4 weeks in a row/.test(await says(card(p))) && /This week: 1 plan kept\./.test(await says(minute(p))), 'the holiday counts as one, and the minute knows it was this week too');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+
+  // Last week had points and no plan: it wasn't quiet. With a plan nobody has answered yet nothing is said about it.
+  const ticked = [...['2027-02-17', '2027-02-24'].map(evening), ['tasks', 'done', at(3, '10:00')], ['tasks', 'done', at(4, '10:00')]];
+  const c = await start('2027-03-08T09:00:00+01:00', ticked, []);
+  ok(/Last week: 2 points together\. No plan was kept last week, so your streak waited\./.test(await says(minute(c.p))), 'a week with points and no plan is told as that');
+  await score(c.p).click();
+  ok(/No plan was kept last week/.test(await says(sheet(c.p))) && !/quiet, so/.test(await says(sheet(c.p))), 'the week page as well');
+  await c.ctx.close();
+  const d = await start('2027-03-08T09:00:00+01:00', ticked, [['film', 'Cinema', at(6, '19:00'), at(6, '21:00')]]);
+  ok(/Did “Cinema” happen/.test(await says(card(d.p))) && !/No plan was kept/.test(await says(minute(d.p))), 'while Cinema is still asked about nobody says that');
+  await score(d.p).click();
+  ok(/No answer yet/.test(await says(sheet(d.p))) && !/No plan was kept/.test(await says(sheet(d.p))), 'nor on the week page');
+  await d.ctx.close();
+  // The number hidden, on a Monday: what was kept last week was kept last week. And a pause that is taken back.
+  const e = await start('2027-03-08T09:00:00+01:00', [evening('2027-03-03'), evening('2027-03-05')], []);
+  await prefs(e.p, { score: false });
+  await e.p.reload();
+  await minute(e.p).waitFor();
+  ok(/Last week: 2 plans kept\./.test(await says(minute(e.p))), 'on a Monday last week’s plans are last week’s');
+  await minute(e.p).getByRole('button', { name: 'Pause this week' }).click();
+  await minute(e.p).getByText('Paused for this week').waitFor();
+  await week_(e.p).click();
+  await sheet(e.p).getByRole('button', { name: 'Carry on this week' }).click();
+  await sheet(e.p).getByRole('button', { name: 'Close' }).click();
+  await until(async () => /Last week: 2 plans kept\./.test(await says(minute(e.p))) && !/Paused/.test(await says(minute(e.p))), 'carried on in the week page: the minute asks again');
+  await e.ctx.close();
+}
+
+/** On a computer: the words on one line, the arrow at the end, a round frame for the keyboard, which keeps its place. */
+async function wide(b) {
+  const { ctx, p, errors } = await open(b, { viewport: { width: 1280, height: 900 } });
+  await seed(p, { asked: true, history: ['2027-02-24', '2027-03-03'].map(evening) });
+  await card(p).waitFor();
+  const y = (el) => el.evaluate((x) => x.getBoundingClientRect().bottom), end = async () => Math.round(await card(p).evaluate((x) => x.querySelector('.day-rows').getBoundingClientRect().right) - await score(p).or(week_(p)).locator('svg').last().evaluate((x) => x.getBoundingClientRect().right));
+  const low = await y(score(p).locator('.score-days'));
+  ok(low - await y(score(p).locator('.score-words > :first-child')) < 8, 'before the first tick the weeks in a row stand on the line of the days');
+  ok(await end() < 24, 'the arrow stands at the end of the row');
+  const round = () => score(p).or(week_(p)).evaluate((x) => getComputedStyle(x).borderTopLeftRadius === getComputedStyle(x.closest('.astryx-card') ?? x.parentElement.parentElement).borderTopLeftRadius && parseFloat(getComputedStyle(x).borderTopLeftRadius) > 10);
+  ok(await round(), 'the frame of the keyboard follows the card’s corners');
+  const at_ = () => p.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+  for (const [from, to] of [['score', 'week-row'], ['week-row', 'score']]) {
+    await p.getByTestId(from).focus();
+    await p.keyboard.press('Enter');
+    await sheet(p).waitFor();
+    await sheet(p).getByRole('switch', { name: 'Show the score on Today' }).focus();
+    await p.keyboard.press('Space');
+    await p.keyboard.press('Escape');
+    await until(async () => await at_() === to, `switched ${to === 'score' ? 'on' : 'off'} with the keyboard: it carries on at the row that is there now`);
+    ok(await end() < 24 && await round(), 'whose arrow and frame are in their place');
+  }
+  const left = await sheetLeft(p);
+  ok(Math.abs(left[0] - left[1]) <= 1, `on the week page the plans begin where their heading does (${left.join(', ')})`);
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+async function sheetLeft(p) {
+  await score(p).click();
+  await sheet(p).locator('.week-plans').waitFor();
+  await p.waitForTimeout(500);
+  return sheet(p).evaluate((el) => { const x = (n) => { const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left); };
+    return [x([...el.querySelectorAll('h3')].find((h) => /happen/.test(h.innerText))), x(el.querySelector('.week-plans .astryx-text'))]; });
+}
+
+/** Nobody has joined yet: there is no card, and the weeks in a row stay where they were. */
+async function alone(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { history: ['2027-02-17', '2027-02-24', '2027-03-03'].map(evening) });
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.map((x) => ({ ...x, members: x.members.filter((m) => m.id === 'me') })); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+  await p.reload();
+  await p.getByTestId('streak').waitFor();
+  ok(/3 weeks in a row/.test(await says(p.getByTestId('streak'))) && !(await card(p).count()), 'nobody has joined: no card, and the weeks in a row stand on Today as before');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** The month looks back: a holiday of whole days has no hours, and an evening I couldn't come to isn't mine. */
+async function month(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13'], undefined, '2027-04-01T10:00:00+02:00');
+  await seed(p, {});
+  await plansAt(p, [['trip', 'Holiday', at(6, '00:00'), at(22, '00:00'), { allDay: true }], ['quiz', 'Quiz night', at(3, '18:00'), at(3, '23:00'), { rsvp: { me: 'no' } }]]);
+  await p.evaluate((t) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')), spaceId = s.events.find((e) => e.id === 'trip').spaceId, line = (itemId, was, by) => ({ id: `r${itemId}`, spaceId, list: 'plans', itemId, title: 'Plan', action: 'kept', was: new Date(was).toISOString(), by, at: t.told });
+    s.activity.push(line('trip', t.trip, 'me'), line('quiz', t.quiz, 'demo-jamie')); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, { trip: at(6, '00:00'), quiz: at(3, '18:00'), told: at(22, '10:00') });
+  await p.reload();
+  const recap = p.getByTestId('month-recap');
+  await recap.waitFor();
+  const text = await says(recap);
+  ok(/1 plan together\s*·\s*1 kept/.test(text) && !/\d h /.test(text), `one plan together, and no "0 h" (${text.split('\n')[1]})`);
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }
 
@@ -455,7 +639,9 @@ async function fits(b, lang, width = 320) {
   if (process.env.DAY_OFF) await off(b);
   else if (only === 'fits') await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => fits(b, l)));
   else if (only === 'steady') await Promise.all([['en', 390], ['cs', 390], ['pl', 320], ['uk', 320], ['bg', 320], ['en', 1280]].map(([l, w]) => steady(b, l, w)));
-  else if (only) await ({ ticks, plans, week, spaces, sunday, open: open_, asks, first })[only](b);
+  else if (only === 'large') await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l)));
+  else if (only === 'quick') for (const w of [390, 320, 1280]) await quick(b, w);
+  else if (only) await ({ ticks, plans, week, spaces, sunday, open: open_, asks, first, again, away, wide, month, alone })[only](b);
   else {
     await Promise.all([ticks(b), plans(b), week(b)]);
     await Promise.all([spaces(b), sunday(b), fits(b, 'cs'), fits(b, 'pl')]);
@@ -463,6 +649,9 @@ async function fits(b, lang, width = 320) {
     await Promise.all([open_(b), asks(b), first(b)]);
     await Promise.all([steady(b, 'en', 390), steady(b, 'cs', 390), steady(b, 'pl', 320)]);
     await Promise.all([steady(b, 'uk', 320), steady(b, 'bg', 320), steady(b, 'en', 1280)]);
+    for (const w of [390, 1280]) await quick(b, w); // alone: what it looks at is over in half a second
+    await Promise.all([again(b), away(b), wide(b), month(b), alone(b)]);
+    await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l)));
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

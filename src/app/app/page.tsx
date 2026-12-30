@@ -175,8 +175,9 @@ export default function TodayPage() {
     );
   }
 
-  // With one system for the week (WCW-261) its run stands in "Today together", and the stamps on your profile.
-  const streaks = !TOGETHER_SCORE && <><LogStreak s={s} today={today} /><StreakRow key={`streak ${today}`} s={s} now={now} today={today} /></>; // the row anew each day, like the weekly card below
+  // With one system for the week (WCW-261) its run stands in "Today together" once somebody has joined, and the stamps on your profile.
+  const run = <StreakRow key={`streak ${today}`} s={s} now={now} today={today} />; // anew each day, like the weekly card below
+  const streaks = TOGETHER_SCORE ? !joined.size && run : <><LogStreak s={s} today={today} />{run}</>;
   return (
     <VStack gap={6}>
       <PageHeader

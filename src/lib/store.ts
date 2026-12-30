@@ -40,6 +40,7 @@ import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution, type PlanAction } from "./domain/activity";
+import { planWas } from "./domain/planAnswers";
 import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
@@ -678,7 +679,7 @@ export const actions = {
       if (!e || s.spaces.find((x) => x.id === e.spaceId)?.kind === "personal") return {};
       // The newest word counts, so a second tap in the same millisecond, or after a clock that ran ahead, still comes last.
       const at = Math.max(Date.now(), ...s.activity.filter((a) => a.list === "plans" && a.itemId === id).map((a) => a.at + 1));
-      return { activity: trimActivity(logActivity(s.activity, { id: uid(), spaceId: e.spaceId, list: "plans", itemId: id, title: PLAN_LINE, action, was: new Date(e.start).toISOString(), by: ME, at }), Date.now()) };
+      return { activity: trimActivity(logActivity(s.activity, { id: uid(), spaceId: e.spaceId, list: "plans", itemId: id, title: PLAN_LINE, action, was: planWas(e, isoFromMs), by: ME, at }), Date.now()) };
     });
   },
 

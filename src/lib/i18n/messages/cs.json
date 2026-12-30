@@ -4057,6 +4057,14 @@
     "many": "Minulý týden: {n} společného bodu.",
     "other": "Minulý týden: {n} společných bodů."
   },
+  "Last week: {n} plans kept.": {
+    "one": "Minulý týden: {n} plán dodržen.",
+    "few": "Minulý týden: {n} plány dodrženy.",
+    "many": "Minulý týden: {n} plánu dodrženo.",
+    "other": "Minulý týden: {n} plánů dodrženo."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "Minulý týden nebyl dodržen žádný plán, tak tvoje série počkala. Dodrž tento týden jeden a pokračuje dál.",
+  "No plan was kept last week, so your streak waited.": "Minulý týden nebyl dodržen žádný plán, tak tvoje série počkala.",
   "This week: {n} points together.": {
     "one": "Tento týden: {n} společný bod.",
     "few": "Tento týden: {n} společné body.",

@@ -62,16 +62,21 @@ export function forgetKept() {
 /** By account, what this phone noted for somebody who has signed out: their answers, pauses and where their plans stood. */
 const ASIDE = "wcw-kept-of";
 const THEIRS = [KEY, SKIP, PAUSE, PLAN_DAYS];
+/** Of ./lowDay.ts only its days are somebody's weeks; what can still be taken back there knows itself whose it is. */
+const LOW = "wcw-low-battery-v1";
+const lowOf = (v: unknown) => { const r = isRec(v) ? v : {}; return { rest: r, days: Array.isArray(r.days) ? r.days : [] }; };
 type Aside = Record<string, Record<string, unknown>>;
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const parse = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
 const asides = (): Aside => { const v = parse(ASIDE); return isRec(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, Record<string, unknown>] => isRec(e[1]))) : {}; };
 /** Signed out: the next person on this phone doesn't get this one's weeks in a row or paused week (WCW-261). They wait. */
 export function setAsideKept(who: string) {
-  const mine = Object.fromEntries(THEIRS.map((k) => [k, parse(k)] as const).filter(([, v]) => v !== null));
+  const { rest, days } = lowOf(parse(LOW));
+  const mine = Object.fromEntries([...THEIRS.map((k) => [k, parse(k)] as const), [LOW, days.length ? days : null] as const].filter(([, v]) => v !== null));
   try {
     if (Object.keys(mine).length) localStorage.setItem(ASIDE, JSON.stringify({ ...asides(), [who]: mine }));
     for (const k of [...THEIRS, SEEN]) localStorage.removeItem(k);
+    if (days.length) localStorage.setItem(LOW, JSON.stringify({ ...rest, days: [] }));
   } catch { /* blocked storage: nothing was kept either */ }
   turned();
 }
@@ -85,6 +90,8 @@ export function bringBackKept(who: string) {
       if (Array.isArray(then)) localStorage.setItem(k, JSON.stringify([...then, ...(Array.isArray(now) ? now.filter((x) => !then.includes(x)) : [])]));
       else if (isRec(then)) localStorage.setItem(k, JSON.stringify({ ...then, ...(isRec(now) ? now : {}) }));
     }
+    const then = was[LOW], now = lowOf(parse(LOW));
+    if (Array.isArray(then)) localStorage.setItem(LOW, JSON.stringify({ ...now.rest, days: [...new Set([...then, ...now.days])].sort() }));
     localStorage.setItem(ASIDE, JSON.stringify(rest));
   } catch { /* they stay where they are */ }
   turned();

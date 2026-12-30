@@ -95,9 +95,9 @@ export function streakState(log: KeptLog, today: string, paused: string[] = []):
  * that moved or didn't happen, low-battery days, and the later weeks of a long holiday together (WCW-261), which counts in its
  * first. Given to `streakState` as paused; a plan kept in such a week counts.
  */
-export const gentleDays = (log: KeptLog, low: readonly string[]): string[] => [...Object.values(log).flatMap((e) => (e.a !== "kept" ? [e.day] : e.to ? weeksAfter(e.day, e.to) : [])), ...low];
-/** A day of every week after `day`'s, up to the one `to` is in. */
-const weeksAfter = (day: string, to: string) => Array.from({ length: Math.min(RUN_WEEKS, Math.max(0, weekOf(to) - weekOf(day))) }, (_, i) => new Date(utc(day) + (i + 1) * 7 * DAY).toISOString().slice(0, 10));
+export const gentleDays = (log: KeptLog, low: readonly string[]): string[] => [...Object.values(log).flatMap((e) => weeksFrom(e.day, e.to ?? e.day).slice(e.a === "kept" ? 1 : 0)), ...low];
+/** A day of every week from `day`'s up to the one `to` is in. */
+export const weeksFrom = (day: string, to: string) => Array.from({ length: Math.min(RUN_WEEKS, Math.max(0, weekOf(to) - weekOf(day))) + 1 }, (_, i) => new Date(utc(day) + i * 7 * DAY).toISOString().slice(0, 10));
 
 /** The milestone the run stands at now that it went from `before` to `after` weeks, or null. One that was jumped over isn't where it is. */
 export const milestoneReached = (before: number, after: number): number | null => (before < after && MILESTONES.some((m) => m === after) ? after : null);

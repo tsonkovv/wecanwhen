@@ -4057,6 +4057,14 @@
     "many": "Poprzedni tydzień: {n} wspólnych punktów.",
     "other": "Poprzedni tydzień: {n} wspólnego punktu."
   },
+  "Last week: {n} plans kept.": {
+    "one": "W zeszłym tygodniu: {n} plan dotrzymany.",
+    "few": "W zeszłym tygodniu: {n} plany dotrzymane.",
+    "many": "W zeszłym tygodniu: {n} planów dotrzymanych.",
+    "other": "W zeszłym tygodniu: {n} planu dotrzymanego."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "W zeszłym tygodniu żaden plan nie doszedł do skutku, więc twoja seria poczekała. Dotrzymaj w tym tygodniu jednego, a pójdzie dalej.",
+  "No plan was kept last week, so your streak waited.": "W zeszłym tygodniu żaden plan nie doszedł do skutku, więc twoja seria poczekała.",
   "This week: {n} points together.": {
     "one": "Ten tydzień: {n} wspólny punkt.",
     "few": "Ten tydzień: {n} wspólne punkty.",

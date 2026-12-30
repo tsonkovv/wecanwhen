@@ -21,7 +21,7 @@ import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useAdd } from "@/components/app/add/AddSheet";
-import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate } from "@/lib/dates";
+import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate, startOfWeek } from "@/lib/dates";
 import { joinedSpaces } from "@/lib/dayRows";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
 import { nextSharedTime, planIn } from "@/lib/plan";
@@ -41,7 +41,7 @@ import { pausedDays } from "@/lib/lowDay";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
 import { offerPro } from "@/lib/proTriggers";
-import { usePauseTurn } from "@/lib/weekTogether";
+import { isLastOpen, usePauseTurn } from "@/lib/weekTogether";
 
 /** Which screen of the minute is due today, or null; `ahead` = shared plans in the coming week (also used by the weekly card). */
 export function minuteFor(s: State, today: string, prefs: Prefs, justPaused = false) {
@@ -66,8 +66,10 @@ export function SundayMinute(props: { s: State; now: number; today: string }) {
 function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const prefs = usePrefs();
   const add = useAdd();
-  const [screen, setScreen] = useState<"back" | "pick" | "paused">("back");
+  const [picked, setScreen] = useState<"back" | "pick" | "paused">("back");
   usePauseTurn();
+  // Paused here and carried on in "Your week together": it asks again.
+  const screen = picked === "paused" && !isPaused(addDays(today, 1)) ? "back" : picked;
   const log = keptLog(s); // read anew: the card above may be answered while this one stands here
   const { step, shared, ahead, weekday } = minuteFor(s, today, prefs, screen === "paused");
   // WCW-186: the minute asked for a plan (once per page load; off until FUNNEL_COUNT_ON).
@@ -80,20 +82,21 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   // The week it closes: this one on a Sunday, last week for whoever opens it later (shift workers).
   const closed = weekday === 0 ? today : addDays(today, -7);
   const inView = joinedSpaces(s), isClosedPaused = TOGETHER_SCORE && isPaused(closed);
-  const points = TOGETHER_SCORE && showsScore(prefs) && !isClosedPaused ? weekScore(s.activity, inView.size ? inView : joinedSpaces({ ...s, activeSpaceId: null }), closed, isoFromMs).total : 0;
-  const weekStart = addDays(today, -6);
-  const keptThisWeek = Object.values(log).filter((e) => e.a === "kept" && e.day >= weekStart && e.day <= today).length;
+  const points = TOGETHER_SCORE && showsScore(prefs) && !isClosedPaused ? weekScore(s.activity, inView.size ? inView : joinedSpaces({ ...s, activeSpaceId: null }), closed, isoFromMs, s.events).total : 0;
+  // With the score a week is Monday to Sunday everywhere, and a holiday together belongs to every week it was in.
+  const from = TOGETHER_SCORE ? startOfWeek(closed) : addDays(today, -6), to = addDays(from, 6);
+  const keptThen = Object.values(log).filter((e) => e.a === "kept" && (e.to ?? e.day) >= from && e.day <= to).length;
   // WCW-199: a quiet week is covered, said kindly; the streak is never "lost" in words.
-  const st = streakState(log, today, pausedDays(log));
+  const st = streakState(log, today, pausedDays(log, s));
   const streak = st.weeks;
-  const streakLine = st.frozen
-    ? tr("Last week was quiet, so your streak waited.")
+  const streakLine = st.frozen && !(TOGETHER_SCORE && isLastOpen(s, now, today))
+    ? TOGETHER_SCORE ? tr("No plan was kept last week, so your streak waited.") : tr("Last week was quiet, so your streak waited.")
     : streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : null;
   // Not said while the week isn't over: a plan is on, or nobody has said how one was (WCW-261).
   const isOpenYet = TOGETHER_SCORE && (!!keptPlanFor(s, now) || s.events.some((e) => e.start <= now && e.end > now && e.rsvp?.[ME] !== "no" && shared.some((sp) => sp.id === e.spaceId)));
   const weekLine = isClosedPaused ? ""
     : points > 0 ? (weekday === 0 ? trn(points, "This week: {n} point together.", "This week: {n} points together.") : trn(points, "Last week: {n} point together.", "Last week: {n} points together."))
-    : keptThisWeek > 0 ? trn(keptThisWeek, "This week: {n} plan kept.", "This week: {n} plans kept.") : isOpenYet ? "" : tr("A quiet week. That’s fine.");
+    : keptThen > 0 ? (weekday === 0 || !TOGETHER_SCORE ? trn(keptThen, "This week: {n} plan kept.", "This week: {n} plans kept.") : trn(keptThen, "Last week: {n} plan kept.", "Last week: {n} plans kept.")) : isOpenYet ? "" : tr("A quiet week. That’s fine.");
   const backLine = [weekLine, streakLine].filter(Boolean).join(" ");
   // On a Sunday the week to pause is the one that starts tomorrow, and the card above shows the one that ends today.
   const isNext = TOGETHER_SCORE && weekday === 0;

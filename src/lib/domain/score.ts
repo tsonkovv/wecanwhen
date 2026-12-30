@@ -7,7 +7,7 @@
  * thing stands now, not what was done on Tuesday. So two phones agree as soon as they have the same lines.
  */
 import { inOrder, type Activity, type ActivityAction } from "./activity";
-import { saidByDay } from "./planAnswers";
+import { saidByDay, type PlanLike } from "./planAnswers";
 
 export const PLAN_POINTS = 30;
 export const TICK_POINTS = 1;
@@ -27,13 +27,13 @@ export function weekDays(day: string): string[] {
   return Array.from({ length: 7 }, (_, i) => new Date(monday + i * 86_400_000).toISOString().slice(0, 10));
 }
 
-/** `spaces`: whose lines count. `day`: any day of the week. `dayOf`: the day a moment falls on where this phone is. */
-export function weekScore(lines: readonly Activity[], spaces: ReadonlySet<string>, day: string, dayOf: (ms: number) => string): WeekScore {
+/** `spaces`: whose lines count. `day`: any day of the week. `dayOf`: the day a moment falls on where this phone is. `now`: the plans as they stand. */
+export function weekScore(lines: readonly Activity[], spaces: ReadonlySet<string>, day: string, dayOf: (ms: number) => string, now: readonly PlanLike[] = []): WeekScore {
   const days = weekDays(day), ticks = new Map(days.map((d) => [d, 0])), plans = new Map<string, number>();
   const tick = (d: string) => { const was = ticks.get(d); if (was !== undefined) ticks.set(d, was + 1); };
   const mine = lines.filter((l) => spaces.has(l.spaceId));
 
-  for (const said of saidByDay(mine, dayOf).values()) {
+  for (const said of saidByDay(mine, dayOf, now).values()) {
     // The same plan on two days of one week is one evening that moved.
     const first = days.find((d) => said.get(d)?.action === "kept");
     if (first) plans.set(first, (plans.get(first) ?? 0) + 1);

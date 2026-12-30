@@ -3,13 +3,15 @@
  * days themselves, so that no streak counts them against anybody. On this device only, never synced or sent.
  */
 import { useSyncExternalStore } from "react";
-import { addDays, atLocal } from "./dates";
+import { addDays, atLocal, isoFromMs } from "./dates";
 import { gentleDays, type KeptLog } from "./domain/kept";
 import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { waitingDays } from "./domain/planAnswers";
 import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { loadPaused } from "./kept";
 import type { LowDay } from "./lowBattery";
 import { leftDays } from "./planDays";
+import type { State } from "./store";
 
 const KEY = "wcw-low-battery-v1", EVT = "wcw-low-battery";
 /** As many days as the longest streak looks back. */
@@ -107,5 +109,10 @@ export function useBack(who: string) {
 export const lowDays = (): string[] => (LOW_BATTERY ? read().days : EMPTY.days);
 export const useLowDays = (): string[] => { const { days } = useKept(); return LOW_BATTERY ? days : EMPTY.days; };
 
-/** Weeks the streak skips: those somebody paused, and the gentle ones, also when somebody else moved the plan. */
-export const pausedDays = (log: KeptLog): string[] => (LOW_BATTERY || TOGETHER_SCORE ? [...loadPaused(), ...gentleDays(log, [...lowDays(), ...leftDays()])] : loadPaused());
+/** Weeks the streak skips: those somebody paused, the gentle ones, also when somebody else moved the plan, and those a long plan still waits in for its answer. */
+export function pausedDays(log: KeptLog, s: Pick<State, "events" | "spaces" | "activity">): string[] {
+  if (!LOW_BATTERY && !TOGETHER_SCORE) return loadPaused();
+  const shared = new Set(s.spaces.filter((x) => x.kind !== "personal").map((x) => x.id));
+  const waiting = TOGETHER_SCORE ? waitingDays(s.events.filter((e) => shared.has(e.spaceId)), s.activity, Date.now(), isoFromMs) : [];
+  return [...loadPaused(), ...gentleDays(log, [...lowDays(), ...leftDays(), ...waiting])];
+}
