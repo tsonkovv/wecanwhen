@@ -4089,6 +4089,31 @@
     "many": "спільних балів цього тижня, в усіх просторах",
     "other": "спільного бала цього тижня, в усіх просторах"
   },
+  "The answers are in": "Відповіді вже є",
+  "See when it works. Not in yet? Add your times.": "Подивися, коли всім зручно. Ще не з нами? Додай свій час.",
+  "{names} answered this link too.": {
+    "one": "Є ще відповідь на це посилання: {names}.",
+    "few": "Є ще відповіді на це посилання: {names}.",
+    "many": "Є ще відповіді на це посилання: {names}.",
+    "other": "Є ще відповіді на це посилання: {names}."
+  },
+  "Put the answers together": "Об’єднати відповіді",
+  "Everyone goes into one link. Nobody else sees it until you send it.": "Усі будуть в одному посиланні. Ніхто інший його не побачить, доки ти його не надішлеш.",
+  "There’s no room for {names}: one link holds up to {n} people. Nobody else sees it until you send it.": "Не вміститься: {names}. В одному посиланні може бути щонайбільше {n} людей. Ніхто інший його не побачить, доки ти його не надішлеш.",
+  "Each name counts once: {names}. Two different people? One of them needs another name.": "Кожне ім’я рахується один раз: {names}. Це двоє різних людей? Комусь із них потрібне інше ім’я.",
+  "One link holds up to {n} ideas. Left out: {list}.": "В одному посиланні може бути щонайбільше {n} ідей. Не вміститься: {list}.",
+  "Keep the answers apart": "Залишити відповіді окремо",
+  "Send it to everyone": "Надіслати всім",
+  "Nobody else sees this until you send it.": "Ніхто інший цього не побачить, доки ти це не надішлеш.",
+  "Your times are filled in from your earlier answer. Check them, then see when it works.": "Час заповнено з твоєї попередньої відповіді. Перевір його й подивися, коли всім зручно.",
+  "Your free times are filled in. Check them, then get your link.": "Твій вільний час заповнено. Перевір його, а тоді отримай своє посилання.",
+  "Ask someone else when they’re free. Your times are filled in already.": "Запитай ще когось про вільний час. Твій уже заповнено.",
+  "Asking a group? Answers can come back one by one. Open each of them here to see when you’re all free.": "Питаєш цілу групу? Відповіді можуть надходити по одній. Відкрий тут кожну й побачиш, коли всі вільні.",
+  "{names} have answered. Open your link to see when you’re all free.": "Відповіді: {names}. Відкрий своє посилання й побачиш, коли всі вільні.",
+  "{names} have answered. Open your link and put the answers together to see when you’re all free.": "Відповіді: {names}. Відкрий своє посилання, об’єднай відповіді й побачиш, коли всі вільні.",
+  "Can a whole group answer one link?": "Чи може ціла група відповісти за одним посиланням?",
+  "Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send the joined link to everyone. Whoever answers the newest link is added to the answers already in it.": "Так. Якщо всі відкриють перше посилання, кожна відповідь повернеться окремим посиланням: відкрий їх по черзі на телефоні, з якого надіслано перше, і торкнися «Об’єднати відповіді». Потім надішли всім спільне посилання. Хто відповість за найновішим посиланням, додасться до відповідей, які в ньому вже є.",
+  "group friends several people answers together": "група друзі кілька людей відповіді разом",
   "Everything shared today is on one card. Tick it off and the week’s points go up for all of you.": "Усе спільне на сьогодні на одній картці. Познач зроблене, і бали за тиждень зростуть для всіх вас.",
   "Tired? See what can wait and ask for a shorter evening. Nothing changes before your yes.": "Немає сил? Подивись, що може почекати, і попроси про коротший вечір. Без твого «так» нічого не зміниться."
 }
