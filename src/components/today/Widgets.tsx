@@ -6,7 +6,7 @@
  */
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { nextTogether } from "@/lib/countdown";
 import { Countdown, NextRow } from "./Countdown";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -168,9 +168,12 @@ function Tonight({ s, now }: WidgetCtx) {
   );
 }
 
-function Upcoming({ s, now, today }: WidgetCtx) {
-  const horizon = atLocal(addDays(today, 7), "00:00");
-  const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
+function Upcoming({ s, now, today, day }: WidgetCtx) {
+  const horizon = atLocal(addDays(today, 7), "00:00"), tomorrow = atLocal(addDays(today, 1), "00:00");
+  // What is on today stands above, in "Today together" or as the next plan (WCW-261): this begins after it.
+  const { left, isEmptied } = leftOver(inScope(s, s.events).filter((e) => e.end > now && e.start < horizon), (e) => !!day?.joined.has(e.spaceId) && e.start < tomorrow && e.rsvp?.[ME] !== "no");
+  const events = left.sort((a, b) => a.start - b.start).slice(0, 5);
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="up" title={tr("Coming up")} action={events.length ? <Button variant="ghost" label={tr("Calendar")} href="/app/calendar" /> : undefined}>
       {events.length === 0 ? (
@@ -237,6 +240,13 @@ function leftOver<T>(items: T[], isTaken: (x: T) => boolean): { left: T[]; isEmp
   const left = items.filter((x) => !isTaken(x));
   return { left, isEmptied: !left.length && items.length > 0 };
 }
+/** A card with nothing left to say isn't there when Today opens. One you are adding things in doesn't go away under your thumb. */
+function useStaysPut(isEmptied: boolean, space: string | null | undefined): boolean {
+  const [was, setWas] = useState({ space, isShown: !isEmptied });
+  if (was.space !== space) setWas({ space, isShown: !isEmptied });
+  else if (!isEmptied && !was.isShown) setWas({ space, isShown: true });
+  return !isEmptied || (was.space === space && was.isShown);
+}
 const inDay = ({ day, today }: WidgetCtx) => (t: Task) => !!day && takesTask(t, day.joined, today, day.takes);
 
 function Tasks(ctx: WidgetCtx) {
@@ -249,7 +259,7 @@ function Tasks(ctx: WidgetCtx) {
   // A long-term reminder has its own card, and rests until its time (WCW-224).
   const { left, isEmptied } = leftOver(useStillToDo(inScope(s, s.tasks)).filter((t) => (remindOf(t) ? !remindersShown && !resting(t, today) : !(choresShown && isRepeat(t.repeat)))), inDay(ctx));
   const tasks = left.sort(bySoonest).slice(0, 5);
-  if (isEmptied) return null;
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="task" title={tr("Tasks")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={tasks.length ? "list" : "empty"}>
@@ -271,7 +281,7 @@ function Chores(ctx: WidgetCtx) {
   const glide = useGlide();
   const { left, isEmptied } = leftOver(useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat) && !remindOf(t)), inDay(ctx));
   const chores = left.sort(bySoonest).slice(0, 6);
-  if (isEmptied) return null;
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="chore" title={tr("Chores")} action={chores.length ? <Button variant="ghost" label={tr("Add chore")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={chores.length ? "list" : "empty"}>
@@ -291,7 +301,7 @@ function Shopping({ s, day }: WidgetCtx) {
   const menu = useShopMenu();
   const glide = useGlide();
   const { left: shopping, isEmptied } = leftOver(useStillToDo(inScope(s, s.shopping)), (x) => !!day?.joined.has(x.spaceId));
-  if (isEmptied) return null;
+  if (!useStaysPut(isEmptied, s.activeSpaceId)) return null;
   return (
     <Section id="shop" title={tr("Shopping")} action={shopping.length ? <Button variant="ghost" label={tr("Add items")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
       <Swap id={shopping.length === 0 ? "empty" : shopping.length <= 4 ? "list" : "count"}>

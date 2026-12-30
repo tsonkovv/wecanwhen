@@ -18,7 +18,7 @@ import { metaLine } from "@/components/ui/MetaLine";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BottomSheet } from "@/components/ui/Sheet";
 import { fmtDayShort, parseISODate } from "@/lib/dates";
-import { ASK_WINDOW_MS, type KeptAnswer } from "@/lib/domain/kept";
+import type { KeptAnswer } from "@/lib/domain/kept";
 import { answerLine } from "@/lib/domain/planAnswers";
 import { PLAN_POINTS, SHOP_CAP, TICK_POINTS } from "@/lib/domain/score";
 import { msg, tr, trc, trn } from "@/lib/i18n";
@@ -27,8 +27,8 @@ import { answerPlan, takeBackPlan } from "@/lib/planAnswer";
 import { haptic, setPrefs, showsScore, usePrefs } from "@/lib/prefs";
 import { ME, memberName, type CalEvent, type State } from "@/lib/store";
 import { countStep } from "@/lib/togetherCount";
-import type { Week } from "@/lib/weekTogether";
-import { pointWords, runWords, ScoreDays } from "./ScoreStrip";
+import { weekPlans, type Week } from "@/lib/weekTogether";
+import { emptyWeek, pausedWords, pointWords, runWords, ScoreDays } from "./ScoreStrip";
 import { EightWeeks, runLine } from "./Streak";
 
 export const ANSWER: Record<KeptAnswer, string> = { kept: msg("It happened"), moved: msg("We moved it"), missed: msg("It didn’t") };
@@ -71,7 +71,7 @@ function Plan({ s, plan, onSaid }: { s: State; plan: CalEvent; onSaid: (id: stri
 export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, onSaid }: { s: State; week: Week; joined: ReadonlySet<string>; now: number; today: string; isOpen: boolean; onOpenChange: (open: boolean) => void; onSaid: (id: string, isAnswered: boolean) => void }) {
   const prefs = usePrefs();
   const { score, last, run, isPaused } = week;
-  const plans = s.events.filter((e) => joined.has(e.spaceId) && e.start <= now && now - e.end <= ASK_WINDOW_MS && e.rsvp?.[ME] !== "no").sort((a, b) => b.start - a.start);
+  const plans = weekPlans(s, joined, now);
   const marks = score.days.filter((d) => d.points > 0).map((d) => `${fmtDayShort(parseISODate(d.day).getTime())}: ${trn(d.points, "{n} point", "{n} points")}`);
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={tr("Your week together")} padding={4}>
@@ -84,7 +84,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
           {isPaused ? <span className="score-head">{tr("This week is paused")}</span> : (
             <>
               <span className="score-top">
-                {score.total ? <span className="score-n"><RollingNumber value={String(score.total)} /></span> : <span className="score-head">{tr("A new week")}</span>}
+                {score.total ? <span className="score-n"><RollingNumber value={String(score.total)} /></span> : <span className="score-head">{emptyWeek(score.days, today)}</span>}
                 <ScoreDays days={score.days} today={today} />
               </span>
               <span className="sr-only">{marks.join(", ")}</span>
@@ -99,7 +99,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
           <Heading level={3}>{tr("How it counts")}</Heading>
           <ul className="score-how">
             {COUNTS.map(({ n, text }) => <li key={text}><strong>{n}</strong><Text>{tr(text)}</Text></li>)}
-            <li><strong>{TICK_POINTS}</strong><Text>{tr("Something bought, up to {n} a day", { n: SHOP_CAP })}</Text></li>
+            <li><strong>{TICK_POINTS}</strong><Text>{joined.size > 1 ? tr("Something bought, up to {n} a day in each space", { n: SHOP_CAP }) : tr("Something bought, up to {n} a day", { n: SHOP_CAP })}</Text></li>
           </ul>
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Nothing is ever taken away. A plan that moved counts once it happens.")}</Text>
         </VStack>
@@ -112,7 +112,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
         <VStack gap={3} className="week-run">
           <VStack gap={1}>
             <Heading level={3}>{runWords(run) || tr("Weeks in a row")}</Heading>
-            <Text type="supporting" color="secondary" textWrap="pretty">{run.weeks >= 2 || run.frozen ? runLine(run) : tr("A week counts when one plan together happened. A quiet week is covered once.")}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{isPaused ? pausedWords(run) : run.weeks >= 2 || run.frozen ? runLine(run) : tr("A week counts when one plan together happened. A quiet week is covered once.")}</Text>
           </VStack>
           <EightWeeks st={run} />
           <HStack>

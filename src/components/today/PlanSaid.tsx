@@ -55,17 +55,19 @@ export function sayPlan(plan: CalEvent, a: KeptAnswer, today: string, at?: Eleme
   return { plan, a, weeks: after.weeks, total: keptCount(log), milestone, isBack };
 }
 
-/** `more`: one more fact under it. `onGone`: a new time is being picked, so this is done. `onUndo`: it was a slip. */
-export function PlanSaid({ s, said, more, onGone, onUndo }: { s: State; said: Said; more?: string; onGone: () => void; onUndo?: () => void }) {
+/** `title`: which plan, where more than one stands there. `more`: one more fact under it. `onGone`: a new time is being picked, so this is done. `onUndo`: it was a slip. */
+export function PlanSaid({ s, said, title, more, onGone, onUndo }: { s: State; said: Said; title?: string; more?: string; onGone: () => void; onUndo?: () => void }) {
   const { plan, a, weeks, total, milestone, isBack } = said;
   const add = useAdd(), showToast = useToast();
   const [thanked, setThanked] = useState(false);
   const space = s.spaces.find((sp) => sp.id === plan.spaceId);
   const others = space?.members.filter((m) => m.id !== ME) ?? [];
   const back = onUndo && <Button variant="ghost" label={tr("Undo")} onClick={() => { haptic("soft"); takeBackPlan(plan); onUndo(); }} />;
+  const which = title && <Text type="supporting" color="secondary">{title}</Text>;
   if (a !== "kept") return (
     <VStack gap={3}>
       <VStack gap={1} role="status">
+        {which}
         <Text weight="semibold">{a === "moved" ? tr("Moved, not missed.") : tr("No worries, it happens.")}</Text>
         <Text type="supporting" color="secondary" textWrap="pretty">{a === "moved" ? tr("Put the new time in so it counts when it happens.") : tr("Pick another time while you still feel like it.")}</Text>
       </VStack>
@@ -93,6 +95,7 @@ export function PlanSaid({ s, said, more, onGone, onUndo }: { s: State; said: Sa
     : weeks >= 2 ? trn(weeks, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : trn(total, "{n} plan kept so far.", "{n} plans kept so far.");
   return (
     <VStack gap={1} role="status">
+      {which}
       <Text weight="semibold">{milestone ? trn(milestone, "{n} week in a row. That’s a milestone.", "{n} weeks in a row. That’s a milestone.") : tr("Nice. Time together, kept.")}</Text>
       <Text type="supporting" color="secondary" textWrap="pretty">{more ? `${line} ${more}` : line}</Text>
       <HStack gap={1} wrap="wrap" className="plan-acts">

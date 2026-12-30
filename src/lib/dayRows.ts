@@ -36,15 +36,17 @@ interface Options {
   now: number; today: string; takes: DayTakes;
   /** the plan the countdown above the card is about: no row for it until it has begun */
   counted?: string;
+  /** Plans that keep their place although they were answered here, or are over by now: what was said stands there (PlanSaid.tsx). */
+  stay?: ReadonlySet<string>;
   /** Things that are ticked but still stand where they were (./ticking.ts). */
   still?: <T extends { id: string; done: boolean }>(items: T[]) => T[];
 }
 
-export function dayRows(s: State, joined: ReadonlySet<string>, { now, today, takes, counted, still = (items) => items.filter((x) => !x.done) }: Options): DayRow[] {
+export function dayRows(s: State, joined: ReadonlySet<string>, { now, today, takes, counted, stay = new Set(), still = (items) => items.filter((x) => !x.done) }: Options): DayRow[] {
   if (!joined.size) return [];
   const { rangeEnd } = dayBounds(today);
   const plans = inScope(s, s.events)
-    .filter((e) => joined.has(e.spaceId) && e.end > now && e.start < rangeEnd && e.rsvp?.[ME] !== "no" && (e.start <= now ? !answerFor(s.activity, e) : e.id !== counted))
+    .filter((e) => joined.has(e.spaceId) && (stay.has(e.id) || (e.end > now && e.start < rangeEnd && e.rsvp?.[ME] !== "no" && (e.start <= now ? !answerFor(s.activity, e) : e.id !== counted))))
     .sort((a, b) => a.start - b.start)
     .map((plan): DayRow => ({ kind: plan.start <= now ? "now" : "later", id: plan.id, plan }));
 

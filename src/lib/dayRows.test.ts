@@ -73,6 +73,14 @@ describe("plans in it", () => {
     expect(ids({ events: [on], activity: [{ id: "l", spaceId: "home", list: "plans", itemId: "on", title: "Plan", action: "kept", was: new Date(on.start).toISOString(), by: "sam", at: at(24, 17, 30) }] })).toEqual([]);
   });
 
+  it("one that was answered here keeps its place while what was said stands there, also once it is over", () => {
+    const first = plan("first", at(24, 16), at(24, 20)), second = plan("second", at(24, 17), at(24, 17, 30)), last = plan("last", at(24, 21), at(24, 23));
+    const s = state({ events: [first, second, last], activity: [{ id: "l", spaceId: "home", list: "plans", itemId: "second", title: "Plan", action: "kept", was: new Date(second.start).toISOString(), by: ME, at: at(24, 17, 20) }] });
+    const rowsWith = (stay?: ReadonlySet<string>) => dayRows(s, joinedSpaces(s, true), { now, today, takes: ALL, stay }).map((r) => r.id);
+    expect(rowsWith()).toEqual(["first", "last"]);
+    expect(rowsWith(new Set(["second"]))).toEqual(["first", "second", "last"]);
+  });
+
   it("one that lasts all day, also on its second day", () => {
     expect(rows({ events: [plan("trip", at(23, 0), at(25, 0), { allDay: true })] }).map((r) => r.kind)).toEqual(["now"]);
   });

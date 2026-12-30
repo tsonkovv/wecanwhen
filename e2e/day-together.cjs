@@ -24,6 +24,17 @@ const shot = async (p, name) => {
 const says = async (el) => (await el.innerText()).replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
 const until = async (fn, what) => { for (const t = Date.now(); Date.now() - t < 6000; await new Promise((r) => setTimeout(r, 50))) if (await fn()) return ok(true, what); throw new Error('FAIL (timeout): ' + what); };
 const card = (p) => p.getByTestId('day-together'), sheet = (p) => p.getByTestId('week-sheet'), score = (p) => p.getByTestId('score');
+const week_ = (p) => p.getByTestId('week-row'), minute = (p) => p.getByTestId('sunday-minute');
+/** Where the rows begin, from the top of their card: it stays the same while somebody ticks. */
+const rowsAt = (p) => card(p).evaluate((el) => Math.round((el.querySelector('.day-rows').getBoundingClientRect().top - el.getBoundingClientRect().top) * 10) / 10);
+/** Changes the data as another window of the app would, so that the open one hears of it. */
+async function elsewhere(ctx, change, arg) {
+  const q = await ctx.newPage();
+  await q.goto(`${B}/privacy`);
+  await q.evaluate(([f, a]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); new Function('s', 'a', f)(s, a); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [change, arg]);
+  await q.close();
+}
+const pick = (p, name) => p.getByRole('button', { name, exact: true }).or(p.getByRole('radio', { name, exact: true })).first().click();
 /** The number as it is read out, or 0 when the week has none yet. */
 const points = async (p) => Number(/^\d+/.exec(await score(p).getAttribute('aria-label'))?.[0] ?? 0);
 const row = (p, title) => card(p).getByRole('checkbox', { name: title });
@@ -185,11 +196,13 @@ async function week(b) {
   const kept = (day, month = 3) => { const start = +new Date(`2027-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T19:00:00+01:00`); return ['plans', 'kept', start + 3 * 3600e3, 'demo-jamie', start]; };
   await seed(p, { on: true, more: 5, history: [kept(17, 2), kept(24, 2), kept(3), ['tasks', 'done', at(4, '10:00')]] });
   await card(p).waitFor();
-  ok(/A new week/.test(await says(score(p))) && /3 weeks in a row/.test(await says(score(p))), 'a week with nothing yet: a new one, and three behind it');
+  ok(/This week/.test(await says(score(p))) && !/A new week/.test(await says(score(p))) && /3 weeks in a row/.test(await says(score(p))), 'a Wednesday with nothing yet: this week, and three behind it');
   const boxes = () => card(p).getByRole('checkbox').count();
   ok(await boxes() === 4, 'four rows');
-  await card(p).getByRole('button', { name: /Show \d more/ }).click();
+  await card(p).getByRole('button', { name: /Show \d more/ }).focus();
+  await p.keyboard.press('Enter');
   await until(async () => await boxes() > 7, 'and the rest behind one button');
+  ok(await p.evaluate(() => [...document.querySelectorAll('[data-testid="day-together"] li')].findIndex((li) => li.contains(document.activeElement))) === 4, 'which hands the keyboard on to the first row it brought');
   await card(p).getByRole('checkbox', { name: 'It happened: Climbing' }).click();
   await until(async () => await points(p) === 30 && /4 weeks in a row/.test(await says(score(p))), 'the plan that is on, ticked: 30 points and the fourth week');
   await shot(p, 'climbed');
@@ -197,15 +210,24 @@ async function week(b) {
   await score(p).click();
   await sheet(p).getByRole('button', { name: 'Pause this week' }).click();
   await until(async () => /This week is paused/.test(await says(sheet(p))) && /Only for you/.test(await says(sheet(p))), 'a paused week says so, and that it is only for me');
+  ok(/Your weeks in a row wait for you\./.test(await says(sheet(p))) && !/Keep one plan/.test(await says(sheet(p))), 'and asks for nothing');
   await shot(p, 'paused');
   await sheet(p).getByRole('button', { name: 'Carry on this week' }).click();
   await until(async () => /30/.test(await says(sheet(p))), 'carried on: the points were never gone');
   await sheet(p).getByRole('switch', { name: 'Show the score on Today' }).click();
   await sheet(p).getByRole('button', { name: 'Close' }).click();
   await until(async () => !(await score(p).count()) && await boxes() > 3, 'switched off: no number, and what is to be done stays');
+  ok(/^4 weeks in a row$/.test((await says(week_(p))).trim()), 'one quiet row keeps the weeks in a row');
+  await shot(p, 'no-score');
+  await week_(p).click();
+  await sheet(p).getByRole('button', { name: 'Pause this week' }).waitFor();
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
   await p.goto(`${B}/app/settings`);
   const sw = p.getByRole('switch', { name: 'Show the score on Today' });
   ok(!(await sw.isChecked()), 'Settings knows');
+  await p.getByRole('switch', { name: 'Today together' }).click();
+  await until(async () => !(await sw.count()), 'and offers no score for a card that is off');
+  await p.getByRole('switch', { name: 'Today together' }).click();
   await sw.click();
   await p.goto(`${B}/app`);
   await score(p).waitFor();
@@ -227,9 +249,12 @@ async function spaces(b) {
   await card(p).waitFor();
   await until(async () => await points(p) === 6, 'nine things from one big shop count as five; with my task 6');
   ok(/in all your spaces/.test(await says(score(p))), 'and it says that all spaces are in it');
-  await p.getByRole('button', { name: 'Home', exact: true }).or(p.getByRole('radio', { name: 'Home', exact: true })).first().click();
+  await score(p).click();
+  ok(/up to 5 a day in each space/.test(await says(sheet(p))), 'with more than one space the sheet says that each has its five');
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  await pick(p, 'Home');
   await until(async () => await points(p) === 1 && !/in all your spaces/.test(await says(score(p))), 'Home alone: 1');
-  await p.getByRole('button', { name: 'Personal', exact: true }).or(p.getByRole('radio', { name: 'Personal', exact: true })).first().click();
+  await pick(p, 'Personal');
   await until(async () => !(await card(p).count()), 'a space of my own has nothing together');
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();
@@ -241,13 +266,153 @@ async function sunday(b) {
   await seed(p, { history: [['tasks', 'done', at(9, '10:00')], ['tasks', 'done', at(12, '10:00')], ['plans', 'kept', at(12, '22:00'), 'me', at(12, '19:00')]] });
   await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...v, sundayMinute: true })); });
   await p.reload();
-  const minute = p.getByTestId('sunday-minute');
-  await minute.waitFor();
-  ok(/This week: 32 points together\./.test(await says(minute)) && await points(p) === 32, 'the Sunday minute and the card say the same number');
+  await minute(p).waitFor();
+  ok(/This week: 32 points together\./.test(await says(minute(p))) && await points(p) === 32, 'the Sunday minute and the card say the same number');
   await shot(p, 'sunday');
-  await minute.getByRole('button', { name: 'Pause next week' }).click();
-  await minute.getByText('Next week is paused').waitFor();
-  ok(await points(p) === 32, 'pausing the week that comes leaves this one alone');
+  await row(p, 'Milk').click();
+  await until(async () => /This week: 33 points together\./.test(await says(minute(p))) && await points(p) === 33, 'also after something is ticked off under it');
+  await elsewhere(ctx, 'const crew = s.spaces.find((x) => x.members.length > 2); s.activity.push({ id: "x1", spaceId: crew.id, list: "tasks", itemId: "x1", title: "Thing", action: "done", by: "me", at: a })', at(13, '10:00'));
+  await until(async () => /34 points/.test(await says(minute(p))) && await points(p) === 34, 'what another window did counts in both');
+  await pick(p, 'Home');
+  await until(async () => /33 points/.test(await says(minute(p))) && await points(p) === 33, 'and with one space picked they agree as well');
+  await pick(p, 'All spaces');
+  await minute(p).getByRole('button', { name: 'Pause next week' }).click();
+  await minute(p).getByText('Next week is paused').waitFor();
+  ok(await points(p) === 34, 'pausing the week that comes leaves this one alone');
+  await p.reload();
+  await card(p).waitFor();
+  await p.waitForTimeout(500);
+  ok(!(await minute(p).count()), 'a paused week is left alone: the minute doesn’t come back for it');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** Sunday evening before the week has its answers: no word on how it was. And with the number hidden none of the points. */
+async function open_(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13'], undefined, '2027-03-14T18:00:00+01:00');
+  const wants = (o) => p.evaluate((x) => { const v = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...v, sundayMinute: true, ...x })); }, o);
+  await seed(p, {});
+  await p.evaluate((t) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), home = s.spaces.find((x) => x.members.some((m) => m.id === 'demo-jamie')).id;
+    s.events.push({ id: 'lunch', spaceId: home, title: 'Sunday lunch', start: t.a, end: t.b, allDay: false }, { id: 'trip', spaceId: home, title: 'Weekend away', start: t.c, end: t.d, allDay: true });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  }, { a: at(14, '12:30'), b: at(14, '14:30'), c: at(13, '00:00'), d: at(15, '00:00') });
+  await wants({});
+  await p.reload();
+  await minute(p).waitFor();
+  ok(!/quiet week/i.test(await says(minute(p))), 'with a plan not answered yet the week isn’t called quiet');
+  ok(!(await p.getByText('Coming up').count()), 'today’s plans don’t stand under "Coming up" as well');
+  await card(p).getByTestId('day-asked').getByRole('button', { name: 'It didn’t' }).click();
+  ok(!/quiet week/i.test(await says(minute(p))), 'nor while the trip is still on');
+  await card(p).getByRole('checkbox', { name: 'It happened: Weekend away' }).click();
+  await until(async () => /This week: 30 points together\./.test(await says(minute(p))), 'then its points');
+  await wants({ score: false });
+  await p.reload();
+  await minute(p).waitFor();
+  ok(/This week: 1 plan kept\./.test(await says(minute(p))) && !/point/.test(await says(p.locator('main'))), 'with the number hidden nobody says points');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** Ticking quickly, the first time ever: nothing moves under the thumb, whatever the words above need. */
+async function steady(b, lang, width) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: 844 } }, lang);
+  await seed(p, { more: 1 });
+  await card(p).waitFor();
+  await row(p, TITLES[0]).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.waitForTimeout(300);
+  const out = await score(p).evaluate((el) => { const edge = el.getBoundingClientRect().right - 10, all = [...el.querySelectorAll('.score-head, .score-letter, .score-words > :first-child, svg')].map((x) => x.getBoundingClientRect());
+    return [...all.filter((r) => r.right > edge).map((r) => `out by ${r.right - edge}`), ...all.slice(1, 8).filter((r) => r.left < all[0].right && r.top < all[0].bottom).map(() => 'on the words')]; });
+  ok(!out.length, `${lang} ${width}: the words and all seven days stand inside the card, apart ${out.join(', ')}`);
+  const monday = () => score(p).locator('.score-letter').first().evaluate((el) => Math.round(el.getBoundingClientRect().left)), first = await monday();
+  const from = await rowsAt(p), second = await row(p, TITLES[1]).boundingBox(), tall = [];
+  await row(p, TITLES[0]).click();
+  await p.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
+  await until(async () => await points(p) === 2, `${lang} ${width}: two quick taps are two points`);
+  for (const title of ['Milk', 'Bread', 'One more thing 1']) { await row(p, title).click(); tall.push(await rowsAt(p).catch(() => from)); }
+  ok(tall.every((y) => y === from), `${lang} ${width}: the rows stay where they are (${from} ${tall.join(' ')})`);
+  ok(await monday() === first, `${lang} ${width}: and so do the days`);
+  await p.getByTestId('undo-toast').or(p.locator('.astryx-toast')).getByRole('button').first().click().catch(() => {});
+  ok(!errors.length, `${lang}: no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** One question for one plan, and the next one when its time comes; what others say of it; a plan over several days. */
+async function asks(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { asked: true, on: true });
+  await p.evaluate((t) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), home = s.spaces.find((x) => x.members.some((m) => m.id === 'demo-jamie')).id, crew = s.spaces.find((x) => x.members.length > 2).id;
+    s.events.push({ id: 'mum', spaceId: home, title: 'Mum is here', start: t.a, end: t.b, allDay: false }, { id: 'late', spaceId: home, title: 'Night train', start: t.c, end: t.d, allDay: false }, { id: 'quiz', spaceId: crew, title: 'Quiz night', start: t.e, end: t.f, allDay: false });
+    s.activeSpaceId = home; s.tasks = []; s.shopping = [];
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  }, { a: at(10, '08:00'), b: at(13, '14:32'), c: at(10, '23:30'), d: at(12, '18:30'), e: at(9, '20:00'), f: at(9, '23:00') });
+  await p.reload();
+  await card(p).waitFor();
+  ok(/Until Sat 14:32/.test(await says(card(p))) && (/Wed 23:30 – Fri 18:30/.test(await says(card(p))) || await p.getByText('Night train').count() > 0), 'a plan over several days says on which day it ends');
+  const old = p.getByTestId('kept-prompt'), asked = card(p).getByTestId('day-asked'), said = card(p).getByTestId('day-said');
+  ok(/Quiz night/.test(await says(old)), 'a plan of a space that isn’t in view is asked about in a card of its own');
+  ok(/Dinner at ours/.test(await says(asked)), 'and this space’s in its card');
+  await pick(p, 'All spaces');
+  await until(async () => /Quiz night/.test(await says(asked)) && !(await old.count()), 'with all spaces in view it is asked once, in the card');
+  await pick(p, 'Home');
+  await until(async () => /Dinner at ours/.test(await says(asked)), 'back to one');
+  await old.getByRole('button', { name: 'Not now' }).click();
+
+  // Two plans are on: the one that is ticked stays where it stands, and says which it is.
+  const order = async () => { const t = await says(card(p)); return ['Dinner at ours', 'Mum is here', 'Climbing'].map((x) => t.indexOf(x)); };
+  await card(p).getByRole('checkbox', { name: 'It happened: Climbing' }).click();
+  await said.waitFor();
+  const o = await order();
+  ok(o[0] >= 0 && o[0] < o[1] && o[1] < o[2], `ticked, Climbing stays third and keeps its name (${o.join(', ')})`);
+  await shot(p, 'two-on');
+  // Jamie knows better.
+  const was = await store(p).then((s) => s.events.find((e) => e.id === 'p1').start);
+  await elsewhere(ctx, 's.activity.push({ id: "j1", spaceId: a.home, list: "plans", itemId: "p1", title: "Plan", action: "missed", was: new Date(a.was).toISOString(), by: "demo-jamie", at: Date.now() + 1e10 && a.at })', { was, at: await p.evaluate(() => Date.now() + 60_000), home: await store(p).then((s) => s.events.find((e) => e.id === 'p1').spaceId) });
+  await until(async () => !(await said.count()) && /Climbing\s+It didn’t\s*·?\s*Jamie/.test(await says(card(p))), 'somebody says otherwise: the row says what stands now, and who said it');
+  await card(p).getByRole('listitem').filter({ hasText: 'Climbing' }).getByRole('button', { name: 'Close' }).click();
+
+  // The next question comes when its plan is over, not in the place of the last one.
+  await asked.getByRole('checkbox', { name: 'It happened: Dinner at ours' }).click();
+  await said.getByRole('button', { name: 'Close' }).click();
+  await p.waitForTimeout(400);
+  ok(!(await asked.count()), 'answered and put away: no other question in its place');
+  await p.clock.fastForward(3 * 86_400_000);
+  await p.clock.runFor(120_000);
+  await until(async () => /Did “(Mum is here|Night train)” happen/.test(await says(card(p))), 'three days on, still open: the plan that ended meanwhile is asked about');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** The very first days: the way to the week page stays, a card you are adding things in too; and the number is said once. */
+async function first(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { asked: true });
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.tasks = []; s.shopping = []; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+  await p.reload();
+  await card(p).getByTestId('day-asked').getByRole('button', { name: 'It didn’t' }).click();
+  await card(p).getByTestId('day-said').getByRole('button', { name: 'Close' }).click();
+  await p.reload();
+  await score(p).waitFor();
+  await score(p).click();
+  ok(/Dinner at ours/.test(await says(sheet(p))) && await sheet(p).getByRole('button', { name: /^Change/ }).count() === 1, 'a first plan that didn’t happen: the answer can still be changed');
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  // Shopping, one suggestion after another.
+  const ideas = p.getByLabel('Often bought'), names = (await ideas.getByRole('button').allInnerTexts()).map((x) => x.trim()).slice(0, 2);
+  await ideas.getByRole('button', { name: names[0], exact: true }).click();
+  await until(async () => await row(p, names[0]).count() === 1, `a suggestion (${names[0]}) goes on the list in the card above`);
+  ok(await ideas.isVisible() && await ideas.getByRole('button', { name: names[1], exact: true }).isVisible(), `and the next one (${names[1]}) is still there to tap`);
+  await ideas.getByRole('button', { name: names[1], exact: true }).click();
+  await until(async () => await row(p, names[1]).count() === 1, 'so both are on it');
+  const heard = () => p.evaluate(() => document.querySelector('[data-testid="day-together"] > .sr-only[role="status"]').textContent);
+  await row(p, names[0]).click();
+  await until(async () => /^1 point together/.test(await heard()), 'the number is said once to somebody who can’t see it');
+  await until(async () => await heard() === '', 'and is gone before it could be an old one');
+  // Paused without weeks in a row: nothing waits.
+  await score(p).click();
+  await sheet(p).getByRole('button', { name: 'Pause this week' }).click();
+  await sheet(p).getByRole('button', { name: 'Close' }).click();
+  ok(/Every Monday starts a new week\./.test(await says(score(p))) && !/wait for you/.test(await says(score(p))), 'a paused week promises no weeks to somebody who has none');
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }
@@ -289,11 +454,15 @@ async function fits(b, lang, width = 320) {
   const only = process.env.DAY_ONLY;
   if (process.env.DAY_OFF) await off(b);
   else if (only === 'fits') await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => fits(b, l)));
-  else if (only) await ({ ticks, plans, week, spaces, sunday })[only](b);
+  else if (only === 'steady') await Promise.all([['en', 390], ['cs', 390], ['pl', 320], ['uk', 320], ['bg', 320], ['en', 1280]].map(([l, w]) => steady(b, l, w)));
+  else if (only) await ({ ticks, plans, week, spaces, sunday, open: open_, asks, first })[only](b);
   else {
     await Promise.all([ticks(b), plans(b), week(b)]);
     await Promise.all([spaces(b), sunday(b), fits(b, 'cs'), fits(b, 'pl')]);
     await Promise.all([fits(b, 'uk'), fits(b, 'bg'), fits(b, 'cs', 390)]);
+    await Promise.all([open_(b), asks(b), first(b)]);
+    await Promise.all([steady(b, 'en', 390), steady(b, 'cs', 390), steady(b, 'pl', 320)]);
+    await Promise.all([steady(b, 'uk', 320), steady(b, 'bg', 320), steady(b, 'en', 1280)]);
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

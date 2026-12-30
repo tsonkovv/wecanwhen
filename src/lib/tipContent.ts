@@ -136,7 +136,7 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "arrange-budget", title: msg("Arrange Budget"), body: msg("Choose which cards Budget shows and in what order: Edit, then “Arrange this page”."), href: "/app/budget", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
-  ...(TOGETHER_SCORE ? [{ id: "score", title: msg("Your week together"), body: msg("Tap the number in “Today together” to see how it counts, change what you said about a plan, or pause a week."), href: "/app", icon: "calendarCheck" } satisfies GoodToKnow] : []),
+  ...(TOGETHER_SCORE ? [{ id: "score", title: msg("Your week together"), body: msg("Tap the top of “Today together” to see how it counts, change what you said about a plan, or pause a week."), href: "/app", icon: "calendarCheck" } satisfies GoodToKnow] : []),
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
   { id: "log-streak", title: msg("Six stamps to collect"), ...(TOGETHER_SCORE
     ? { body: msg("Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up."), href: "/app/you" }

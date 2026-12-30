@@ -21,7 +21,7 @@ import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows } fro
 import { metaLine } from "@/components/ui/MetaLine";
 import { useLeaving } from "@/components/ui/Sheet";
 import { nextTogether } from "@/lib/countdown";
-import { fmtTime, fmtTimeRange, isoFromMs } from "@/lib/dates";
+import { addDays, fmtDayTime, fmtTime, fmtTimeRange, isoFromMs, isPastNight } from "@/lib/dates";
 import { dayRows, type DayRow, type DayTakes } from "@/lib/dayRows";
 import type { KeptAnswer } from "@/lib/domain/kept";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
@@ -36,17 +36,22 @@ import { spaceLabel } from "@/lib/spaceName";
 import { ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { countWave1 } from "@/lib/togetherCount";
-import { usePauseTurn, weekTogether } from "@/lib/weekTogether";
+import { usePauseTurn, weekPlans, weekTogether } from "@/lib/weekTogether";
 import { PlanSaid, sayPlan, type Said } from "./PlanSaid";
-import { pointWords, ScoreStrip } from "./ScoreStrip";
+import { pointWords, ScoreStrip, WeekRow } from "./ScoreStrip";
 import { ANSWER, WeekSheet } from "./WeekSheet";
 
 /** Rows shown before "Show more": the day at a glance, not a list to work through. */
 const ROWS = 4;
 /** A tick of mine this short ago is why the number just went up. */
 const JUST_MS = 5_000;
+/** The new number is said after what the tick itself says, and is gone again before it could be an old one. */
+const SAY_MS = 900, SAID_MS = 5_000;
 
 export interface DayCtx { joined: ReadonlySet<string>; takes: DayTakes; /** The countdown stands above, and speaks of the next plan itself. */ hasCountdown: boolean }
+
+/** When something was tapped. */
+const tapTime = () => Date.now();
 
 /** Keyed by day and space, so a new day or another space starts it afresh. */
 export function DayTogether(props: { s: State; now: number; today: string; day: DayCtx }) {
@@ -62,46 +67,54 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
   const [isAll, setAll] = useState(false), [isOpen, setOpen] = useState(false), isLeaving = useLeaving(isOpen);
 
   // ---------- Did it happen? One question at a time, and after its answer none in its place under the thumb. ----------
-  const here = (id: string) => joined.has(id);
-  const [asked, setAsked] = useState(() => keptPlanFor(s, now, here));
-  if (!asked) { const p = keptPlanFor(s, now, here); if (p) setAsked(p); } // it ended while the app was open
-  const [said, setSaid] = useState<Said[]>([]), [gone, setGone] = useState<string[]>([]);
-  const put = (id: string) => { setGone([...gone, id]); setSaid(said.filter((x) => x.plan.id !== id)); };
-  const say = (plan: CalEvent, a: KeptAnswer, at?: Element | null) => setSaid([...said.filter((x) => x.plan.id !== plan.id), sayPlan(plan, a, today, at)]);
+  const [asked, setAsked] = useState<string[]>([]);
+  const [said, setSaid] = useState<Said[]>([]), [gone, setGone] = useState<Record<string, number>>({});
+  /** When a question was settled: put away, or answered by anybody. A plan that is no more settles itself. */
+  const settledAt = (id: string) => { const e = s.events.find((x) => x.id === id); return gone[id] ?? (e && e.end <= now ? answerLine(s.activity, e)?.at : 0); };
+  // Another one follows only when its plan ended after that, while the app was open.
+  const ask = keptPlanFor(s, now, (id) => joined.has(id)), settled = asked.map(settledAt);
+  if (ask && !asked.includes(ask.id) && settled.every((at) => at !== undefined && at < ask.end)) setAsked([...asked, ask.id]);
   const unsay = (id: string) => setSaid(said.filter((x) => x.plan.id !== id));
+  const put = (id: string) => { setGone({ ...gone, [id]: tapTime() }); unsay(id); };
+  const say = (plan: CalEvent, a: KeptAnswer, at?: Element | null) => setSaid([...said.filter((x) => x.plan.id !== plan.id), sayPlan(plan, a, today, at)]);
 
   const week = weekTogether(s, joined, today), total = week.score.total;
   const counted = useMemo(() => { const t = hasCountdown ? nextTogether(s, now) : null; return t?.kind === "plan" ? t.event.id : undefined; }, [s, now, hasCountdown]);
-  const rows = dayRows(s, joined, { now, today, takes, counted, still: (items) => drawn(items, waiting).filter((x) => !sitsDone(x, waiting)) });
+  const questions = asked.filter((id) => gone[id] === undefined).map((id) => s.events.find((e) => e.id === id && e.end <= now)).filter((e) => !!e);
+  // What was ticked while it was on is thanked for where it stood.
+  const stay = new Set(said.map((x) => x.plan.id).filter((id) => !questions.some((q) => q.id === id) && s.events.some((e) => e.id === id && answerLine(s.activity, e))));
+  const rows = dayRows(s, joined, { now, today, takes, counted, stay, still: (items) => drawn(items, waiting).filter((x) => !sitsDone(x, waiting)) });
 
   // The number went up because of me: counted once, and said once to somebody who can't see it climb.
   const [heard, setHeard] = useState("");
-  const was = useRef(total);
+  const was = useRef(total), voice = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    const isUp = total > was.current;
+    if (total === was.current) return;
+    const isUp = total > was.current, last = s.activity.reduce((x, y) => (y.at > x.at ? y : x), s.activity[0]);
     was.current = total;
-    if (!isUp) return;
-    const last = s.activity.reduce((x, y) => (y.at > x.at ? y : x), s.activity[0]);
-    if (last?.by !== ME || Date.now() - last.at > JUST_MS) return;
-    countWave1("score_tick");
-    if (!showsScore(prefs) || week.isPaused) return;
-    const t = setTimeout(() => setHeard(`${total} ${pointWords(total, 1)}`), 900); // after what the tick itself says
-    return () => clearTimeout(t);
+    const isMine = isUp && last?.by === ME && Date.now() - last.at <= JUST_MS;
+    if (isMine) countWave1("score_tick");
+    const words = isMine && showsScore(prefs) && !week.isPaused ? `${total} ${pointWords(total, 1)}` : "";
+    clearTimeout(voice.current);
+    voice.current = setTimeout(() => { setHeard(words); voice.current = setTimeout(() => setHeard(""), SAID_MS); }, words ? SAY_MS : 0);
   }, [total, s.activity, prefs, week.isPaused]);
+  useEffect(() => () => clearTimeout(voice.current), []);
 
   const isRun = week.run.weeks >= 2 || week.run.frozen, isFrozen = week.run.frozen;
-  const plan = asked && !gone.includes(asked.id) ? s.events.find((e) => e.id === asked.id && e.end <= now) : undefined;
   const isStarting = !total && !week.last && !week.run.weeks && !week.isPaused;
-  const hasStrip = showsScore(prefs) && (!isStarting || rows.length > 0 || !!plan);
+  // The way to the week page is there as long as that has something to change.
+  const hasWeek = !isStarting || rows.length > 0 || questions.length > 0 || weekPlans(s, joined, now).some((e) => answerLine(s.activity, e));
+  const hasStrip = hasWeek && showsScore(prefs), open = () => { haptic("select"); setOpen(true); };
   useEffect(() => {
-    if (!hasStrip || !isRun || !FUNNEL_COUNT_ON) return;
+    if (!hasWeek || !isRun || !FUNNEL_COUNT_ON) return;
     noteDaily("streak_view", today);
     if (isFrozen) noteDaily("streak_frozen", today);
-  }, [hasStrip, isRun, isFrozen, today]);
+  }, [hasWeek, isRun, isFrozen, today]);
 
   const name = (spaceId: string) => (showSpace ? spaceLabel(spaceById(s, spaceId)!) : "");
   const list: ReactNode[] = [];
 
+  const isOneOfMany = questions.length + rows.filter((r) => r.kind === "now" || stay.has(r.id)).length > 1;
   // An answer stays with what follows it until it is put away: thanks, what it cost, a new time.
   const answered = (x: Said) => (
     <ListItem
@@ -109,14 +122,16 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
       startContent={x.a === "kept"
         ? <CheckboxInput label={tr("It happened: {title}", { title: x.plan.title })} isLabelHidden value onChange={() => { haptic("soft"); takeBackPlan(x.plan); unsay(x.plan.id); }} />
         : <span className="day-glyph"><Icon icon={glyph("calendarCheck")} color="secondary" /></span>}
-      label={<PlanSaid s={s} said={x} more={lastWeek(s, joined, x, week.score.days[0].day)} onGone={() => put(x.plan.id)} onUndo={() => unsay(x.plan.id)} />}
+      label={<PlanSaid s={s} said={x} title={isOneOfMany ? x.plan.title : undefined} more={showsScore(prefs) ? lastWeek(s, joined, x, week.score.days[0].day) : undefined} onGone={() => put(x.plan.id)} onUndo={() => unsay(x.plan.id)} />}
       endContent={<IconButton label={tr("Close")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={() => { haptic("soft"); put(x.plan.id); }} />}
     />
   );
-  if (plan) {
-    const mine = said.find((x) => x.plan.id === plan.id), theirs = answerLine(s.activity, plan);
-    list.push(mine ? answered(mine) : theirs ? (
-      // Somebody else was quicker.
+  /** What I said, as long as it is what stands: somebody may have said otherwise since. */
+  const mineOn = (plan: CalEvent) => said.find((x) => x.plan.id === plan.id && answerLine(s.activity, plan)?.action === x.a);
+  const askRow = (plan: CalEvent) => {
+    const mine = mineOn(plan), theirs = answerLine(s.activity, plan);
+    return mine ? answered(mine) : theirs ? (
+      // Somebody else was quicker, or knows better.
       <ListItem
         key={plan.id} data-testid="day-asked"
         startContent={theirs.action === "kept" ? <CheckboxInput label={tr("It happened: {title}", { title: plan.title })} isLabelHidden value isReadOnly /> : <span className="day-glyph"><Icon icon={glyph("calendarCheck")} color="secondary" /></span>}
@@ -140,12 +155,12 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
         }
         endContent={<IconButton label={tr("Not now")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={() => { haptic("soft"); skip(plan.id); put(plan.id); }} />}
       />
-    ));
-  }
-  for (const x of said) if (x.plan.id !== plan?.id) list.push(answered(x));
+    );
+  };
+  for (const q of questions) list.push(askRow(q));
 
   const planRow = (r: Extract<DayRow, { kind: "now" | "later" }>) => {
-    const { id, title, start, end, allDay, spaceId } = r.plan, isNow = r.kind === "now";
+    const { id, title, start, end, allDay, spaceId } = r.plan, isNow = r.kind === "now", isLong = isPastNight(isNow ? now : start, end);
     return (
       <ListItem
         key={id} href={`/app/calendar?date=${isoFromMs(start)}`} data-testid="day-plan"
@@ -153,7 +168,7 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
           ? <CheckboxInput label={tr("It happened: {title}", { title })} isLabelHidden value={false} onChange={(_, e) => say(r.plan, "kept", e.target)} />
           : <span className="day-glyph"><Icon icon={glyph("calendar")} color="secondary" /></span>}
         label={<Text weight="medium">{title}</Text>}
-        description={metaLine([allDay ? tr("All day") : isNow ? tr("Until {time}", { time: fmtTime(end) }) : fmtTimeRange(start, end), name(spaceId)].filter(Boolean).join(" · "))}
+        description={metaLine([allDay ? tr("All day") : isNow ? tr("Until {time}", { time: isLong ? fmtDayTime(end, now) : fmtTime(end) }) : isLong ? `${fmtDayTime(start, start)} – ${fmtDayTime(end, start)}` : fmtTimeRange(start, end), name(spaceId)].filter(Boolean).join(" · "))}
       />
     );
   };
@@ -169,8 +184,16 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
         endContent={<Icon icon="chevronRight" color="secondary" />}
       />,
     );
-    else if (!said.some((x) => x.plan.id === r.id)) list.push(planRow(r));
+    else list.push(stay.has(r.id) ? askRow(r.plan) : planRow(r));
   }
+
+  // "Show more" goes away with the tap: whoever works with the keyboard carries on at the first row it brought.
+  const box = useRef<HTMLDivElement>(null), isOpening = useRef(false);
+  useEffect(() => {
+    if (!isAll || !isOpening.current) return;
+    isOpening.current = false;
+    box.current?.querySelectorAll("li")[ROWS]?.querySelector<HTMLElement>("input, a, button")?.focus({ preventScroll: true });
+  }, [isAll]);
 
   const isTask = (id: string) => s.tasks.some((t) => t.id === id);
   const menu = {
@@ -180,17 +203,18 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
   };
   // One row more is shown, not announced.
   const more = isAll || list.length <= ROWS + 1 ? 0 : list.length - ROWS;
-  if (!hasStrip && !list.length && !isOpen && !isLeaving) return null;
+  if (!hasWeek && !list.length && !isOpen && !isLeaving) return null;
   return (
     <VStack gap={3} as="section" aria-labelledby="day-h" data-testid="day-together" data-tour="day-together">
       <SectionHeader id="day-h" title={tr("Today together")} />
       <GlideCard padding={0}>
-        {hasStrip && <ScoreStrip week={week} where={s.activeSpaceId ?? "all"} today={today} spaces={joined.size} isStarting={isStarting} onOpen={() => { haptic("select"); setOpen(true); }} />}
-        {list.length > 0 && <div className="day-rows" data-under={hasStrip || undefined}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{more ? list.slice(0, ROWS) : list}</List></HoldMenu></div>}
-        {more > 0 && <div className="day-more"><Button variant="ghost" size="lg" width="100%" label={trn(more, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); setAll(true); }} /></div>}
+        {hasStrip && <ScoreStrip week={week} where={s.activeSpaceId ?? "all"} today={today} spaces={joined.size} isStarting={isStarting} onOpen={open} />}
+        {hasWeek && !hasStrip && <WeekRow week={week} onOpen={open} />}
+        {list.length > 0 && <div className="day-rows" ref={box} data-under={hasWeek || undefined}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{more ? list.slice(0, ROWS) : list}</List></HoldMenu></div>}
+        {more > 0 && <div className="day-more"><Button variant="ghost" size="lg" width="100%" label={trn(more, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); isOpening.current = true; setAll(true); }} /></div>}
       </GlideCard>
       <span className="sr-only" role="status">{heard}</span>
-      <WeekSheet s={s} week={week} joined={joined} now={now} today={today} isOpen={isOpen} onOpenChange={setOpen} onSaid={(id, isAnswered) => { unsay(id); setGone(isAnswered ? [...gone, id] : gone.filter((x) => x !== id)); }} />
+      <WeekSheet s={s} week={week} joined={joined} now={now} today={today} isOpen={isOpen} onOpenChange={setOpen} onSaid={(id, isAnswered) => { if (isAnswered) return put(id); unsay(id); setGone(Object.fromEntries(Object.entries(gone).filter(([k]) => k !== id))); }} />
     </VStack>
   );
 }
@@ -198,7 +222,7 @@ function Card({ s, now, today, day: { joined, takes, hasCountdown } }: { s: Stat
 /** A plan of last week raises last week's number, not the one above: so it says that one. */
 function lastWeek(s: State, joined: ReadonlySet<string>, x: Said, monday: string): string | undefined {
   const day = isoFromMs(x.plan.start);
-  if (x.a !== "kept" || day >= monday) return undefined;
+  if (x.a !== "kept" || day >= monday || day < addDays(monday, -7)) return undefined;
   const n = weekScore(s.activity, joined, day, isoFromMs).total;
   return `${trn(n, "Last week: {n} point", "Last week: {n} points")}.`;
 }

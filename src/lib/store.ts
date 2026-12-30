@@ -506,7 +506,7 @@ const TICKS: ReadonlySet<ActivityAction> = new Set<ActivityAction>(["done", "und
 /** I tick or un-tick after what stands there already, also when the clock of whoever did that runs a little ahead of mine (WCW-261). */
 function after(list: Activity[], itemId: string, action: ActivityAction, at: number): number {
   const last = TICKS.has(action) ? latestFor(list, itemId)?.at ?? 0 : 0;
-  return last >= at && last - at < 60 * 60_000 ? last + 1 : at;
+  return last > at && last - at < 60 * 60_000 ? last + 1 : at;
 }
 
 /** What a line about a plan is called: its real name stays with the plan (WCW-261). */

@@ -3,9 +3,11 @@
  * The week in one row (WCW-261): its number, seven days filling up with a dot for every thing ticked off, a ring round a day a
  * plan happened, and under them how many weeks in a row. It only ever says what is there: no 0, no goal, nothing missed.
  * The number climbs from what this phone saw last, once it is in view. A tap opens the rest (WeekSheet.tsx).
+ * It is as tall before the first tick as after it: the rows under it stay where the thumb is (as in src/lib/ticking.ts).
  */
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@astryxdesign/core/Icon";
+import { Text } from "@astryxdesign/core/Text";
 import { metaLine } from "@/components/ui/MetaLine";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { fmtWeekdayNarrow } from "@/lib/dates";
@@ -24,6 +26,11 @@ export const runWords = (run: Streak) => (run.weeks >= 2 ? trn(run.weeks, "{n} w
 export const pointWords = (n: number, spaces: number) => spaces > 1
   ? trn(n, "point together this week, in all your spaces", "points together this week, in all your spaces")
   : trn(n, "point together this week", "points together this week");
+
+/** Before anything counted. The first day of a week is a new one; on a Sunday evening it isn't any more. */
+export const emptyWeek = (days: DayPoints[], today: string) => (today === days[0].day ? tr("A new week") : tr("This week"));
+/** Only somebody who has weeks in a row is told that they wait. */
+export const pausedWords = (run: Streak) => (run.weeks ? tr("Your weeks in a row wait for you.") : tr("Every Monday starts a new week."));
 
 function Day({ d, today }: { d: DayPoints; today: string }) {
   const [first] = useState(d.ticks);
@@ -54,20 +61,38 @@ export function ScoreStrip({ week, where, today, spaces, isStarting, onOpen }: {
   }, [isSeen]);
   useEffect(() => { if (isSeen && !isPaused) noteScore(where, today, total); }, [isSeen, isPaused, where, today, total]);
 
-  const head = isPaused ? tr("This week is paused") : isStarting ? "" : total ? "" : tr("A new week");
-  const words = isPaused ? tr("Your weeks in a row wait for you.") : isStarting ? tr("Tick things off together and your week fills up.")
-    : [total ? pointWords(total, spaces) : "", runWords(run)].filter(Boolean).join(" · ");
-  const label = [head || (!isStarting && `${total} ${pointWords(total, spaces)}`), isStarting || isPaused ? words : runWords(run), tr("Open your week together")].filter(Boolean).join(". ");
+  const invite = tr("Tick things off together and your week fills up.");
+  const head = isPaused ? tr("This week is paused") : total ? "" : emptyWeek(score.days, today);
+  const counted = (n: number) => [pointWords(n, spaces), runWords(run)].filter(Boolean).join(" · ");
+  const words = isPaused ? pausedWords(run) : isStarting ? invite : total ? counted(total) : runWords(run);
+  // What may stand here after the next ticks, in every form the word "points" takes, or once one is taken back: its lines are kept free already.
+  const [began] = useState(isStarting);
+  const next = isPaused ? [] : [...new Set([...(began ? [invite] : []), ...[1, 2, 5].map(counted)])].filter((x) => x !== words);
+  const label = [head || `${total} ${pointWords(total, spaces)}`, isStarting || isPaused ? words : runWords(run), tr("Open your week together")].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
   return (
     <button ref={box} type="button" className="score" aria-label={label} data-live={isSeen || undefined} data-testid="score" onClick={onOpen} {...pressable}>
-      {!isStarting && (
-        <span className="score-top">
-          {head ? <span className="score-head">{head}</span> : <span className="score-n"><RollingNumber value={String(isSeen ? total : Math.min(from, total))} /></span>}
-          {!isPaused && <ScoreDays days={score.days} today={today} />}
-        </span>
-      )}
+      <span className="score-top">
+        {head ? <span className="score-head">{head}</span> : <span className="score-n"><RollingNumber value={String(isSeen ? total : Math.min(from, total))} /></span>}
+        {!isPaused && <ScoreDays days={score.days} today={today} />}
+      </span>
       <span className="score-foot">
-        <span className="score-words">{metaLine(words)}</span>
+        <span className="score-words">
+          <span>{metaLine(words)}</span>
+          {next.map((x) => <span key={x} className="score-room" aria-hidden>{metaLine(x)}</span>)}
+        </span>
+        <Icon icon="chevronRight" color="secondary" />
+      </span>
+    </button>
+  );
+}
+
+/** With the score hidden: no number and no days, but the way to the rest stays, in one quiet row. */
+export function WeekRow({ week: { run, isPaused }, onOpen }: { week: Week; onOpen: () => void }) {
+  const words = isPaused ? tr("This week is paused") : runWords(run), open = tr("Open your week together");
+  return (
+    <button type="button" className="score is-quiet" aria-label={words ? `${words}. ${open}` : open} data-testid="week-row" onClick={onOpen} {...pressable}>
+      <span className="score-foot">
+        <Text weight="medium">{words || tr("Your week together")}</Text>
         <Icon icon="chevronRight" color="secondary" />
       </span>
     </button>

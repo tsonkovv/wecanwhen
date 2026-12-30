@@ -5,12 +5,12 @@
  */
 import { useSyncExternalStore } from "react";
 import { addDays, isoFromMs } from "./dates";
-import { streakState, type Streak } from "./domain/kept";
+import { ASK_WINDOW_MS, streakState, type Streak } from "./domain/kept";
 import { weekDays, weekScore, type WeekScore } from "./domain/score";
 import { isPaused, pauseTurn, SEEN, watchPause } from "./kept";
 import { pausedDays } from "./lowDay";
 import { keptLog } from "./planAnswer";
-import type { State } from "./store";
+import { ME, type CalEvent, type State } from "./store";
 
 export interface Week { score: WeekScore; /** last week's points */ last: number; run: Streak; isPaused: boolean }
 
@@ -18,6 +18,10 @@ export function weekTogether(s: State, spaces: ReadonlySet<string>, today: strin
   const log = keptLog(s), points = (day: string) => weekScore(s.activity, spaces, day, isoFromMs);
   return { score: points(today), last: points(addDays(today, -7)).total, run: streakState(log, today, pausedDays(log)), isPaused: isPaused(today) };
 }
+
+/** The plans the week page asks about: what has begun here in the last days, newest first. Not one I said I can't come to. */
+export const weekPlans = (s: State, spaces: ReadonlySet<string>, now: number): CalEvent[] =>
+  s.events.filter((e) => spaces.has(e.spaceId) && e.start <= now && now - e.end <= ASK_WINDOW_MS && e.rsvp?.[ME] !== "no").sort((a, b) => b.start - a.start);
 
 /** Draws again once a week is paused or goes on, wherever that was tapped. */
 export const usePauseTurn = () => useSyncExternalStore(watchPause, pauseTurn, () => 0);

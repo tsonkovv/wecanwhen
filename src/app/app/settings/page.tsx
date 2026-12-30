@@ -29,6 +29,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { MEALS } from "@/lib/domain/mealFlag";
 import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { visibleWidgets } from "@/lib/todayLayout";
 import { enableMeals, mealCountNote } from "@/lib/meals";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
@@ -102,6 +103,8 @@ function Settings() {
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const pro = useTodayPro();
   const arranged = pro && !!p.todayLayout;
+  // The score stands in "Today together": without that card there is nothing to show or hide (WCW-261).
+  const isScoreOffered = !TOGETHER_SCORE || (arranged ? visibleWidgets(p.todayLayout!).includes("day") : !p.todayHidden.includes("day"));
   const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
 
   return (
@@ -289,13 +292,13 @@ function Settings() {
             </VStack>
           </Card>
         )}
-        <Switch
+        {isScoreOffered && <Switch
           {...(TOGETHER_SCORE
             ? { label: tr("Show the score on Today"), description: tr("Off hides the number and the days. What to tick off stays."), value: showsScore(p), onChange: (on: boolean) => change({ score: on }) }
             : { label: tr("Logging streak"), description: tr("On Today: days in a row with something logged, and the stamps they earn."), value: p.logStreak, onChange: (on: boolean) => change({ logStreak: on }) })}
           labelPosition="start" labelSpacing="spread"
           width="100%"
-        />
+        />}
         {/* Sunday minute (WCW-160): opt-in, waits on Today, no alerts */}
         <Switch
           label={tr("Sunday minute")}

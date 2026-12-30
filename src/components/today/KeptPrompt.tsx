@@ -20,6 +20,8 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { fmtDayShort } from "@/lib/dates";
+import { answerFor } from "@/lib/domain/planAnswers";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import type { KeptAnswer } from "@/lib/domain/kept";
 import { tr } from "@/lib/i18n";
 import { skip } from "@/lib/kept";
@@ -40,6 +42,8 @@ function useCard({ s, now, today, where }: Props) {
   const [said, setSaid] = useState<Said | null>(null);
   const [isGone, setGone] = useState(false);
   if (!plan || isGone) return null;
+  // The rows of "Today together" ask about it by now, or somebody else has said it meanwhile (WCW-261).
+  if (!said && ((where && !where(plan.spaceId)) || (TOGETHER_SCORE && answerFor(s.activity, plan)))) return null;
   const space = s.spaces.find((sp) => sp.id === plan.spaceId);
   const say = (a: KeptAnswer, at?: Element) => setSaid(sayPlan(plan, a, today, at));
   const close = () => { if (!said) skip(plan.id); haptic("soft"); setGone(true); };

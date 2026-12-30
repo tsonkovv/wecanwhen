@@ -87,7 +87,7 @@ export default function Privacy() {
         <li>your email address, to send you sign-in codes and, rarely, messages about your account or these terms;</li>
         <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
         <li>
-          the spaces you sync and what you and other members add to them: {TOGETHER_SCORE ? "plans, who is going and whether they happened, were moved or didn’t (for 14 months)" : "plans and who is going"}, availability, tasks
+          the spaces you sync and what you and other members add to them: {TOGETHER_SCORE ? "plans, who is going, and whether they happened, were moved or didn’t, with who said so (for 14 months, also if the plan is deleted)" : "plans and who is going"}, availability, tasks
           and reminders, shopping lists and who added or bought what, notes, polls and votes, costs, shares and
           payments between members, monthly budgets and spend goals{LOW_BATTERY ? ", and what you ask each other about them, the answers and, if you leave the line that tells them why on, that you are taking it easy that day (for 14 days)" : DROP_IT_IN && ", and what you ask each other about them and the answers"};
         </li>
@@ -283,7 +283,7 @@ export default function Privacy() {
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
         when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings, when you work and your town or area,
-        the days you logged something{LOW_BATTERY && ", the days you took it easy, the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused and the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
+        the days you logged something{LOW_BATTERY && ", the days you took it easy"}{(LOW_BATTERY || TOGETHER_SCORE) && ", the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused and the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>

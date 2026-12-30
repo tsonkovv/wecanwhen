@@ -240,8 +240,18 @@
   .score-n, .score-head { font-family: var(--font-family-heading); font-weight: 800; color: var(--color-text-primary); }
   .score-n { flex: none; font-size: 32px; line-height: 1; letter-spacing: -.02em; }
   .score-head { font-size: 20px; line-height: 1.15; min-width: 0; text-wrap: balance; }
+  /* On the narrowest phones the words of a week with nothing yet stand where its dots will be, over the days. */
+  @media (max-width: 359px) {
+    .score-top:has(.score-head) { display: grid; grid-template-columns: 1fr; }
+    .score-top:has(.score-head) > * { grid-area: 1 / 1; justify-self: end; }
+    .score-top > .score-head { align-self: start; justify-self: start; }
+  }
   .score-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .score-words { min-width: 0; }
+  /* What may stand here after the next tick lies under it, unseen: the row is as tall before as after. */
+  .score-words { min-width: 0; display: grid; }
+  .score-words > * { grid-area: 1 / 1; min-width: 0; }
+  .score-room { visibility: hidden; }
+  .score.is-quiet { padding-block: 12px; }
   /* Seven narrow days, each as tall as five pairs of dots, so the row never grows as the week fills. */
   .score-days { flex: none; display: grid; grid-template-columns: repeat(7, 20px); column-gap: 5px; }
   .score-day { display: grid; justify-items: center; gap: 4px; }
@@ -278,6 +288,7 @@
 
   /* The sheet's lines begin where its headings do. */
   .week-plans { margin-inline: calc(-1 * var(--spacing-2)); }
+  .week-plans .meta-part.is-whole { white-space: normal; }
 
   .score-how { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .score-how li { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; gap: 10px; }

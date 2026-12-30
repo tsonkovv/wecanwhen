@@ -134,8 +134,9 @@ function boxOf(id: string): Element | null {
 }
 
 /** A row's words, with a line drawn through them once they're done (the row itself waits for it). */
-function RowTitle({ done, children }: { done: boolean; children: ReactNode }) {
-  return <Text color={done ? "secondary" : "primary"} weight="medium" className="row-title"><span className="strike" data-on={done || undefined}>{children}</span></Text>;
+/** A link as a title goes on below, not under the menu (shell.css); a word people say keeps whole. */
+function RowTitle({ done, children }: { done: boolean; children: string }) {
+  return <Text color={done ? "secondary" : "primary"} weight="medium" className={/\S{25}/.test(children) ? "row-title is-long" : "row-title"}><span className="strike" data-on={done || undefined}>{children}</span></Text>;
 }
 
 /** What you can do to a to-do: one set for the tick, the swipe and the hold menu. */
