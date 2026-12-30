@@ -702,7 +702,8 @@ function SubmitBar({ free, ended, error, label, icon, disabled = false }: { free
 function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   const [me] = useState(savedName);
   const [preview] = useState(isPreview);
-  const inLink = t.people.some((p) => sameName(p.name, me));
+  // The name this answer was given under, whatever the phone's owner calls themselves on a link of their own since (WCW-263).
+  const inLink = t.people.some((p) => sameName(p.name, madeHere(code)?.me ?? me));
   // The answer or the changed times made on this phone that hadn't gone back when this screen began: nobody else has them (WCW-251).
   // One that was only copied may still wait to be pasted, so it can go again (WCW-252).
   const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && m.went !== "shared" && t.people.length > 1 ? code : ""; });
@@ -713,7 +714,7 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   useEffect(() => {
     // Somebody who isn't in it, once in this tab, and never on the phone it went out from (WCW-252).
     // Nor for whoever answered it already and now opens somebody else's answer to it (WCW-263).
-    if (!inLink && !preview && !sentHere(t) && !answeredBefore(t) && firstLook(t)) countStep("link_opened", true);
+    if (!inLink && !preview && !sentHere(t) && answeredBefore(t)?.link !== linkKey(t) && firstLook(t)) countStep("link_opened", true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the link this screen opened with
   }, [inLink, preview]);
   // WCW-157: an answer coming back ends the wait for the link this phone sent.
@@ -754,10 +755,10 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
     // Whoever looked at the result first has only "Add someone else" to answer with: until this phone's owner is in the link, it is theirs (WCW-251).
     const other = view === "add" && t.people.some((p) => sameName(p.name, own));
     // The questions, answered on the phone that made the link: its sender under another name, not somebody's answer (WCW-252).
-    const again = view === "answer" && (sentHere(t) || !!madeHere(code));
     const mine = nameToFill();
-    // The same question from the same person, answered here before: their times are filled in, and it isn't one more answer (WCW-263).
+    // The same person asked about the same days before: those times are filled in. To the very same link it isn't one more answer (WCW-263).
     const gave = other ? null : answeredBefore(t);
+    const again = gave?.link === linkKey(t) || (view === "answer" && (sentHere(t) || !!madeHere(code)));
     return (
       <Answer
         t={t}
@@ -768,11 +769,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
         guest={view === "add"}
         again={again}
         onDone={(next, mine) => {
-          if (!again && !gave) countStep("answered");
+          if (!again) countStep("answered");
           // Somebody added on the phone that sent the link: it is where it belongs (WCW-239).
           made(next, !sentHere(t), mine ? { me: mine, isNew: true } : {});
         }}
-        onSkip={t.people.length >= 2 ? () => setView("result") : undefined}
+        // Whoever is filled in already is one tap from a result with them in it; this way led to one without (WCW-263).
+        onSkip={t.people.length >= 2 && !(view === "answer" && gave && t.people.length < MAX_PEOPLE) ? () => setView("result") : undefined}
       />
     );
   }
@@ -791,8 +793,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
       />
     );
   }
-  return <Result t={t} code={code} own={own} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} joined={kept?.apart !== undefined} onJoin={join} onApart={canTakeApart(kept) ? apart : undefined} />;
+  // `key`: another link is another result, so its heading is read out when answers were put together or taken apart.
+  return <Result key={code} t={t} code={code} own={own} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} joined={kept?.apart !== undefined} onJoin={join} onApart={canTakeApart(kept) ? apart : undefined} />;
 }
+
+/** Whose answer to this link is in progress on this phone. */
+const draftOf = (link: string, ideas: string[]) => loadDraft(link, undefined, ideas)?.name.toLowerCase();
 
 /**
  * The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248).
@@ -824,6 +830,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const [taps, setTaps] = useState(() => held?.taps ?? before?.free ?? (draft && onGrid ? freeFrom(days, draft.chips, draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)) : emptyWeek(blocks)));
   const ended = endedBlocks(days, now);
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
+  // Somebody without a free time last time finds nothing filled in.
+  const [some] = useState(() => !!past && free.includes(true));
   const [votes, setVotes] = useState<boolean[]>(() => held?.votes ?? asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
   const [added, setAdded] = useState<string[]>(() => held?.added ?? draft?.added ?? []);
   const [typed, setTyped] = useState("");
@@ -835,10 +843,14 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   }, [begun]);
   // WCW-193: no analytics question over the 10-second answer; it waits for the result.
   useEffect(() => holdConsent(), []);
+  // Times that were filled in and not touched are no answer in progress: kept as one, they came back over newer ones (WCW-263).
+  const filled = past ? JSON.stringify([name, chips, taps, votes, added]) : "";
+  const [asFilled] = useState(filled);
   useEffect(() => {
     if (preview || editing) return;
+    if (past && filled === asFilled) return clearDraft(link);
     saveDraft({ link, about, name, chips, taps, votes: asked.filter((_, i) => votes[i]), added, at: Date.now() });
-  }, [preview, editing, link, about, name, chips, taps, asked, votes, added]);
+  }, [preview, editing, past, filled, asFilled, link, about, name, chips, taps, asked, votes, added]);
   useEffect(() => {
     if (editing) holdEdit({ code, name, taps, votes, added });
   }, [editing, code, name, taps, votes, added]);
@@ -856,8 +868,9 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     const mine = !other && !(guest && owner && !sameName(n, owner));
     // Changed times under a name that was put right on another link since don't bring the old one back (WCW-253).
     if (mine && n !== before?.name) saveName(n);
-    if (!editing) clearDraft(link);
-    if (!editing && !again && !gave) {
+    // Changed times are the newest there are: what the owner began on somebody else's answer before doesn't come back over them (WCW-263).
+    if (!editing || (mine && draftOf(link, asked) === n.toLowerCase())) clearDraft(link);
+    if (!editing && !again) {
       // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
       countStep(answerBucket(Date.now() - startedAt));
       if (!exact) countStep("answer_chips");
@@ -883,7 +896,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
       {onSkip && <button type="button" className="ft-linkbtn ft-sample-open" onClick={onSkip}>{editing ? tr("Back to the result") : tr("Already answered? See the result")}</button>}
       {(begun || held) && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       {/* In a group each answer comes as a link of its own: opening somebody else's asked for everything once more (WCW-263). */}
-      {past && <p className="ft-muted ft-resumed" role="status" data-testid="filled-in">{tr("You answered this before, so your times are filled in. Check them, then see when it works.")}</p>}
+      {some && <p className="ft-muted ft-resumed" role="status" data-testid="filled-in">{tr("Your times are filled in from your earlier answer. Check them, then see when it works.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
         {exact ? (
           <WeekPicker days={days} free={free} ended={ended} onChange={setTaps} />
@@ -990,10 +1003,11 @@ function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswe
 
   // Without a time together it doesn't promise one (WCW-251).
   const backText = v.kind === "none" ? tr("No time together yet. Here’s when each of us is free:") : !thisWeek ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:");
+  const toAll = joined || (me === 0 && t.people.length > 2);
   const sendBack = owes && (
     <ShareBox
-      code={code} text={backText} label={joined || (me === 0 && t.people.length > 2) ? tr("Send it to everyone") : tr("Send it back")} step="result_shared" setStatus={setBackStatus} onShared={onWent} second={best.length === 0 || !toSend}
-      note={backStatus || (went === "shared" ? tr("Sent just now.") : went === "copied" ? tr("Link copied. Paste it into your chat.") : onApart ? tr("Nobody else sees this until you send it.") : t.people.length === 2 ? tr("{who} can’t see this until you send it back.", { who: t.people[me === 0 ? 1 : 0].name }) : tr("The others can’t see this until you send it back."))}
+      code={code} text={backText} label={toAll ? tr("Send it to everyone") : tr("Send it back")} step="result_shared" setStatus={setBackStatus} onShared={onWent} second={best.length === 0 || !toSend}
+      note={backStatus || (went === "shared" ? tr("Sent just now.") : went === "copied" ? tr("Link copied. Paste it into your chat.") : toAll ? tr("Nobody else sees this until you send it.") : t.people.length === 2 ? tr("{who} can’t see this until you send it back.", { who: t.people[me === 0 ? 1 : 0].name }) : tr("The others can’t see this until you send it back."))}
     />
   );
   const keepApart = onApart && <button type="button" className="ft-linkbtn" onClick={onApart}>{tr("Keep the answers apart")}</button>;
@@ -1009,7 +1023,9 @@ function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswe
           <button type="button" className="btn secondary block" onClick={() => { haptic("tap"); onJoin(others.code, t.people.length + others.names.length); }}>
             <Icon name="users" size={18} /> {tr("Put the answers together")}
           </button>
-          <p className="ft-muted">{tr("Everyone goes into one link. Nobody else sees it until you send it.")}</p>
+          <p className="ft-muted">{others.full.length ? tr("There’s no room for {names}: one link holds up to {n} people. Nobody else sees it until you send it.", { names: list(others.full), n: MAX_PEOPLE }) : tr("Everyone goes into one link. Nobody else sees it until you send it.")}</p>
+          {others.twice.length > 0 && <p className="ft-muted">{tr("Each name counts once: {names}. Two different people? One of them needs another name.", { names: list(others.twice) })}</p>}
+          {others.lost.length > 0 && <p className="ft-muted">{tr("One link holds up to {n} ideas. Left out: {list}.", { n: MAX_IDEAS, list: list(others.lost) })}</p>}
         </section>
       )}
       {best.length > 0 && (
@@ -1086,7 +1102,7 @@ function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswe
         {me > 0 && !toSend && (
           <>
             <button type="button" className="btn secondary block" onClick={() => askSomeoneElse(t, t.people[me], code)}>{tr("Make my own link")}</button>
-            <p className="ft-muted">{tr("Ask someone else when they’re free. Your times are filled in already.")}</p>
+            {live.people[me].free.some(Boolean) && <p className="ft-muted">{tr("Ask someone else when they’re free. Your times are filled in already.")}</p>}
           </>
         )}
       </section>
@@ -1320,6 +1336,8 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
   const overlap = !!held && held.people.length > 1;
   // In a group they come one by one, each in a link of its own (WCW-263).
   const who = state === "answered" ? whoAnswered(link) : [];
+  // The link the card opens holds the last of them, until they were put together there.
+  const many = !overlap || who.length < 2 ? "" : held.people.length > who.length ? "all" : othersWhoAnswered(held) ? "apart" : "";
   // Copied is all this phone knows: it doesn't claim the link was sent, nor nudge about one that may still wait to be pasted (WCW-248).
   const copied = state === "waiting" && !!link.copied, nudge = s.nudge && !copied;
   const url = linkFor(link.code);
@@ -1360,7 +1378,7 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
         <li className={state === "answered" ? "is-done" : undefined}>{tr("Answered")}</li>
       </ol>
       <p className="ft-muted">
-        {ago} {passed ? tr("Every free time in this link is over by now. Look at new days: your own times come along.") : state === "answered" ? (overlap && who.length > 1 ? tr("{names} have answered. Open your link to see when you’re all free.", { names: list(who) }) : overlap ? tr("Open your link to see when you’re both free.") : tr("Open the link they sent back to see your overlap.")) : copied ? tr("Paste it into your chat if you haven’t yet. The answer comes back as a link.") : nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
+        {ago} {passed ? tr("Every free time in this link is over by now. Look at new days: your own times come along.") : state === "answered" ? (many === "all" ? tr("{names} have answered. Open your link to see when you’re all free.", { names: list(who) }) : many === "apart" ? tr("{names} have answered. Open your link and put the answers together to see when you’re all free.", { names: list(who) }) : overlap ? tr("Open your link to see when you’re both free.") : tr("Open the link they sent back to see your overlap.")) : copied ? tr("Paste it into your chat if you haven’t yet. The answer comes back as a link.") : nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
       </p>
       {!passed && <p className="ft-muted" data-testid="link-until">{until}</p>}
       <div className={passed ? "ft-cardbtns ft-next" : "ft-cardbtns"}>

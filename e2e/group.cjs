@@ -2,6 +2,7 @@
 //   join    Two people answer the same link: the second answer offers the first, one tap puts both in one link, "Send it to everyone"; taken apart again until it's sent.
 //   never   Nothing is joined by itself, nothing is offered to whoever isn't in it, and other days or another person's link stay out of it.
 //   filled  Whoever answered opens somebody else's answer: their times are filled in, one tap to the result.
+//   newest  Times somebody changed since win over their older ones, in the joined link and in what is filled in; a changed link can still be taken apart; who doesn't fit is named.
 //   own     After answering: Make my own link, with their times in it; the answer to theirs comes back to them.
 //   card    The card on /t says who answered, and opens their answer.
 //   preview Each kind of link has its own address, words and picture, in five languages; the old address still works, and offline too.
@@ -162,7 +163,7 @@ const STEPS = {
     await open(S, robin);
     ok(await S.p.getByTestId('filled-in').isVisible() && await S.p.getByLabel('Your name').inputValue() === 'Sam', `Sam opens Robin’s answer: ${await said(S.p.getByTestId('filled-in'))}`);
     await shot(S, 'filled');
-    ok(!/both free|together this/.test(await h1(S)), 'the result still waits for the tap');
+    ok(!/both free|together this/.test(await h1(S)) && !(await button(S, 'Already answered? See the result').count()), 'the result still waits for the tap, and nothing leads to one without them');
     await button(S, 'Show our overlap').click();
     await S.p.getByTestId('best-bet').waitFor();
     ok(/Sam/.test(await names(S)) && /Robin/.test(await names(S)), `one tap and it is all three (${await names(S)})`);
@@ -173,7 +174,77 @@ const STEPS = {
     // Other days: Sam is asked as anybody.
     await open(S, linkOf([['Alex', '4444444']], { week: '2027-01-02' }));
     ok(await S.p.getByLabel('Your name').count() === 1 && !(await S.p.getByTestId('filled-in').count()), 'the week after is a new question');
-    await end(A, S, R);
+    // Whoever had no free time finds nothing filled in, and isn't told so.
+    const N = await phone(b);
+    await open(N, link);
+    await N.p.getByLabel('Your name').fill('Nina');
+    await button(N, 'Show our overlap').click();
+    await button(N, 'Send it back').click();
+    await N.p.getByText('Sent just now.').waitFor();
+    ok(await button(N, 'Make my own link').count() === 1 && !(await N.p.getByText('Your times are filled in already.').count()), 'no free time: a link of one’s own, without a promise');
+    await open(N, robin);
+    ok(!(await N.p.getByTestId('filled-in').count()) && await N.p.getByLabel('Your name').inputValue() === 'Nina', 'and on somebody else’s answer only the name is there');
+    await end(A, S, R, N);
+  },
+  async newest(b) {
+    const [A, link] = await sender(b);
+    const S = await phone(b), R = await phone(b), K = await phone(b);
+    const sam = await answer(S, link, 'Sam'), robin = await answer(R, link, 'Robin'), kim = await answer(K, link, 'Kim');
+    /** How many times somebody has in the link on this page. */
+    const times = (P, who) => { const v = JSON.parse(Buffer.from(new URL(P.p.url()).hash.slice(2), 'base64url').toString()), two = new URL(P.p.url()).hash[1] === '2'; const f = v[two ? 2 : 1].find((x) => x[0] === who)[1]; return two ? [...f].reduce((n, h) => n + parseInt(h, 16).toString(2).replaceAll('0', '').length, 0) : parseInt(f, 36).toString(2).replaceAll('0', '').length; };
+    await open(A, sam);
+    await open(A, robin);
+    await A.p.keyboard.press('Tab');
+    await button(A, 'Put the answers together').focus();
+    await A.p.keyboard.press('Enter');
+    await button(A, 'Send it to everyone').waitFor();
+    ok(await A.p.evaluate(() => document.activeElement.tagName) === 'H1', 'put together with the keyboard: the new heading is read out');
+    // Times changed before it goes: still one tap apart, and it still says who sees it.
+    await button(A, 'Edit my times').click();
+    await A.p.getByRole('button', { name: 'Clear' }).click();
+    await A.p.getByRole('button', { name: 'Every evening' }).click();
+    await A.p.locator('button.ft-cell[aria-pressed="true"]').last().click();
+    await button(A, 'Show our overlap').click();
+    await button(A, 'Send it to everyone').waitFor();
+    ok(times(A, 'Alex') === 6 && await A.p.getByText('Nobody else sees this until you send it.').isVisible(), 'changed before it goes: nobody else sees it until it’s sent');
+    await button(A, 'Keep the answers apart').click();
+    await button(A, 'Put the answers together').waitFor();
+    ok(people(A) === 'Alex,Robin' && times(A, 'Alex') === 6 && await A.p.evaluate(() => document.activeElement.tagName) === 'H1', `taken apart: only Robin, with the times Alex changed (${people(A)})`);
+    await button(A, 'Put the answers together').click();
+    await button(A, 'Send it to everyone').click();
+    await A.p.getByText('Sent just now.').waitFor();
+
+    // Sam only looks at Robin's answer, then changes their own times.
+    await open(S, robin);
+    ok(await S.p.getByTestId('filled-in').isVisible(), 'Sam looks at Robin’s answer: filled in');
+    await open(S, sam);
+    await button(S, 'Edit my times').click();
+    await S.p.getByRole('button', { name: 'Clear' }).click();
+    await S.p.locator('button.ft-cell').nth(6).click();
+    await button(S, 'Show our overlap').click();
+    await button(S, 'Send it back').click();
+    await S.p.getByText('Sent just now.').waitFor();
+    const newer = await linkIn(S);
+    ok(times(S, 'Sam') === 1, 'Sam is down to one evening');
+    await open(S, robin);
+    ok(await S.p.getByTestId('filled-in').isVisible() && !(await S.p.getByText('Picked up where you left off.').count()) && await S.p.locator('button.ft-cell[aria-pressed="true"]').count() === 1, 'and Robin’s answer is filled in with that one, not with the old ones');
+
+    await open(A, newer);
+    await open(A, kim);
+    ok(/Sam/.test(await said(offer(A))) && (await said(offer(A))).includes('Each name counts once: Sam.'), `Kim’s answer: ${await said(offer(A))}`);
+    await shot(A, 'newest', true);
+    await button(A, 'Put the answers together').click();
+    await button(A, 'Send it to everyone').waitFor();
+    ok(times(A, 'Sam') === 1 && ['Alex', 'Kim', 'Robin', 'Sam'].every((n) => people(A).split(',').includes(n)), `all four, and Sam with the one evening (${people(A)})`);
+    await end(A, S, R, K);
+
+    // More people than a link holds.
+    const [G, first] = await sender(b);
+    void first;
+    for (const n of ['Ben', 'Cleo', 'Dina', 'Emil', 'Finn', 'Gita', 'Hugo', 'Iva', 'Jan']) await open(G, linkOf([['Alex', '4444444'], [n, '4444444']]));
+    ok(/no room for (Ben and Cleo|Cleo and Ben): one link holds up to 8 people/.test(await said(offer(G))), `nine answers: ${await said(offer(G))}`);
+    await shot(G, 'full', true);
+    await end(G);
   },
   async own(b) {
     const [A, link] = await sender(b);
@@ -228,11 +299,15 @@ const STEPS = {
     ok(!/Robin/.test(await said(A.p.locator('main'))), 'one answer: the card as it was');
     await open(A, robin);
     await open(A, B + '/t');
-    ok((await said(A.p.locator('main'))).includes('Robin and Sam have answered. Open your link to see when you’re all free.'), 'two answers: the card names both');
+    ok((await said(A.p.locator('main'))).includes('Robin and Sam have answered. Open your link and put the answers together to see when you’re all free.'), 'two answers: the card names both, and what is left to do');
     await shot(A, 'card');
     await A.p.getByRole('link', { name: 'See our overlap' }).click();
     await A.p.getByTestId('best-bet').waitFor();
     ok(await offer(A).isVisible(), 'and opens where they can be put together');
+    await button(A, 'Put the answers together').click();
+    await button(A, 'Send it to everyone').waitFor();
+    await open(A, B + '/t');
+    ok((await said(A.p.locator('main'))).includes('have answered. Open your link to see when you’re all free.'), 'put together: the link it opens has everybody');
     await end(A, S, R);
   },
   async preview(b) {

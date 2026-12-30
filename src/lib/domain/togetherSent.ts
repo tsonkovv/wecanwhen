@@ -23,7 +23,7 @@ export interface SentLink {
   until: string;
   /** set once the sender has seen an answer */
   answeredAt?: number;
-  /** every answer that was opened here, the last one first: in a group each of them is a link of its own (WCW-263) */
+  /** every answer that was opened here, the one that came last first: in a group each of them is a link of its own (WCW-263) */
   answers?: string[];
 }
 
@@ -88,13 +88,15 @@ export function markAnswered(list: SentLink[], t: Together, code: string, now: n
   const hit = entryOf(list, t) ?? list.find((s) => s.also?.includes(oldKey(t)));
   const key = linkKey(t);
   // What the version before WCW-263 kept of an answered link is its last answer.
-  const answers = (s: SentLink) => [code, ...(s.answers ?? (s.answeredAt ? [s.code] : []))].filter((c, i, all) => all.indexOf(c) === i).slice(0, MAX_PEOPLE);
+  // One that is opened again keeps its place: whoever changed their times since has a newer one before it.
+  const answers = (s: SentLink) => { const had = s.answers ?? (s.answeredAt ? [s.code] : []); return had.includes(code) ? had : [code, ...had].slice(0, 2 * MAX_PEOPLE); };
   return list.map((s) => (s === hit ? { ...(s.key === key ? s : withKey({ ...s, key }, s.key)), code, answeredAt: s.answeredAt ?? now, answers: answers(s) } : s));
 }
 
-/** Everybody whose answer to this link was opened here, whichever of them came last (WCW-263). */
+/** Everybody whose answer to this link was opened here, whichever of them came last (WCW-263). Not who answered about other days than it has by now. */
 export function whoAnswered(s: SentLink): string[] {
-  const names = [s.code, ...(s.answers ?? [])].flatMap((c) => decodeTogether(c)?.people.slice(1).map((p) => p.name) ?? []);
+  const last = decodeTogether(s.code), days = last ? daysOf(last) : [];
+  const names = [s.code, ...(s.answers ?? [])].flatMap((c) => { const t = decodeTogether(c); return t && days.every((d) => daysOf(t).includes(d)) ? t.people.slice(1).map((p) => p.name) : []; });
   return names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
 }
 

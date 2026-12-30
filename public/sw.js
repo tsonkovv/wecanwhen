@@ -279,7 +279,7 @@ self.addEventListener("fetch", (event) => {
         // with a blank screen (seconds; forever on a stalled one). Fresh pages still
         // win on a normal connection, but after SLOW_MS this release's own cached copy
         // of the page opens instead, and the network answer only refreshes the cache (WCW-108).
-        const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(async () => (PAGE_PATHS.has(path) ? cached() : undefined));
+        const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(async () => (PAGE_PATHS.has(path) || TOGETHER.test(path) ? cached() : undefined));
         try {
           return await Promise.race([network, late.then((hit) => hit || network)]);
         } catch {

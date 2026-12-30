@@ -74,7 +74,11 @@ async function makeLink(P, name, marks) {
 }
 async function answer(P, link, name, marks) {
   await P.p.goto(link);
-  await button(P, 'Pick exact days instead').click();
+  // Asked by the same person about the same days once before: the times are filled in, day by day (WCW-263).
+  const filled = P.p.getByTestId('filled-in'), exact = button(P, 'Pick exact days instead');
+  await filled.or(exact).first().waitFor();
+  if (await filled.count()) for (const i of await pressed(P)) await cells(P).nth(+i).click();
+  else await exact.click();
   for (const i of marks) await cells(P).nth(i).click();
   await P.p.getByLabel(P.t('Your name')).fill(name);
   await button(P, 'Show our overlap').click();
