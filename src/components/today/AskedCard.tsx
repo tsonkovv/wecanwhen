@@ -88,7 +88,7 @@ function OtherTime({ s, v, now, onPick }: { s: State; v: AskView; now: number; o
   const wrong = endsTooEarly(from, to) ? tr("End after it starts (or before 06:00 for overnight).") : w.end <= now ? tr("That time has passed.") : "";
   return (
     <VStack gap={2}>
-      {free.map((x) => <Button key={x.start} variant="secondary" size="lg" width="100%" label={`${fmtDayShort(x.start)} · ${fmtTimeRange(x.start, x.end)}`} icon={<Icon icon={glyph("sparkles")} />} onClick={() => onPick(x)} />)}
+      {free.map((x) => <Button key={x.start} variant="secondary" size="lg" width="100%" className="wrap-label" label={`${fmtDayShort(x.start)} · ${fmtTimeRange(x.start, x.end)}`} icon={<Icon icon={glyph("sparkles")} />} onClick={() => onPick(x)} />)}
       {own ? (
         <VStack gap={3}>
           <DayRow days={weekFrom(today)} value={day} today={today} onPick={(d) => d && setDay(d)} />
@@ -156,10 +156,10 @@ function Question({ s, v, now, more, onAnswer }: { s: State; v: AskView; now: nu
       <Text weight="semibold" id={`ask-${v.ask.id}`}>{question}</Text>
       {poll ? (
         <VStack gap={2} role="group" aria-labelledby={`ask-${v.ask.id}`}>
-          {poll.options.map((o) => <Button key={o.id} variant="secondary" size="lg" width="100%" label={o.label} onClick={() => onAnswer(sayYes(s, v, o.id))} />)}
+          {poll.options.map((o) => <Button key={o.id} variant="secondary" size="lg" width="100%" className="wrap-label" label={o.label} onClick={() => onAnswer(sayYes(s, v, o.id))} />)}
           <HStack gap={2} className="asked-answers">
-            <Button variant="secondary" size="lg" label={tr("Another answer")} aria-expanded={changing} onClick={() => { haptic("tap"); setChanging((x) => !x); }} />
-            <Button variant="secondary" size="lg" label={tr("None of these")} onClick={() => onAnswer(sayNo(s, v))} />
+            <Button variant="secondary" size="lg" className="wrap-label" label={tr("Another answer")} aria-expanded={changing} onClick={() => { haptic("tap"); setChanging((x) => !x); }} />
+            <Button variant="secondary" size="lg" className="wrap-label" label={tr("None of these")} onClick={() => onAnswer(sayNo(s, v))} />
           </HStack>
         </VStack>
       ) : (

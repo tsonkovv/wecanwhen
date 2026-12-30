@@ -115,7 +115,8 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
       countWave1("drop_confirmed");
       if (done.kind === "event") notifyMoment("plan");
       if (done.kind === "poll") notifyMoment("poll");
-      onDone({ message: saidOf(d, s, ask, done.message), href: done.href, undo: done.undo, landOn: done.landOn, vote: done.poll }, done.kind);
+      // What was asked about shows on Today, so there is no need to be taken to its list.
+      onDone({ message: saidOf(d, s, ask, done.message), href: done.href, undo: done.undo, landOn: ask ? undefined : done.landOn, vote: done.poll }, done.kind);
     } catch (x) {
       setErr(x instanceof ActionError ? x.message : tr("Couldn’t save it. Try again."));
     }

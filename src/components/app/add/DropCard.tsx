@@ -133,7 +133,7 @@ export function DropCard({ s, d, kinds, today, clock, isSpaceGiven, onChange, as
               <ToggleButton key={k.k} label={kindWord(k)} isPressed={k.k === d.kind} onPressedChange={() => { haptic("tap"); setNaming(false); onChange({ kind: k.k as DropKind }); }}>
                 <VStack gap={0.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="sm" />
-                  <span className="kind-word">{kindWord(k)}</span>
+                  <span className="kind-word" data-long={kindWord(k).length > 8 || undefined}>{kindWord(k)}</span>
                 </VStack>
               </ToggleButton>
             ))}

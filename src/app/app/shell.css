@@ -550,7 +550,7 @@
 /* What a typed line is (WCW-259): the kinds side by side, all in view, the icon over its word as on the tiles. */
 .drop-kinds .astryx-button { flex: 1 1 auto; min-inline-size: 44px; block-size: auto; padding: 7px 5px 6px; border-radius: 16px; font-size: .75rem; line-height: 1.2; }
 .drop-kinds .kind-word { font-size: inherit; }
-@media (max-width: 360px) { .drop-kinds .astryx-button { padding-inline: 3px; font-size: .6875rem; letter-spacing: -.02em; } }
+@media (max-width: 360px) { .drop-kinds { gap: 2px; } .drop-kinds .astryx-button { padding-inline: 2px; font-size: .6875rem; letter-spacing: -.02em; } .drop-kinds .kind-word[data-long] { margin: 0; font-size: .625rem; letter-spacing: -.03em; } }
 /* The name on the card of a typed line (WCW-259): tap it to change it, so it is as tall as a button and starts where the line under it does. */
 .drop-name { display: flex; align-items: center; gap: var(--spacing-1-5, 6px); min-block-size: 32px; inline-size: 100%; margin-block-start: -4px; padding: 0; border: 0; border-radius: var(--radius-element, 8px); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .drop-name:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
