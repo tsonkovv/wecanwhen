@@ -2,6 +2,7 @@
 /** The one way a plan is saved (WCW-252), for New plan, Change plan, Find time and "Move it". */
 import { noteClash } from "./clashSeen";
 import { othersWithAccount } from "./domain/people";
+import { forgetBack } from "./lowDay";
 import { actions, getState, ME, spaceById, type CalEvent } from "./store";
 
 /** A new plan. Busy hours it lies in were named before it was saved (`BookedNote`), so they aren't news afterwards. */
@@ -35,6 +36,6 @@ export function changePlan(before: CalEvent, after: CalEvent): { moved: boolean;
   }
   actions.put("events", next);
   // Everybody is asked again, so whoever couldn't come at the old time counts too.
-  if (moved) noteClash({ ...next, rsvp: answersAt(before, after) });
+  if (moved) { noteClash({ ...next, rsvp: answersAt(before, after) }); forgetBack(next.id); }
   return { moved, undo: () => actions.put("events", before) };
 }

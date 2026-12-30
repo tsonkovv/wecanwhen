@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answered, askedByMe, openOffers, takenOffers, viewOf, waitingForMe, withTaken, type Ask, type AskState } from "./asks";
+import { answered, askedByMe, isAgreed, openOffers, takenOffers, viewOf, waitingForMe, withTaken, type Ask, type AskState } from "./asks";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z"), H = 3_600_000, DAY = 24 * H;
 const HOME = "home", ALEX = "me", TOM = "tom", KAI = "kai";
@@ -187,6 +187,37 @@ describe("another time when several people decide (WCW-260)", () => {
     const all = s({ answers: { [KAI]: "yes", [ALEX]: "yes" } });
     expect(viewOf(all, all.asks[0], NOW, true)).toMatchObject({ over: true, waiting: [] });
     expect(openOffers(all, all.events[0], NOW, true)).toEqual([]);
+  });
+
+  it("who said yes to the time the plan has now is going, not only the last one: nobody is asked twice", () => {
+    const there = { start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H }, yes = { [KAI]: "yes", [ALEX]: "yes" } as const;
+    const first = ask({ id: "first", at: NOW - 3 * H }), moved = state({ spaces, events: [pizza({ ...there, rsvp: { [KAI]: "going" } })], asks: [first, offer({ answers: yes })] });
+    // Kai was the last one, so Kai's phone moved it and the account took my old answer off.
+    expect(waiting(moved)).toEqual([]);
+    expect(viewOf(moved, first, NOW, true)).toMatchObject({ waiting: [], said: { [KAI]: "yes", [ALEX]: "yes" } });
+    expect(takenOffers(moved, NOW).map((a) => a.id)).toEqual(["offer"]);
+    // On Kai's phone mine counts too; my own is left to my phone.
+    const [e] = moved.events;
+    expect(withTaken([{ ...e, rsvp: undefined }], [offer({ by: ALEX, answers: { [KAI]: "yes", [TOM]: "yes" } })])[0].rsvp).toEqual({ [KAI]: "going", [TOM]: "going" });
+    expect(withTaken([{ ...e, rsvp: { [KAI]: "no" } }], [offer({ by: ALEX, answers: { [KAI]: "yes", [TOM]: "yes" } })])[0].rsvp).toEqual({ [KAI]: "no", [TOM]: "going" });
+  });
+
+  it("the only yes there is wrote its own answer down: taken back since, it stays taken back", () => {
+    const there = { start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H };
+    expect(withTaken([pizza(there)], [offer({ by: ALEX, answers: { [KAI]: "yes" } })])[0].rsvp).toBeUndefined();
+  });
+
+  it("agreed: every yes is in and the plan isn't there yet", () => {
+    const all = { [KAI]: "yes", [ALEX]: "yes" } as const, is = (x: AskState, now = NOW) => isAgreed(x, x.asks[0], now, true);
+    expect(is(s({ answers: all }))).toBe(true);
+    expect(is(s({ answers: { [KAI]: "yes" } }))).toBe(false);
+    expect(is(s({ answers: { ...all, [KAI]: "no" } }))).toBe(false);
+    expect(is(s({ answers: all }, pizza({ start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H })))).toBe(false);
+    expect(is(s({ answers: all }), NOW + 3 * DAY)).toBe(false);
+    // One of them has left since: the rest decide. Nobody left: nobody has said yes.
+    const without = (...ids: string[]) => ({ ...s({ answers: { [KAI]: "yes" } }), spaces: [{ ...spaces[0], members: spaces[0].members.filter((m) => !ids.includes(m.id)) }] });
+    expect(is(without(ALEX))).toBe(true);
+    expect(is(without(ALEX, KAI))).toBe(false);
   });
 
   it("a yes on the way doesn’t close what somebody else offered before it", () => {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
 import { sayChange, sayNo, sayYes } from "./askAnswer";
 import { viewOf, waitingForMe } from "./domain/asks";
-import { canWait, lighterDay, makeLighter, planWord, putBack, settleYes, suggested } from "./lowBattery";
+import { canWait, lighterDay, makeLighter, planWord, putBack, stillAsked, suggested, takeLateYes } from "./lowBattery";
 import { emptyState, getState, replaceState, type AvailabilityEntry, type CalEvent, type Space, type State, type Task } from "./store";
 
 const HOME = "home", MINE = "mine", H = 3_600_000, WED = "2026-12-30", THU = "2026-12-31", FRI = "2027-01-01", SAT = "2027-01-02";
@@ -340,6 +340,51 @@ describe("a lighter day (WCW-260)", () => {
     });
   });
 
+  it("my own plan goes back to its hour also when that has begun: nobody has to be asked again", () => {
+    for (const choice of ["short", "later"] as const) {
+      start({ events: [plan("Gym", WED, "18:00", "20:00", { id: "gym", spaceId: MINE })] });
+      const l = look(), d = makeLighter(l, { ...suggested(l), plans: { gym: choice } }, NOW);
+      expect(at(getState().events[0])).not.toBe(`${WED} 18:00-20:00`);
+      expect(putBack(d, atLocal(WED, "18:10"))).toEqual([]);
+      expect(at(getState().events[0])).toBe(`${WED} 18:00-20:00`);
+    }
+  });
+
+  describe("a yes that was on its way when I took it back", () => {
+    let d: ReturnType<typeof makeLighter>;
+    const din = () => getState().events[0];
+    beforeEach(() => {
+      start({ events: [plan("Dinner", WED, "19:00", "22:00", { id: "din", rsvp: { me: "going", tom: "going" } })] });
+      const l = look();
+      d = makeLighter(l, suggested(l), NOW);
+    });
+    /** Tom's phone moved it before it knew that nobody asks any more. */
+    const arrives = () => replaceState({ ...getState(), events: [{ ...din(), ...d.plans[0].to, rsvp: { me: "going" } }] });
+
+    it("is one to look out for as long as no yes has come", () => {
+      expect(stillAsked(d)).toEqual(d.plans);
+      arrives();
+      expect(stillAsked(d)).toEqual([]);
+    });
+    it("puts the plan back when it comes, however late, and Tom is asked again", () => {
+      const late = stillAsked(d);
+      putBack(d, NOW);
+      takeLateYes(late, NOW + H);
+      expect([at(din()), getState().asks]).toEqual([`${WED} 19:00-22:00`, []]);
+      arrives();
+      takeLateYes(late, NOW + 2 * H);
+      expect(at(din())).toBe(`${WED} 19:00-22:00`);
+      expect(getState().asks).toMatchObject([{ kind: "event", items: ["din"], by: "me" }]);
+    });
+    it("comes after the old time has begun: then it stays short", () => {
+      const late = stillAsked(d);
+      putBack(d, NOW);
+      arrives();
+      takeLateYes(late, atLocal(WED, "19:05"));
+      expect(at(din())).toBe(`${WED} 19:00-19:30`);
+    });
+  });
+
   it("a plan nobody else can answer moves at once, and back", () => {
     const was = start({ events: [plan("Gym", WED, "18:00", "19:30", { id: "gym", spaceId: MINE })] });
     const l = look(), d = makeLighter(l, { ...suggested(l), plans: { gym: "short" } }, NOW);
@@ -362,17 +407,8 @@ describe("a lighter day (WCW-260)", () => {
     it("waits for all of them, and one no settles it", () => {
       says({ tom: "yes" });
       expect(word(d)).toEqual({ is: "waiting" });
-      expect(settleYes(getState(), d, NOW, true)).toBe(false);
       says({ tom: "yes", ida: "no" });
       expect(word(d)).toEqual({ is: "no", by: "ida" });
-    });
-    it("two yeses that crossed on the way: my phone moves it, once", () => {
-      says({ tom: "yes", ida: "yes" });
-      expect(settleYes(getState(), d, NOW, true)).toBe(true);
-      expect(at(getState().events[0])).toBe(`${WED} 19:00-19:30`);
-      expect(word(d)).toEqual({ is: "yes" });
-      replaceState({ ...getState(), events: [{ ...getState().events[0], end: atLocal(WED, "22:00") }] });
-      expect(settleYes(getState(), d, NOW, true)).toBe(false);
     });
   });
 

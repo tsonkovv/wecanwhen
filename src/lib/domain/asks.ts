@@ -92,6 +92,11 @@ const allSaidYes = (s: AskState, o: Ask, canJoin: boolean) => {
   const asked = whoDecides(s, o.items[0], o.by, othersOf(byId(s.spaces, o.spaceId), o.by, canJoin));
   return Object.keys(o.answers ?? {}).length > 0 && asked.every((id) => o.answers?.[id] === "yes");
 };
+/** Every yes to an offer is in, and the plan isn't there yet. */
+export const isAgreed = (s: AskState, ask: Ask, now: number, canJoin: boolean): boolean => {
+  const e = byId(s.events, ask.items[0]), left = othersOf(byId(s.spaces, ask.spaceId), ask.by, canJoin);
+  return !!e && left.length > 0 && standing(s, e, now).includes(ask) && allSaidYes(s, ask, canJoin);
+};
 /** Offers still to be answered, newest first. The last yes closes one (it moved the plan there), and so does any other word. */
 export const openOffers = (s: AskState, e: EventLike, now: number, canJoin: boolean): Ask[] => {
   const words = (o: Ask) => Object.values(o.answers ?? {}), taken = (o: Ask) => words(o).includes("change") || allSaidYes(s, o, canJoin);
@@ -100,18 +105,26 @@ export const openOffers = (s: AskState, e: EventLike, now: number, canJoin: bool
   return standing(s, e, now).filter((o) => o.at > settled && words(o).every((a) => a === "yes") && !taken(o));
 };
 /**
- * Plans with who offered the very time they have now among those going: the offer was that person's own yes. So who's in and
- * who shares the cost agree on every phone. Mine is left out, only my own phone writes my answers down (`takenOffers`).
+ * Who is in at the time an offer brought: whoever offered it, and of several yeses each. The last one moved the plan, and
+ * moving it took the others' answers off; an only yes wrote its own down.
+ */
+const cameAlong = (a: Ask): string[] => {
+  const yes = Object.keys(a.answers ?? {}).filter((id) => a.answers![id] === "yes");
+  return [a.by, ...(yes.length > 1 ? yes : [])];
+};
+/**
+ * Plans with who said yes to the very time they have now among those going. So who's in and who shares the cost agree on
+ * every phone. Mine is left out, only my own phone writes my answers down (`takenOffers`).
  */
 export function withTaken<E extends EventLike>(events: readonly E[], asks: readonly Ask[]): E[] {
   return events.map((e) => {
-    const by = asks.filter((a) => a.kind === "event" && a.items[0] === e.id && a.by !== ME && !!a.start && isAt(e, a) && !e.rsvp?.[a.by]).map((a) => a.by);
+    const by = asks.filter((a) => a.kind === "event" && a.items[0] === e.id && !!a.start && isAt(e, a)).flatMap(cameAlong).filter((id) => id !== ME && !e.rsvp?.[id]);
     return by.length ? { ...e, rsvp: { ...e.rsvp, ...Object.fromEntries(by.map((id) => [id, "going" as const])) } } : e;
   });
 }
-/** Times I offered that became the plan's: I'm in, I said so when I offered it. Only my own phone may write that down. */
+/** Times I offered or said yes to that became the plan's: I'm in, I said so then. Only my own phone may write that down. */
 export const takenOffers = (s: AskState, now: number): Ask[] => s.asks.filter((a) => {
-  const e = a.start && a.by === ME ? byId(s.events, a.items[0]) : undefined;
+  const e = a.start && cameAlong(a).includes(ME) ? byId(s.events, a.items[0]) : undefined;
   return !!e && isAt(e, a) && e.end > now && !e.rsvp?.[ME];
 });
 
@@ -149,8 +162,8 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
       for (const id of others) {
         const a = e.rsvp?.[id];
         if (a) said[id] = a === "going" ? "yes" : a;
-        // The time they offered is the plan's time now: that was their yes.
-        else if (offers(s, e.id).some((o) => o.by === id && isAt(e, o))) said[id] = "yes";
+        // The time they offered or agreed to is the plan's time now: that was their yes.
+        else if (offers(s, e.id).some((o) => isAt(e, o) && cameAlong(o).includes(id))) said[id] = "yes";
         else if (open.has(id)) said[id] = "change";
       }
       return make({ titles: [e.title], asked: others, said, over: old || e.end <= now, when: e.start });

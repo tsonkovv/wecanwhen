@@ -14,7 +14,10 @@
   /* ---------- Low-battery day (WCW-260): the battery fills as you let go of things ---------- */
   .low-card { scroll-margin-block: 12px; }
   /* Large text: a long word or a time breaks inside its row, never past the card. */
-  .low-card :is(label, .low-choose, .low-choose *) { min-width: 0; overflow-wrap: anywhere; }
+  .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
+  .low-card .meta-part.is-whole { white-space: normal; }
+  .low-card .meta-part.is-whole:not(:first-child) { padding-inline-start: .85em; }
+  .low-card .is-whole > .meta-dot { margin-inline-start: -.85em; }
   .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
   .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
   .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }

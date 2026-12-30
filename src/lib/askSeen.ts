@@ -1,11 +1,12 @@
 /**
  * Since when this phone has shown the answers to what I asked (Drop it in, WCW-259): an answer that comes after five days
- * is still news. And which of my offered times I was already put down as coming for. On this device only.
+ * is still news. Which times that a plan took I was already put down as coming for. And the times I offered that several
+ * have to say yes to, until the plan has moved (`askOffer`). On this device only.
  */
 import type { AskView } from "./domain/asks";
 
-const KEY = "wcw-asks-seen-v1";
-/** Per question: the answers as they were shown, and since when; 1 at the end: my offer was taken and I'm in. */
+const KEY = "wcw-asks-seen-v1", OFFERS = "wcw-offers-v1";
+/** Per question: the answers as they were shown, and since when; 1 at the end: that time was taken and I'm in. */
 type Seen = Record<string, [said: string, at: number, taken?: 1]>;
 
 function read(): Seen {
@@ -39,6 +40,22 @@ export function noteTaken(id: string) {
   const was = read();
   write({ ...was, [id]: [was[id]?.[0] ?? "", was[id]?.[1] ?? 0, 1] });
 }
+
+export interface Hours { start: number; end: number }
+/** By question: where the plan stood when I asked, and where it would go. */
+export type Offers = Record<string, { was: Hours; to: Hours }>;
+const isHours = (v: unknown): v is Hours => !!v && typeof v === "object" && typeof (v as Hours).start === "number" && typeof (v as Hours).end === "number";
+export function readOffers(): Offers {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(OFFERS) ?? "null");
+    return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Offers).filter(([, o]) => isHours(o?.was) && isHours(o?.to))) : {};
+  } catch { return {}; }
+}
+export function noteOffers(v: Offers) {
+  try { if (Object.keys(v).length) localStorage.setItem(OFFERS, JSON.stringify(v)); else localStorage.removeItem(OFFERS); } catch { /* then the last yes has to move the plan */ }
+}
+export const hasOffers = () => Object.keys(readOffers()).length > 0;
+
 export function forgetAskSeen() {
-  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  try { localStorage.removeItem(KEY); localStorage.removeItem(OFFERS); } catch { /* nothing kept */ }
 }

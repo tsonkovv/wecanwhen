@@ -17,8 +17,8 @@ interface Kept {
   days: string[];
   /** Today's, and whose planner it was. */
   last?: LowDay & { who: string };
-  /** Taken back while a yes could still be on its way: the plans, until the account has answered once more. */
-  back?: { who: string; at: number; plans: LowDay["plans"] };
+  /** Taken back while a yes could still be on its way: those plans, until it has come or their old time has begun. */
+  back?: { who: string; plans: LowDay["plans"] };
 }
 const EMPTY: Kept = { days: [] };
 
@@ -34,7 +34,7 @@ function isLast(v: unknown): v is NonNullable<Kept["last"]> {
     && arePlans(plans)
     && Array.isArray(rest) && rest.every((x) => typeof x === "string") && (sleep === undefined || isHours(sleep));
 }
-const isBack = (v: unknown): v is NonNullable<Kept["back"]> => isRec(v) && typeof v.who === "string" && typeof v.at === "number" && arePlans(v.plans);
+const isBack = (v: unknown): v is NonNullable<Kept["back"]> => isRec(v) && typeof v.who === "string" && arePlans(v.plans);
 export function parseLow(raw: string | null): Kept {
   try {
     const v: unknown = JSON.parse(raw ?? "null");
@@ -55,17 +55,25 @@ function write(v: Kept) {
   try { window.dispatchEvent(new Event(EVT)); } catch { /* no window (tests) */ }
 }
 
+const backOf = (who: string, plans: LowDay["plans"], now: number): Pick<Kept, "back"> => {
+  const left = plans.filter((p) => p.was.start > now);
+  return who && left.length ? { back: { who, plans: left } } : {};
+};
 export function noteLow(who: string, last: LowDay) {
-  write({ days: [...new Set([...read().days, last.day])].sort().slice(-KEEP), last: { ...last, who } });
+  const { days, back } = read(), again = new Set(last.plans.map((p) => p.id));
+  // Asked about once more: a yes to that is welcome, also one that was on its way before.
+  const plans = back?.who === who ? back.plans.filter((p) => !again.has(p.id)) : [];
+  write({ days: [...new Set([...days, last.day])].sort().slice(-KEEP), last: { ...last, who }, ...backOf(who, plans, last.at) });
 }
-/** Taken back: it was a day like any other. */
-export function dropLow(now: number) {
-  const { days, last } = read(), plans = last?.who ? last.plans.filter((p) => p.ask) : [];
-  write({ days: days.filter((d) => d !== last?.day), ...(last && plans.length ? { back: { who: last.who, at: now, plans } } : {}) });
+/** Taken back: it was a day like any other. `late`: the plans a yes may still be on its way to. */
+export function dropLow(now: number, late: LowDay["plans"]) {
+  const { days, last, back } = read(), who = last?.who ?? back?.who ?? "";
+  write({ days: days.filter((d) => d !== last?.day), ...backOf(who, [...(back?.who === who ? back.plans : []), ...late], now) });
 }
-export function forgetBack() {
-  const { back, ...rest } = read();
-  if (back) write(rest);
+/** This plan was moved on this phone: whatever comes now, it is where somebody wants it. */
+export function forgetBack(planId: string) {
+  const { back, ...rest } = read(), plans = back?.plans.filter((p) => p.id !== planId);
+  if (back && plans!.length < back.plans.length) write(plans!.length ? { ...rest, back: { ...back, plans: plans! } } : rest);
 }
 /** Whoever signs in on this phone takes along what it made lighter before; once that night is over nothing can go back. */
 export function adoptLow(who: string, now: number) {

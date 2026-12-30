@@ -32,7 +32,7 @@ import { viewOf } from "@/lib/domain/asks";
 import { namesOf, otherText, whenText, whyText } from "@/lib/dropText";
 import { capital, list, tr, trn } from "@/lib/i18n";
 import { logOwner } from "@/lib/logWatch";
-import { goesTo, hasMore, lighterDay, makeLighter, planWord, putBack, settleYes, suggested, type Choice, type LightPlan, type LightTask, type LowDay, type PlanChoice } from "@/lib/lowBattery";
+import { goesTo, hasMore, lighterDay, makeLighter, planWord, putBack, stillAsked, suggested, type Choice, type LightPlan, type LightTask, type LowDay, type PlanChoice } from "@/lib/lowBattery";
 import { dropLow, noteLow, useLowDay } from "@/lib/lowDay";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { openPlanCard } from "@/lib/shareCards";
@@ -43,7 +43,7 @@ import { countWave1 } from "@/lib/togetherCount";
 
 /** More tasks than this and the rest waits behind a tap; how many go is on the row above all the same. */
 const SHOWN = 5;
-/** What takes the place of a button isn't touched by the second half of a double tap: Undo stands where the yes was. */
+/** What takes the place of a button isn't touched by the second half of a double tap: Undo stands where the yes was, the timeline where "Not now" was. */
 const SETTLE = 600;
 /** As full as it is on a low-battery day, with everything let go of, and after yes. */
 const LOW = 0.2, LIGHTER = 0.7, FULL = 0.94;
@@ -54,7 +54,7 @@ function Battery({ level }: { level: number }) {
 
 /** A day stays on one line; what comes after it may go to the next. */
 const oneLine = (day: string) => capital(day.replace(/ /g, "\u00a0"));
-const dayText = (day: string, today: string) => (day === addDays(today, 1) ? tr("Tomorrow") : oneLine(fmtDateShort(day)));
+const dayText = (day: string, today: string) => (day === today ? tr("Today") : day === addDays(today, 1) ? tr("Tomorrow") : oneLine(fmtDateShort(day)));
 const inQuotes = (text: string) => tr("“{text}”", { text });
 
 function letTapSettle() {
@@ -93,7 +93,7 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
 
   // Those that would go come first: they are what the yes is about.
   const tasks = [...l.tasks.filter((t) => t.waits), ...l.tasks.filter((t) => !t.waits)], shown = showAll || tasks.length === SHOWN + 1 ? tasks : tasks.slice(0, SHOWN);
-  const pickTasks = (ids: readonly string[], of: readonly { id: string }[], noTasks = false) => setOwn((o) => ({ ...o, noTasks, tasks: { ...o.tasks, ...Object.fromEntries(of.map((t) => [t.id, ids.includes(t.id)])) } }));
+  const pickTasks = (ids: readonly string[], of: readonly { id: string }[], noTasks?: boolean) => setOwn((o) => ({ ...o, noTasks: noTasks ?? o.noTasks, tasks: { ...o.tasks, ...Object.fromEntries(of.map((t) => [t.id, ids.includes(t.id)])) } }));
   const going = tasks.filter((t) => c.tasks.includes(t.id)).map((t) => t.title);
   const aboutTask = (t: LightTask) => {
     const x = s.tasks.find((y) => y.id === t.id), sp = spaceById(s, t.spaceId);
@@ -155,8 +155,8 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
       {l.running && <Text type="supporting" color="secondary" textWrap="pretty">{tr("“{plan}” is on until {time}.", { plan: l.running.title, time: fmtTime(l.running.end) })}</Text>}
       {l.next && nextIn && metaLine([otherText(nextIn, { ...l.next, kind: "confirmed", missing: [], busy: [], over: [] }), s.spaces.filter((x) => x.kind !== "personal").length > 1 ? spaceLabel(nextIn) : ""].filter(Boolean).join(" · "))}
       <HStack gap={2} wrap="wrap">
-        <Button variant="primary" size="lg" label={count ? tr("Make it lighter") : tr("Take it easy")} onClick={() => onYes(makeLighter(l, c, Date.now()))} />
-        <Button variant="secondary" size="lg" label={tr("Not now")} onClick={onNo} />
+        <Button variant="primary" size="lg" className="wrap-label" label={count ? tr("Make it lighter") : tr("Take it easy")} onClick={() => onYes(makeLighter(l, c, Date.now()))} />
+        <Button variant="secondary" size="lg" className="wrap-label" label={tr("Not now")} onClick={onNo} />
       </HStack>
     </VStack>
   );
@@ -186,7 +186,7 @@ function Lightened({ s, low, now, onUndo }: { s: State; low: LowDay; now: number
     <VStack gap={3}>
       {(low.tasks.length > 0 || plans.length > 0 || low.sleep) && (
         <List density="compact">
-          {low.tasks.length > 0 && <ListItem startContent={<Icon icon={glyph("checkCircle")} color="secondary" />} label={<Text weight="medium" textWrap="pretty">{trn(low.tasks.length, "{n} task moved", "{n} tasks moved")}</Text>} description={metaLine([dayText(low.tasks[0].to, low.day), tasks.join(", ")].filter(Boolean).join(" · "))} />}
+          {low.tasks.length > 0 && <ListItem startContent={<Icon icon={glyph("checkCircle")} color="secondary" />} label={<Text weight="medium" textWrap="pretty">{trn(low.tasks.length, "{n} task moved", "{n} tasks moved")}</Text>} description={metaLine([dayText(low.tasks[0].to, isoFromMs(now)), tasks.join(", ")].filter(Boolean).join(" · "))} />}
           {plans.map((p) => <ListItem key={p.id} href={p.href} startContent={<Icon icon={glyph("calendar")} color="secondary" />} label={<Text weight="medium" textWrap="pretty">{p.title}</Text>} description={metaLine(p.text)} />)}
           {low.sleep && <ListItem startContent={<Icon icon={glyph("moon")} color="secondary" />} label={<Text weight="medium">{tr("Your sleep is kept free")}</Text>} description={metaLine(whenText(low.sleep))} />}
         </List>
@@ -217,16 +217,15 @@ export function LowBattery({ s, now }: { s: State; now: number }) {
     return () => clearTimeout(t);
   }, [phase]);
   const go = (then: () => void) => { tapped.current = true; then(); };
-  // The last two of a group said yes at once: then nobody's phone moved the plan, and mine does.
-  useEffect(() => { if (low) settleYes(s, low, now); }, [s, low, now]);
 
   const open = () => go(() => { haptic("tap"); countWave1("low_battery_proposed"); setOpen(true); });
-  const close = () => go(() => { haptic("soft"); setOpen(false); setLevel(LOW); });
+  const close = () => go(() => { letTapSettle(); haptic("soft"); setOpen(false); setLevel(LOW); });
   const yes = (d: LowDay) => go(() => { letTapSettle(); noteLow(who, d); setOpen(false); haptic("success"); countWave1("low_battery_accepted"); });
   const undo = () => go(() => {
     if (!low) return;
-    const stay = putBack(low, Date.now());
-    dropLow(Date.now()); setLevel(LOW); haptic("soft");
+    letTapSettle();
+    const late = stillAsked(low), stay = putBack(low, Date.now());
+    dropLow(Date.now(), late); setLevel(LOW); haptic("soft");
     showToast({ body: stay.length ? tr("Back as it was. This stays: {plans}", { plans: list(stay.map((e) => `${e.title}, ${oneLine(fmtDayShort(e.start))} ${fmtTimeRange(e.start, e.end)}`)) }) : tr("Back as it was"), uniqueID: "undo" });
   });
 
@@ -235,7 +234,7 @@ export function LowBattery({ s, now }: { s: State; now: number }) {
     : { title: isLight && !isOn ? tr("Your day is light already") : tr("A lighter day"), text: !isLight ? tr("Nothing changes until you say yes.") : isOn ? tr("Nothing else here needs you today.") : tr("Nothing here needs you today.") };
   return (
     <>
-      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" label={tr("Low battery today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" /></HStack>}</Fold>
+      <Fold>{phase === "idle" && <HStack><Button ref={pill} variant="secondary" className="wrap-label" label={tr("Low battery today")} icon={<Icon icon={glyph("battery")} />} onClick={open} aria-expanded={false} data-testid="low-battery" /></HStack>}</Fold>
       <Fold>
         {phase !== "idle" && (
           <Card padding={4} elevation={phase === "done" ? "low" : "med"} data-testid="low-card" data-phase={phase} ref={card} className="low-card">

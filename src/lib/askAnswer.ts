@@ -3,7 +3,9 @@
  * such an answer lives already (a plan's "who's in", a poll's vote, whose task it is), and only the rest on the ask. Each
  * gives its own Undo. Everybody answers for themselves alone (WCW-256).
  */
-import { isMyPlan, withTaken, type AskView } from "./domain/asks";
+import { offerTime } from "./askOffer";
+import { noteTaken } from "./askSeen";
+import { answered, isMyPlan, withTaken, type AskView } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { splitByWeights } from "./domain/money";
 import { clean } from "./domain/taskDetails";
@@ -41,7 +43,8 @@ export function sayYes(s: State, v: AskView, option?: string): Answered {
       changePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
       // The same answer twice takes it back, and mine may have come along with the plan.
       if (find(getState().events, id)?.rsvp?.[ME] !== "going") actions.answerEvent(id, "going");
-      const at = find(getState().events, id), [all] = at ? withTaken([at], [v.ask]) : [];
+      noteTaken(v.ask.id);
+      const at = find(getState().events, id), [all] = at ? withTaken([at], [answered(v.ask, ME, "yes")]) : [];
       if (all && all !== at) actions.put("events", all);
       return { undo: both(() => actions.put("events", e), mark(v, "yes")) };
     }
@@ -89,7 +92,7 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
     if (!e) return GONE;
     // Not mine to move: my time goes back as a question, and the plan stays where it is.
     if (!v.ask.start || !isMyPlan(s, id)) {
-      const offer = actions.ask({ spaceId, kind: "event", items: [id], start: to.start, end: to.end }), back = () => actions.unask(offer);
+      const offer = offerTime(e, to), back = () => actions.unask(offer);
       return { undo: v.ask.start ? both(back, mark(v, "change")) : back };
     }
     // It is my plan, so my other time is where it goes; the others are asked again.

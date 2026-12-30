@@ -2,7 +2,8 @@
 // Today proposes a lighter day; nothing changes before "Make it lighter"; tasks and my own hours change then, a plan with
 // somebody in it is only asked about; one Undo takes all of it back, also after a reload and after the other's yes. Then the
 // other side: the question says why, in a warm voice, and one tap answers it. What can't wait isn't suggested, a day that
-// is light already says so, and the card fits 320 px in Czech, Polish, Ukrainian and Bulgarian, two of them also at 390.
+// is light already says so, two quick taps are one, and the card fits 320 px, a link as a title too, in Czech, Polish,
+// Ukrainian and Bulgarian, two of them also at 390.
 // With LOW_OFF=1 it checks a normal build instead: nothing of it is there.
 //   BASE_URL=http://localhost:3000 node e2e/low-battery.cjs
 const fs = require('fs');
@@ -33,6 +34,8 @@ const says = async (el) => (await el.innerText()).replace(/\u2060/g, '').replace
 const until = async (fn, what) => { for (const t = Date.now(); Date.now() - t < 6000; await new Promise((r) => setTimeout(r, 50))) if (await fn()) return ok(true, what); throw new Error('FAIL (timeout): ' + what); };
 /** Yes, and the moment after it in which a second tap does nothing. */
 const lighter = async (p) => { await card(p).getByRole('button', { name: 'Make it lighter' }).click(); await card(p).getByText('Low-battery day').waitFor(); await p.waitForTimeout(700); };
+/** The button is back, and the moment has passed in which a second tap does nothing. */
+const back = async (p) => { await pill(p).waitFor(); await p.waitForTimeout(700); };
 const inView = (el) => el.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; });
 /** Letters that lie in the strip a quiet second line cuts away at its start (MetaLine). */
 const cut = (p) => p.evaluate(() => [...document.querySelectorAll('.meta-line')].filter((el) => el.offsetParent).flatMap((el) => {
@@ -108,7 +111,7 @@ async function mine(b) {
   await shot(p, 'offer');
   ok(all(await store(p)) === all(before), 'nothing has changed yet');
   await press('Not now');
-  await pill(p).waitFor();
+  await back(p);
   ok(all(await store(p)) === all(before), 'Not now: still nothing');
   await until(() => pill(p).evaluate((el) => el === document.activeElement || el.contains(document.activeElement)), 'and the keyboard is back where it was');
 
@@ -128,7 +131,7 @@ async function mine(b) {
   await card(p).getByText('Low-battery day').waitFor();
   ok(true, 'it is still there after a reload');
   await press('Undo');
-  await pill(p).waitFor();
+  await back(p);
   ok(facts(await store(p)) === facts(before), 'one tap on Undo: every task, plan, hour and question is as it was');
 
   // Only some of it, my way.
@@ -158,7 +161,7 @@ async function mine(b) {
   await p.reload();
   await until(async () => /Fri 12 Mar · 19:00–22:00 · Jamie: yes/.test((await says(card(p))).replace(/\n/g, '')), 'Jamie’s yes shows on the card');
   await press('Undo');
-  await pill(p).waitFor();
+  await back(p);
   s = await store(p);
   ok(dinner(s).start === at(10, '19:00') && dinner(s).end === at(10, '22:00') && due(s).l0 === '2027-03-10' && due(s).l1 === '2027-03-08', 'Undo after the yes: dinner is back at seven today, and so are the tasks');
   ok(s.asks.length === 1 && !s.asks[0].start && s.asks[0].items[0] === 'l-e', 'and Jamie is asked again, as the yes was to the other day');
@@ -274,6 +277,42 @@ async function many(b) {
   await ctx.close();
 }
 
+/** Two quick taps on the way out, and an evening that goes past midnight. */
+async function night(b) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 } });
+  await seed(p, { light: true });
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), home = s.spaces.find((x) => x.members.some((m) => m.id === 'demo-jamie')).id;
+    for (const [i, title] of ['Vacuum the living room', 'Return the parcel'].entries()) s.tasks.push({ id: `l${i}`, spaceId: home, title, due: '2027-03-10', assignee: 'me', done: false, createdAt: Date.now() - 1000 });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
+  await p.waitForSelector('main .today-widget');
+  const before = await store(p);
+  const twice = async (name) => {
+    const el = card(p).getByRole('button', { name, exact: true });
+    await el.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(500);
+    const q = await el.boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
+    await p.touchscreen.tap(x, y);
+    await p.waitForTimeout(250);
+    await p.touchscreen.tap(x, y);
+    await back(p);
+    ok(facts(await store(p)) === facts(before) && new URL(p.url()).pathname === '/app' && !(await p.locator('[role=dialog]:visible, dialog[open]').count()), `a double tap on "${name}" is one: what lies below it isn’t hit`);
+  };
+  await pill(p).click();
+  await twice('Not now');
+  await pill(p).click();
+  await lighter(p);
+  ok(/2 tasks moved[\s\S]*Tomorrow/.test(await says(card(p))), 'both tasks are on tomorrow');
+  await p.clock.setFixedTime(new Date('2027-03-11T00:30:00+01:00'));
+  await p.reload();
+  await until(async () => /2 tasks moved[\s\S]*Today/.test(await says(card(p))) && !/Tomorrow/.test(await says(card(p))), 'half past midnight: that day is called today');
+  await twice('Undo');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
 /** Nothing on, and less motion wanted. */
 async function light(b) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
@@ -303,6 +342,13 @@ async function light(b) {
 async function fits(b, lang, width = 320) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: width === 320 ? 640 : 844 } }, lang);
   await seed(p);
+  await p.evaluate(() => { // a link as a title: nothing in it to break at
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    for (const x of [...s.tasks, ...s.events]) if (['l1', 'l-e'].includes(x.id)) x.title = `https://example.com/${x.id}/4f8a2c77d1e94b5e9c0d1b6a3f5e7788`;
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
+  await p.waitForSelector('main .today-widget');
   const check = async (what) => {
     await p.waitForTimeout(500);
     await shot(p, `${lang}-${width}-${what.replace(/ /g, '-')}`);
@@ -336,11 +382,11 @@ async function fits(b, lang, width = 320) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   if (process.env.LOW_OFF) await off(b);
-  else if (process.env.LOW_ONLY === 'mine') await Promise.all([mine(b), theirs(b), many(b), light(b)]);
+  else if (process.env.LOW_ONLY === 'mine') await Promise.all([mine(b), theirs(b), many(b), light(b), night(b)]);
   else if (process.env.LOW_ONLY === 'fits') for (const w of [320, 360]) { await Promise.all([fits(b, 'cs', w), fits(b, 'pl', w)]); await Promise.all([fits(b, 'uk', w), fits(b, 'bg', w)]); }
   else {
     await Promise.all([mine(b), theirs(b)]);
-    await Promise.all([many(b), light(b)]);
+    await Promise.all([many(b), light(b), night(b)]);
     await Promise.all([fits(b, 'cs'), fits(b, 'pl'), fits(b, 'uk')]);
     await Promise.all([fits(b, 'bg'), fits(b, 'pl', 390), fits(b, 'uk', 390)]);
   }

@@ -7,11 +7,12 @@
  * It proposes from what the planner knows already (`sharedWindows`, `recoveryAfter`), so it never offers a time that Find
  * time wouldn't.
  */
+import { offerTime } from "./askOffer";
 import { freeSlots } from "./bestSlot";
 import { noteClash } from "./clashSeen";
 import { cloudEnabled } from "./cloud/client";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
-import { ASK_DAYS, openOffers, viewOf, waitingForMe, whoDecides } from "./domain/asks";
+import { ASK_DAYS, openOffers, waitingForMe, whoDecides } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { canAnswer } from "./domain/people";
 import { minus, recoveryAfter } from "./domain/recovery";
@@ -198,7 +199,7 @@ export function makeLighter(l: Lighter, c: Choice, now: number): LowDay {
     if (!to || !isAt(e, p)) return [];
     const was = { start: e.start, end: e.end };
     if (!p.asks.length) { changePlan(e, { ...e, ...to }); return [{ id: p.id, was, to }]; }
-    return [{ id: p.id, ask: actions.ask({ spaceId: p.spaceId, kind: "event", items: [p.id], ...to, ...(c.tells ? { why: "low_battery" as const } : {}) }), was, to }];
+    return [{ id: p.id, ask: offerTime(e, to, c.tells ? "low_battery" : undefined), was, to }];
   });
   return { day: today, at: now, tasks, plans, rest, ...(rest.length && l.sleep ? { sleep: { start: l.sleep.start, end: l.sleep.end } } : {}) };
 }
@@ -206,8 +207,8 @@ export function makeLighter(l: Lighter, c: Choice, now: number): LowDay {
 /**
  * All of it back in one tap. What somebody has done, moved, taken on or deleted since stays as they left it. A plan that is
  * at the new time by now goes back to the old one, and the others are asked again: their yes was to the shorter evening.
- * Once the old time has begun nobody could answer that any more, so then it stays where we agreed it is. Says which plans
- * are not where they were.
+ * Once the old time has begun nobody could answer that any more, so then it stays where we agreed it is; a plan nobody was
+ * asked about goes back all the same. Says which plans are not where they were.
  */
 export function putBack(d: LowDay, now: number): CalEvent[] {
   const s = getState();
@@ -217,34 +218,20 @@ export function putBack(d: LowDay, now: number): CalEvent[] {
   for (const p of d.plans) if (p.ask) actions.unask(p.ask);
   return putPlansBack(d.plans, now);
 }
-/** Only the plans: also for a yes that was on its way when I took everything back. */
-export function putPlansBack(plans: LowDay["plans"], now: number): CalEvent[] {
+/** Asked about, and nobody's yes has moved it so far: when I take everything back now, one may still be on its way. */
+export const stillAsked = (d: LowDay): LowDay["plans"] => d.plans.filter((p) => p.ask && !getState().events.some((e) => e.id === p.id && isAt(e, p.to)));
+/** That yes has come after all, and moved the plan: it goes back too. */
+export const takeLateYes = (plans: LowDay["plans"], now: number) => void putPlansBack(plans, now);
+function putPlansBack(plans: LowDay["plans"], now: number): CalEvent[] {
   for (const p of plans) {
     const e = getState().events.find((x) => x.id === p.id);
-    if (!e || !isAt(e, p.to) || p.was.start <= now) continue;
+    if (!e || !isAt(e, p.to) || (p.ask && p.was.start <= now)) continue;
     changePlan(e, { ...e, ...p.was });
     if (!p.ask) continue;
     const isAsked = getState().asks.some((a) => a.by === ME && a.kind === "event" && a.items[0] === e.id && !a.start && now - a.at < ASK_DAYS * DAY);
     if (!isAsked) actions.ask({ spaceId: e.spaceId, kind: "event", items: [e.id] });
   }
   return plans.flatMap((p) => getState().events.filter((e) => e.id === p.id && !isAt(e, p.was)));
-}
-
-const settled = new Set<string>();
-/**
- * In a group the last yes moves the plan. Two that crossed on their way each saw the other one still quiet, so then the
- * phone that asked does it, once. True: it did.
- */
-export function settleYes(s: State, d: LowDay, now: number, canJoin = cloudEnabled): boolean {
-  let did = false;
-  for (const p of d.plans) {
-    const ask = p.ask && !settled.has(p.ask) ? s.asks.find((a) => a.id === p.ask) : undefined, v = ask && viewOf(s, ask, now, canJoin), e = s.events.find((x) => x.id === p.id);
-    if (!v || !e || v.asked.length < 2 || p.to.start <= now || !isAt(e, p.was) || !v.asked.every((id) => v.said[id] === "yes")) continue;
-    settled.add(ask!.id);
-    changePlan(e, { ...e, ...p.to });
-    did = true;
-  }
-  return did;
 }
 
 export type PlanWord = { is: "waiting" | "done" | "moved" | "gone" | "passed" } | { is: "yes" | "no" | "change"; by?: string };

@@ -46,10 +46,10 @@ describe("its days", () => {
     noteLow("me", { ...last, day: "2027-03-02" });
     noteLow("me", last);
     expect(days()).toEqual(["2027-03-02", DAY]);
-    dropLow(at);
+    dropLow(at, []);
     expect(days()).toEqual(["2027-03-02"]);
     expect(parseLow(store.get("wcw-low-battery-v1") ?? null).last).toBeUndefined();
-    dropLow(at);
+    dropLow(at, []);
     expect(days()).toEqual(["2027-03-02"]);
     forgetLow();
     expect(store.size).toBe(0);
@@ -74,18 +74,49 @@ describe("its days", () => {
     expect(now()).toEqual({ days: [DAY] });
   });
 
-  it("after Undo it remembers the plans it asked about until the account has answered", () => {
-    noteLow("ana", last);
-    dropLow(at + H);
-    expect(now()).toEqual({ days: [], back: { who: "ana", at: at + H, plans: last.plans } });
-    forgetBack();
-    expect(now()).toEqual({ days: [] });
-    // Without anybody asked, or without an account, there is nothing to wait for.
-    noteLow("ana", { ...last, plans: [{ ...last.plans[0], ask: undefined }] });
-    dropLow(at + H);
-    expect(now()).toEqual({ days: [] });
-    noteLow("", last);
-    dropLow(at + H);
-    expect(now()).toEqual({ days: [] });
+  describe("a yes that may still be on its way", () => {
+    const plans = last.plans, other = { ...plans[0], id: "e2", ask: "a2" }, back = () => now().back;
+    const undo = (p = plans, when = at) => { noteLow("ana", last); dropLow(when, p); };
+    // The plans of the test begin at the hour of the yes, so look from just before.
+    const before = at - H;
+
+    it("is remembered after Undo, with whose planner it was", () => {
+      undo(plans, before);
+      expect(now()).toEqual({ days: [], back: { who: "ana", plans } });
+      // The yes was in already, and went back with the rest.
+      undo([], before);
+      expect(back()).toBeUndefined();
+    });
+    it("is forgotten for a plan that was moved here since, by hand or because it came", () => {
+      undo([...plans, other], before);
+      forgetBack("e2");
+      expect(back()?.plans).toEqual(plans);
+      forgetBack("e");
+      expect(back()).toBeUndefined();
+      forgetBack("e");
+      expect(back()).toBeUndefined();
+    });
+    it("outlives another lighter day, but not the same plan asked about again: then a yes is welcome", () => {
+      undo([...plans, other], before);
+      noteLow("ana", { ...last, at: before });
+      expect(back()?.plans).toEqual([other]);
+      dropLow(before, plans);
+      expect(back()?.plans).toEqual([other, ...plans]);
+    });
+    it("ends when the plan’s old time has begun", () => {
+      undo(plans, before);
+      noteLow("ana", { ...last, at: at + 1, plans: [] });
+      expect(back()).toBeUndefined();
+      undo(plans, at + 1);
+      expect(back()).toBeUndefined();
+    });
+    it("needs an account, and is nobody else’s", () => {
+      noteLow("", last);
+      dropLow(before, plans);
+      expect(now()).toEqual({ days: [] });
+      undo(plans, before);
+      noteLow("ben", { ...last, at: before, plans: [] });
+      expect(back()).toBeUndefined();
+    });
   });
 });
