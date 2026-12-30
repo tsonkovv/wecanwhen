@@ -92,26 +92,36 @@ const allSaidYes = (s: AskState, o: Ask, canJoin: boolean) => {
   const asked = whoDecides(s, o.items[0], o.by, othersOf(byId(s.spaces, o.spaceId), o.by, canJoin));
   return Object.keys(o.answers ?? {}).length > 0 && asked.every((id) => o.answers?.[id] === "yes");
 };
-/** Every yes to an offer is in, and the plan isn't there yet. */
+const words = (o: Ask) => Object.values(o.answers ?? {}), isYes = (a: AskAnswer) => a === "yes";
+/** One of them was taken: everybody is being asked afresh, so a time offered before it isn't a question any more. */
+const settledAt = (s: AskState, e: EventLike, canJoin: boolean) => Math.max(0, ...offers(s, e.id).filter((o) => words(o).includes("change") || allSaidYes(s, o, canJoin)).map((o) => o.at));
+/** Every yes to an offer is in, nobody has said another word since, and the plan isn't there yet. */
 export const isAgreed = (s: AskState, ask: Ask, now: number, canJoin: boolean): boolean => {
   const e = byId(s.events, ask.items[0]), left = othersOf(byId(s.spaces, ask.spaceId), ask.by, canJoin);
-  return !!e && left.length > 0 && standing(s, e, now).includes(ask) && allSaidYes(s, ask, canJoin);
+  return !!e && left.length > 0 && standing(s, e, now).includes(ask) && allSaidYes(s, ask, canJoin) && words(ask).every(isYes) && ask.at >= settledAt(s, e, canJoin);
 };
 /** Offers still to be answered, newest first. The last yes closes one (it moved the plan there), and so does any other word. */
 export const openOffers = (s: AskState, e: EventLike, now: number, canJoin: boolean): Ask[] => {
-  const words = (o: Ask) => Object.values(o.answers ?? {}), taken = (o: Ask) => words(o).includes("change") || allSaidYes(s, o, canJoin);
-  // One of them was taken: everybody is being asked afresh, so a time offered before it isn't a question any more.
-  const settled = Math.max(0, ...offers(s, e.id).filter(taken).map((o) => o.at));
-  return standing(s, e, now).filter((o) => o.at > settled && words(o).every((a) => a === "yes") && !taken(o));
+  const settled = settledAt(s, e, canJoin);
+  return standing(s, e, now).filter((o) => o.at > settled && words(o).every(isYes));
 };
-/**
- * Who is in at the time an offer brought: whoever offered it, and of several yeses each. The last one moved the plan, and
- * moving it took the others' answers off; an only yes wrote its own down.
- */
-const cameAlong = (a: Ask): string[] => {
-  const yes = Object.keys(a.answers ?? {}).filter((id) => a.answers![id] === "yes");
-  return [a.by, ...(yes.length > 1 ? yes : [])];
+/** The time a plan has is one I offered or said yes to, or everybody who decides did. */
+export const isWanted = (s: AskState, e: EventLike, canJoin: boolean): boolean => offers(s, e.id).some((o) => isAt(e, o) && (o.by === ME || o.answers?.[ME] === "yes" || allSaidYes(s, o, canJoin)));
+/** What I had to say about other times for a plan, now that I move it by hand: my own offers, and those I could answer. */
+export const saidBefore = (s: AskState, e: EventLike, to: { start: number; end: number }, now: number) => {
+  const all = offers(s, e.id).filter((o) => o.start !== to.start || o.end !== to.end);
+  return { mine: all.filter((o) => o.by === ME), theirs: all.filter((o, i) => o.by !== ME && all.findIndex((x) => x.by === o.by) === i && o.start! > now && now - o.at <= ASK_DAYS * DAY && o.answers?.[ME] !== "no") };
 };
+const yesTo = (a: Ask) => Object.keys(a.answers ?? {}).filter((id) => a.answers![id] === "yes");
+/** Who is in at the time an offer brought: whoever offered it and whoever said yes. Moving the plan took their answers off. */
+const cameAlong = (a: Ask): string[] => [a.by, ...yesTo(a)];
+/** My answer to a plan is off again. Then so is what I said about the very time it has, or other phones still count me in. */
+export const withoutMine = (asks: readonly Ask[], e: EventLike): Ask[] => asks.flatMap((a) => {
+  if (a.kind !== "event" || a.items[0] !== e.id || !a.start || !isAt(e, a)) return [a];
+  if (a.by !== ME) return [a.answers?.[ME] === "yes" ? answered(a, ME, null) : a];
+  // It also holds the yes of the others: it goes once each of them has their own answer down.
+  return yesTo(a).every((id) => e.rsvp?.[id]) ? [] : [a];
+});
 /**
  * Plans with who said yes to the very time they have now among those going. So who's in and who shares the cost agree on
  * every phone. Mine is left out, only my own phone writes my answers down (`takenOffers`).

@@ -2,7 +2,7 @@
 // Today proposes a lighter day; nothing changes before "Make it lighter"; tasks and my own hours change then, a plan with
 // somebody in it is only asked about; one Undo takes all of it back, also after a reload and after the other's yes. Then the
 // other side: the question says why, in a warm voice, and one tap answers it. What can't wait isn't suggested, a day that
-// is light already says so, two quick taps are one, and the card fits 320 px, a link as a title too, in Czech, Polish,
+// is light already says so, two quick taps are one (quick keys are not), and the card fits 320 px, a link as a title too, in Czech, Polish,
 // Ukrainian and Bulgarian, two of them also at 390.
 // With LOW_OFF=1 it checks a normal build instead: nothing of it is there.
 //   BASE_URL=http://localhost:3000 node e2e/low-battery.cjs
@@ -47,6 +47,17 @@ const cut = (p) => p.evaluate(() => [...document.querySelectorAll('.meta-line')]
   }
   return bad;
 }));
+/** A link that leaves the line above it empty: its words begin lower than its own box. */
+const blank = (p) => p.evaluate(() => [...document.querySelectorAll('[data-testid="low-card"] .meta-part')].filter((el) => el.offsetParent).flatMap((el) => {
+  const range = document.createRange(); range.selectNodeContents(el.lastChild);
+  const first = [...range.getClientRects()].find((r) => r.width > 1);
+  return first && first.top - el.getBoundingClientRect().top > first.height / 2 ? [`empty line: ${el.innerText.slice(0, 40)}`] : [];
+}));
+/** What is wider than its room, cut away or pushed to a line below. */
+const tight = async (p) => [
+  ...await p.evaluate(() => [...document.querySelectorAll('[data-testid="low-card"] button, [data-testid="low-card"] label, [data-testid="low-card"] .astryx-text, [data-testid="low-battery"]')].filter((el) => el.offsetParent && !el.closest('.chip-strip') && [el, ...el.querySelectorAll('*')].some((x) => x.clientWidth > 1 && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible')).map((el) => el.innerText.slice(0, 40))),
+  ...await cut(p), ...await blank(p), ...(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth) ? ['the page'] : []),
+];
 const pill = (p) => p.getByTestId('low-battery'), card = (p) => p.getByTestId('low-card');
 
 async function open(b, opts, lang) {
@@ -313,6 +324,57 @@ async function night(b) {
   await ctx.close();
 }
 
+/** Quick fingers on a long list, quick keys, and a long name on a small phone. */
+async function quick(b) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 } });
+  await seed(p, { light: true });
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), home = s.spaces.find((x) => x.members.some((m) => m.id === 'demo-jamie'));
+    s.spaces = s.spaces.filter((x) => x === home || x.kind === 'personal');
+    home.members = home.members.filter((m) => ['me', 'demo-jamie'].includes(m.id));
+    home.members.find((m) => m.id === 'demo-jamie').name = 'Oleksandra Kovalenko';
+    const add = (id, title, due) => s.tasks.push({ id, spaceId: home.id, title, due, assignee: 'me', done: false, createdAt: Date.now() - 1000 });
+    for (let i = 0; i < 9; i++) add(`l${i}`, i ? `Sort shelf ${i}` : 'https://example.com/l0/4f8a2c77d1e94b5e9c0d1b6a3f5e7788', '2027-03-10');
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
+  await p.waitForSelector('main .today-widget');
+  await pill(p).click();
+  await card(p).locator('.low-more').first().click();
+  await p.waitForTimeout(600);
+  const more = card(p).getByRole('button', { name: 'Show 4 more' }), ticks = async () => (await card(p).getByRole('checkbox').evaluateAll((l) => l.filter((x) => x.checked).length));
+  await more.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(500);
+  const was = await ticks(), q = await more.boundingBox(), at = [q.x + q.width / 2, q.y + q.height / 2];
+  await p.touchscreen.tap(...at);
+  await p.waitForTimeout(250);
+  await p.touchscreen.tap(...at);
+  await until(async () => (await ticks()) === was + 4, 'a double tap on "Show 4 more" shows four more, and unticks none of them');
+
+  const press = async (name) => { await card(p).getByRole('button', { name, exact: true }).focus(); await p.keyboard.press('Enter'); };
+  await press('Not now');
+  await pill(p).waitFor();
+  await p.keyboard.press('Enter');
+  await card(p).getByRole('button', { name: 'Make it lighter' }).waitFor();
+  ok(true, 'the keyboard is as fast as you like: Not now, and open again at once');
+  await p.waitForTimeout(700);
+  await press('Make it lighter');
+  await card(p).getByText('Low-battery day').waitFor();
+  await press('Undo');
+  await pill(p).waitFor();
+  ok(!(await store(p)).tasks.some((t) => /^l\d$/.test(t.id) && t.due !== '2027-03-10'), 'and Undo right after the yes');
+  await back(p);
+
+  await pill(p).click();
+  await lighter(p);
+  await card(p).getByRole('button', { name: 'Tell Oleksandra Kovalenko' }).waitFor();
+  const c = await tight(p);
+  await shot(p, 'long-name');
+  ok(!c.length, `a long name on a button and a link in the list fit 320 px ${c.join(' | ')}`);
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
 /** Nothing on, and less motion wanted. */
 async function light(b) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
@@ -352,9 +414,8 @@ async function fits(b, lang, width = 320) {
   const check = async (what) => {
     await p.waitForTimeout(500);
     await shot(p, `${lang}-${width}-${what.replace(/ /g, '-')}`);
-    const c = await p.evaluate(() => [...document.querySelectorAll('[data-testid="low-card"] button, [data-testid="low-card"] label, [data-testid="low-card"] .astryx-text, [data-testid="low-battery"]')].filter((el) => el.offsetParent && !el.closest('.chip-strip') && [el, ...el.querySelectorAll('*')].some((x) => x.clientWidth > 1 && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible')).map((el) => el.innerText.slice(0, 40)));
-    c.push(...await cut(p));
-    ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: ${what} fits ${width} px ${c.join(' | ')}`);
+    const c = await tight(p);
+    ok(!c.length, `${lang}: ${what} fits ${width} px ${c.join(' | ')}`);
   };
   await check('the button');
   await pill(p).click();
@@ -382,11 +443,11 @@ async function fits(b, lang, width = 320) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   if (process.env.LOW_OFF) await off(b);
-  else if (process.env.LOW_ONLY === 'mine') await Promise.all([mine(b), theirs(b), many(b), light(b), night(b)]);
+  else if (process.env.LOW_ONLY === 'mine') await Promise.all([mine(b), theirs(b), many(b), light(b), night(b), quick(b)]);
   else if (process.env.LOW_ONLY === 'fits') for (const w of [320, 360]) { await Promise.all([fits(b, 'cs', w), fits(b, 'pl', w)]); await Promise.all([fits(b, 'uk', w), fits(b, 'bg', w)]); }
   else {
     await Promise.all([mine(b), theirs(b)]);
-    await Promise.all([many(b), light(b), night(b)]);
+    await Promise.all([many(b), light(b), night(b), quick(b)]);
     await Promise.all([fits(b, 'cs'), fits(b, 'pl'), fits(b, 'uk')]);
     await Promise.all([fits(b, 'bg'), fits(b, 'pl', 390), fits(b, 'uk', 390)]);
   }

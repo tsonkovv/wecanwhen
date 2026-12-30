@@ -15,9 +15,11 @@
   .low-card { scroll-margin-block: 12px; }
   /* Large text: a long word or a time breaks inside its row, never past the card. */
   .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
+  .low-card .meta-part { position: relative; }
   .low-card .meta-part.is-whole { white-space: normal; }
-  .low-card .meta-part.is-whole:not(:first-child) { padding-inline-start: .85em; }
-  .low-card .is-whole > .meta-dot { margin-inline-start: -.85em; }
+  .low-card .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  /* Beside the words, not in front of them: a line breaks after a dot, and a long link left the dot a line of its own. */
+  .low-card .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
   .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
   .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
   .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }

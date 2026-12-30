@@ -75,25 +75,39 @@ describe("another time I offered, when several decide (WCW-260)", () => {
     expect(at()).toBe("2027-01-02 19:00-22:00");
   });
 
-  it("not once its time has come, nor when the plan is somewhere else by now", () => {
+  it("not once its time has come", () => {
     offerTime(event(), short);
     says({ ben: "yes", cyn: "yes" });
     settle(short.start);
     expect([at(), hasOffers()]).toEqual([LONG, false]);
+  });
+
+  it("not while the plan is somewhere else; once that was undone, yes", () => {
     offerTime(event(), short);
     says({ ben: "yes", cyn: "yes" });
     move({ start: cinema.start + DAY, end: cinema.end + DAY });
     settle();
-    expect([at(), hasOffers()]).toEqual(["2026-12-31 19:00-22:00", false]);
+    expect(at()).toBe("2026-12-31 19:00-22:00");
+    move(cinema);
+    settle();
+    expect(at()).toBe(SHORT);
   });
 
-  it("with one to answer there is nothing to look after: that yes moves the plan itself", () => {
-    replaceState({ ...getState(), spaces: [{ ...crowd, members: crowd.members.slice(0, 2) }] });
+  it("moved and put back by hand while my phone was off: it stays", () => {
     offerTime(event(), short);
-    expect(hasOffers()).toBe(false);
-    says({ ben: "yes" });
+    // Ben said yes like the others, and has moved it himself since (`changePlan`).
+    says({ ben: "change", cyn: "yes" });
     settle();
     expect(at()).toBe(LONG);
+  });
+
+  it("one decided when I asked and has left: the others’ yeses can cross as well", () => {
+    replaceState({ ...getState(), asks: [{ id: "first", spaceId: "crowd", kind: "event", items: ["cin"], by: "ben", at: NOW - 1000 }] });
+    offerTime(event(), short);
+    replaceState({ ...getState(), spaces: [{ ...crowd, members: [...crowd.members.filter((m) => m.id !== "ben"), { id: "dan", name: "Dan", account: true }] }] });
+    says({ cyn: "yes", dan: "yes" });
+    settle();
+    expect(at()).toBe(SHORT);
   });
 
   it("the planner isn’t here yet: it waits for it", () => {

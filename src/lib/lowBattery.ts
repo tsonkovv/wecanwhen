@@ -12,14 +12,15 @@ import { freeSlots } from "./bestSlot";
 import { noteClash } from "./clashSeen";
 import { cloudEnabled } from "./cloud/client";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
-import { ASK_DAYS, openOffers, waitingForMe, whoDecides } from "./domain/asks";
+import { ASK_DAYS, isWanted, openOffers, waitingForMe, whoDecides } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { canAnswer } from "./domain/people";
 import { minus, recoveryAfter } from "./domain/recovery";
 import { remindOf } from "./domain/remind";
 import { clean } from "./domain/taskDetails";
 import { busyDuring, byWhen, localHour, plansDuring, sharedWindows, slotIn, taskWhen } from "./plan";
-import { changePlan } from "./savePlan";
+import { forgetBack } from "./lowDay";
+import { movePlan } from "./savePlan";
 import { actions, getState, ME, type CalEvent, type State, type Task } from "./store";
 
 export interface Hours { start: number; end: number }
@@ -198,7 +199,7 @@ export function makeLighter(l: Lighter, c: Choice, now: number): LowDay {
     // Moved meanwhile: what was chosen here was about another time.
     if (!to || !isAt(e, p)) return [];
     const was = { start: e.start, end: e.end };
-    if (!p.asks.length) { changePlan(e, { ...e, ...to }); return [{ id: p.id, was, to }]; }
+    if (!p.asks.length) { movePlan(e, { ...e, ...to }); return [{ id: p.id, was, to }]; }
     return [{ id: p.id, ask: offerTime(e, to, c.tells ? "low_battery" : undefined), was, to }];
   });
   return { day: today, at: now, tasks, plans, rest, ...(rest.length && l.sleep ? { sleep: { start: l.sleep.start, end: l.sleep.end } } : {}) };
@@ -220,13 +221,17 @@ export function putBack(d: LowDay, now: number): CalEvent[] {
 }
 /** Asked about, and nobody's yes has moved it so far: when I take everything back now, one may still be on its way. */
 export const stillAsked = (d: LowDay): LowDay["plans"] => d.plans.filter((p) => p.ask && !getState().events.some((e) => e.id === p.id && isAt(e, p.to)));
-/** That yes has come after all, and moved the plan: it goes back too. */
-export const takeLateYes = (plans: LowDay["plans"], now: number) => void putPlansBack(plans, now);
+/** That yes has come after all, and moved the plan: it goes back too. Unless we agreed on that very time anew since. */
+export function takeLateYes(plans: LowDay["plans"], now: number, canJoin = cloudEnabled) {
+  const s = getState(), anew = plans.filter((p) => s.events.some((e) => e.id === p.id && isAt(e, p.to) && isWanted(s, e, canJoin)));
+  for (const p of anew) forgetBack(p.id);
+  putPlansBack(plans.filter((p) => !anew.includes(p)), now);
+}
 function putPlansBack(plans: LowDay["plans"], now: number): CalEvent[] {
   for (const p of plans) {
     const e = getState().events.find((x) => x.id === p.id);
     if (!e || !isAt(e, p.to) || (p.ask && p.was.start <= now)) continue;
-    changePlan(e, { ...e, ...p.was });
+    movePlan(e, { ...e, ...p.was });
     if (!p.ask) continue;
     const isAsked = getState().asks.some((a) => a.by === ME && a.kind === "event" && a.items[0] === e.id && !a.start && now - a.at < ASK_DAYS * DAY);
     if (!isAsked) actions.ask({ spaceId: e.spaceId, kind: "event", items: [e.id] });
@@ -240,9 +245,10 @@ export function planWord(s: State, p: LowDay["plans"][number], now: number): Pla
   const e = s.events.find((x) => x.id === p.id);
   if (!e) return { is: "gone" };
   if (!p.ask) return { is: "done" };
-  const said = Object.entries(s.asks.find((a) => a.id === p.ask)?.answers ?? {}), who = (a: string) => said.filter(([, x]) => x === a).map(([id]) => id);
+  const q = s.asks.find((a) => a.id === p.ask), said = Object.entries(q?.answers ?? {}), who = (a: string) => said.filter(([, x]) => x === a).map(([id]) => id);
   if (isAt(e, p.to)) return { is: "yes", ...(who("yes").length === 1 ? { by: who("yes")[0] } : {}) };
   if (!isAt(e, p.was)) return { is: "moved" };
   for (const a of ["no", "change"] as const) if (who(a).length) return { is: a, by: who(a)[0] };
-  return { is: p.to.start > now ? "waiting" : "passed" };
+  // Its time has come, or I took the question back by moving the plan myself.
+  return { is: q && p.to.start > now ? "waiting" : "passed" };
 }

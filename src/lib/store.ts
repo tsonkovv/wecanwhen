@@ -32,7 +32,7 @@ import { newerWeek } from "./together";
 import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
-import { answered, type Ask, type AskAnswer } from "./domain/asks";
+import { answered, withoutMine, type Ask, type AskAnswer } from "./domain/asks";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
@@ -519,7 +519,7 @@ const theirs = (ids: Iterable<string>) => {
   return new Set(get().availability.filter((a) => asked.has(a.id) && !mayWrite(a)).map((a) => a.id));
 };
 
-export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements" | "asks";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -669,15 +669,18 @@ export const actions = {
   },
   /** Who's in (WCW-052): sets my answer; the same answer again, or null, clears it. Everybody else gives theirs on their own phone (WCW-256). */
   answerEvent(id: string, a: Answer | null) {
-    update((s) => ({
-      events: s.events.map((x) => {
+    update((s) => {
+      let off: CalEvent | undefined;
+      const events = s.events.map((x) => {
         if (x.id !== id) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
-        const rsvp = answerRsvp(x.rsvp, ME, a);
-        return rsvp ? { ...rest, rsvp } : rest;
-      }),
-    }));
+        const rsvp = answerRsvp(x.rsvp, ME, a), next = rsvp ? { ...rest, rsvp } : rest;
+        if (x.rsvp?.[ME] && !rsvp?.[ME]) off = next;
+        return next;
+      });
+      return { events, ...(off ? { asks: withoutMine(s.asks, off) } : {}) };
+    });
   },
 
   /** Asks the others in the space about something that is there (WCW-259). Returns its id, for Undo. */

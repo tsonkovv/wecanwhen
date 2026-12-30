@@ -202,9 +202,11 @@ describe("another time when several people decide (WCW-260)", () => {
     expect(withTaken([{ ...e, rsvp: { [KAI]: "no" } }], [offer({ by: ALEX, answers: { [KAI]: "yes", [TOM]: "yes" } })])[0].rsvp).toEqual({ [KAI]: "no", [TOM]: "going" });
   });
 
-  it("the only yes there is wrote its own answer down: taken back since, it stays taken back", () => {
-    const there = { start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H };
-    expect(withTaken([pizza(there)], [offer({ by: ALEX, answers: { [KAI]: "yes" } })])[0].rsvp).toBeUndefined();
+  it("the only yes that is left counts too: the others may have gone, and my phone moved it", () => {
+    const there = { start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H }, first = ask({ id: "first", by: ALEX, at: NOW - 3 * H });
+    expect(withTaken([pizza(there)], [offer({ by: ALEX, answers: { [KAI]: "yes" } })])[0].rsvp).toEqual({ [KAI]: "going" });
+    const moved = state({ spaces, events: [pizza(there)], asks: [first, offer({ by: ALEX, answers: { [KAI]: "yes" } })] });
+    expect(viewOf(moved, first, NOW, true)).toMatchObject({ said: { [KAI]: "yes" } });
   });
 
   it("agreed: every yes is in and the plan isn't there yet", () => {
@@ -218,6 +220,16 @@ describe("another time when several people decide (WCW-260)", () => {
     const without = (...ids: string[]) => ({ ...s({ answers: { [KAI]: "yes" } }), spaces: [{ ...spaces[0], members: spaces[0].members.filter((m) => !ids.includes(m.id)) }] });
     expect(is(without(ALEX))).toBe(true);
     expect(is(without(ALEX, KAI))).toBe(false);
+  });
+
+  it("not agreed any more once somebody who wasn’t asked said another word, or a newer time was taken", () => {
+    const all = { [KAI]: "yes", [ALEX]: "yes" } as const, first = ask({ id: "first", by: KAI, at: NOW - 3 * H });
+    // Kai asked first, so Kai alone decides, and has said yes. Alex moved the plan by hand since.
+    const kai = state({ spaces, events: [pizza()], asks: [offer({ answers: { [KAI]: "yes", [ALEX]: "change" } }), first] });
+    expect(isAgreed(kai, kai.asks[0], NOW, true)).toBe(false);
+    const newer = offer({ id: "newer", by: KAI, at: NOW, start: NOW + 3 * DAY, end: NOW + 3 * DAY + H, answers: { [TOM]: "yes", [ALEX]: "yes" } });
+    const two = state({ spaces, events: [pizza()], asks: [offer({ answers: all }), newer] });
+    expect(two.asks.map((a) => isAgreed(two, a, NOW, true))).toEqual([false, true]);
   });
 
   it("a yes on the way doesn’t close what somebody else offered before it", () => {

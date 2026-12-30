@@ -9,7 +9,7 @@ import { answered, isMyPlan, withTaken, type AskView } from "./domain/asks";
 import { fold } from "./domain/dayWords";
 import { splitByWeights } from "./domain/money";
 import { clean } from "./domain/taskDetails";
-import { changePlan } from "./savePlan";
+import { changePlan, movePlan } from "./savePlan";
 import { actions, getState, ME, parseQty, type Expense, type State, type Task } from "./store";
 
 export interface Answered {
@@ -40,7 +40,7 @@ export function sayYes(s: State, v: AskView, option?: string): Answered {
       if (!v.ask.start || !v.ask.end) return answerPlan(id, e.rsvp?.[ME], "going");
       // Others decide too: the plan moves with the last yes.
       if (v.asked.some((x) => x !== ME && v.said[x] !== "yes")) return { undo: mark(v, "yes") };
-      changePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
+      movePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
       // The same answer twice takes it back, and mine may have come along with the plan.
       if (find(getState().events, id)?.rsvp?.[ME] !== "going") actions.answerEvent(id, "going");
       noteTaken(v.ask.id);
@@ -96,8 +96,8 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
       return { undo: v.ask.start ? both(back, mark(v, "change")) : back };
     }
     // It is my plan, so my other time is where it goes; the others are asked again.
-    changePlan(e, { ...e, start: to.start, end: to.end });
-    return { undo: both(() => actions.put("events", e), mark(v, "change")) };
+    const { undo } = changePlan(e, { ...e, start: to.start, end: to.end });
+    return { undo: both(undo, mark(v, "change")) };
   }
   if (v.ask.kind === "task" && "day" in to) {
     const t = find(s.tasks, id);

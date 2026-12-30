@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { atLocal, daysFrom, isoFromMs } from "./dates";
 import { correctCost, sayChange, sayNo, sayYes } from "./askAnswer";
-import { viewOf, waitingForMe, type Ask } from "./domain/asks";
-import { emptyState, getState, replaceState, type Space, type State } from "./store";
+import { takenOffers, viewOf, waitingForMe, type Ask } from "./domain/asks";
+import { actions, emptyState, getState, replaceState, type Space, type State } from "./store";
 
 const HOME = "home", H = 3_600_000, NOW = atLocal("2026-12-30", "10:00");
 const home: Space = { id: HOME, name: "Home", kind: "couple", owner: "tom", createdAt: 0, members: [{ id: "me", name: "Alex" }, { id: "tom", name: "Tom", account: true }] };
@@ -92,6 +92,27 @@ describe("one tap for an answer (WCW-259)", () => {
       start({ spaces: [trio], events: [dinner], asks: [{ ...offer, answers: { ida: "yes" } }] });
       sayYes(getState(), first());
       expect(getState().events[0]).toMatchObject(short);
+    });
+  });
+
+  describe("my answer taken off again, at a time I had said yes to or offered", () => {
+    const dinner = { id: "e1", spaceId: HOME, title: "Dinner", ...sat, allDay: false, rsvp: { me: "going" as const, tom: "going" as const } }, off = () => actions.answerEvent("e1", null);
+    it("my yes to it goes too, so that no other phone counts me in", () => {
+      start({ events: [dinner], asks: [ask({ id: "a2", ...sat, answers: { me: "yes" } }), ask({ id: "a3", start: sat.start, end: sat.end + H, answers: { me: "yes" } })] });
+      off();
+      expect(getState().asks.map((a) => a.answers)).toEqual([undefined, { me: "yes" }]);
+      expect(takenOffers(getState(), NOW)).toEqual([]);
+      // Another answer is one, and nothing has to go for it.
+      start({ events: [dinner], asks: [ask({ id: "a2", ...sat, answers: { me: "yes" } })] });
+      actions.answerEvent("e1", "maybe");
+      expect(getState().asks[0].answers).toEqual({ me: "yes" });
+    });
+    it("a time of mine goes once everybody who said yes to it has their own answer down", () => {
+      for (const [rsvp, left] of [[dinner.rsvp, 0], [{ me: "going" as const }, 1]] as const) {
+        start({ events: [{ ...dinner, rsvp }], asks: [ask({ id: "a2", by: "me", ...sat, answers: { tom: "yes" } })] });
+        off();
+        expect(getState().asks).toHaveLength(left);
+      }
     });
   });
 

@@ -3,7 +3,7 @@ import { getSeen } from "./clashSeen";
 import { addDays, atLocal, todayISO } from "./dates";
 import { busyDuring } from "./plan";
 import { clashes } from "./rescue";
-import { addPlan, answersAt, changePlan } from "./savePlan";
+import { addPlan, answersAt, changePlan, movePlan } from "./savePlan";
 import { actions, emptyState, getState, replaceState, type CalEvent } from "./store";
 
 // One way to save a plan, whichever form it comes from (WCW-252).
@@ -91,5 +91,39 @@ describe("a plan at another time", () => {
     replaceState({ ...s, spaces: s.spaces.map((x) => ({ ...x, members: x.members.map((m) => (m.id === sam ? { ...m, account: true } : m)) })) });
     changePlan(before, { ...before, end: at("22:00") });
     expect(saved(id).rsvp).toEqual({ me: "going", [sam]: "going" });
+  });
+});
+
+describe("other times somebody has offered for a plan that is moved by hand (WCW-260)", () => {
+  const H = 3_600_000, offer = (id: string, by: string, from: string, more: object = {}) => ({ id, spaceId, kind: "event" as const, items: ["e"], by, at: Date.now() - H, start: at(from), end: at(from) + H, ...more });
+  const dinner = () => ({ id: "e", ...plan("19:00", "21:00") }), asks = (...list: ReturnType<typeof offer>[]) => replaceState({ ...getState(), events: [dinner()], asks: list });
+  const said = () => Object.fromEntries(getState().asks.map((a) => [a.id, a.answers ?? {}]));
+  const elsewhere = () => { const e = getState().events[0]; return changePlan(e, { ...e, start: at("10:00"), end: at("12:00") }); };
+
+  it("mine go, and to everybody else’s that is my word: another time. Undo brings all of it back", () => {
+    asks(offer("mine", "me", "12:00", { answers: { [sam]: "yes" } }), offer("sams", sam, "13:00", { answers: { me: "yes", [kim]: "yes" } }), offer("kims", kim, "14:00"));
+    const was = getState(), { undo } = elsewhere();
+    expect(said()).toEqual({ sams: { me: "change", [kim]: "yes" }, kims: { me: "change" } });
+    undo();
+    expect([getState().events, said()]).toEqual([was.events, { sams: { me: "yes", [kim]: "yes" }, kims: {}, mine: { [sam]: "yes" } }]);
+  });
+  it("also away from the time that was taken: my phone that was off doesn’t bring it back", () => {
+    asks(offer("sams", sam, "19:00", { end: at("21:00"), answers: { me: "yes" } }));
+    elsewhere();
+    expect(said()).toEqual({ sams: { me: "change" } });
+  });
+  it("not the one it moves to, nor one I said no to, one that is over or an older one of the same person", () => {
+    asks(offer("there", sam, "10:00", { end: at("12:00") }), offer("no", kim, "14:00", { answers: { me: "no" } }), offer("old", kim, "15:00", { at: Date.now() - 2 * H }), offer("past", "zoe", "14:00", { start: Date.now() - H, end: Date.now() + H }));
+    const was = said();
+    elsewhere();
+    expect(said()).toEqual(was);
+  });
+  it("not when only its name changes, and not when a yes moves it", () => {
+    asks(offer("sams", sam, "13:00"));
+    const e = getState().events[0];
+    changePlan(e, { ...e, title: "Supper" });
+    expect(said()).toEqual({ sams: {} });
+    movePlan(getState().events[0], { ...getState().events[0], start: at("10:00"), end: at("12:00") });
+    expect(said()).toEqual({ sams: {} });
   });
 });

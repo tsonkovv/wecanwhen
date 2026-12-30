@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
 import { sayChange, sayNo, sayYes } from "./askAnswer";
 import { viewOf, waitingForMe } from "./domain/asks";
 import { canWait, lighterDay, makeLighter, planWord, putBack, stillAsked, suggested, takeLateYes } from "./lowBattery";
+import { dropLow, noteLow, parseLow } from "./lowDay";
+import { changePlan } from "./savePlan";
 import { emptyState, getState, replaceState, type AvailabilityEntry, type CalEvent, type Space, type State, type Task } from "./store";
+
+const store = new Map<string, string>();
+vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+beforeEach(() => store.clear());
 
 const HOME = "home", MINE = "mine", H = 3_600_000, WED = "2026-12-30", THU = "2026-12-31", FRI = "2027-01-01", SAT = "2027-01-02";
 const NOW = atLocal(WED, "10:00");
@@ -291,6 +297,13 @@ describe("a lighter day (WCW-260)", () => {
       expect(putBack(d, NOW).map((e) => e.id)).toEqual(["din"]);
       expect(at(event())).toBe(`${SAT} 19:00-21:00`);
     });
+    it("I move it myself and back again: nobody is asked any more, it stays as planned", () => {
+      const d = go(), was = event();
+      changePlan(event(), { ...event(), start: atLocal(SAT, "19:00"), end: atLocal(SAT, "21:00") });
+      expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "moved" });
+      changePlan(event(), { ...event(), start: was.start, end: was.end });
+      expect(planWord(getState(), d.plans[0], NOW)).toEqual({ is: "passed" });
+    });
 
     it("once its old time has begun a plan stays where we agreed it is; the rest goes back", () => {
       for (const [plans, there] of [[{ din: "short" }, `${WED} 19:00-19:30`], [{ din: "later" }, `${FRI} 19:00-22:00`]] as const) {
@@ -375,6 +388,23 @@ describe("a lighter day (WCW-260)", () => {
       takeLateYes(late, NOW + 2 * H);
       expect(at(din())).toBe(`${WED} 19:00-22:00`);
       expect(getState().asks).toMatchObject([{ kind: "event", items: ["din"], by: "me" }]);
+    });
+    it("is none when we agreed on that time anew since: the plan stays, and so does the next one", () => {
+      const again = (over: object) => ({ id: "new", spaceId: HOME, kind: "event" as const, items: ["din"], at: NOW + H, ...d.plans[0].to, ...over });
+      for (const [q, stays] of [[again({ by: "tom", answers: { me: "yes" } }), true], [again({ by: "me", answers: { tom: "yes" } }), true], [again({ by: "tom" }), false], [again({ by: "tom", ...d.plans[0].was }), false]] as [ReturnType<typeof again> & { by: string }, boolean][]) {
+        start({ events: [plan("Dinner", WED, "19:00", "22:00", { id: "din", rsvp: { me: "going", tom: "going" } })] });
+        const l = look();
+        d = makeLighter(l, suggested(l), NOW);
+        noteLow("ana", d);
+        const late = stillAsked(d);
+        putBack(d, NOW);
+        dropLow(NOW, late);
+        replaceState({ ...getState(), asks: [q] });
+        arrives();
+        takeLateYes(late, NOW + 2 * H, true);
+        expect(at(din())).toBe(stays ? `${WED} 19:00-19:30` : `${WED} 19:00-22:00`);
+        expect(parseLow(localStorage.getItem("wcw-low-battery-v1")).back).toBeUndefined();
+      }
     });
     it("comes after the old time has begun: then it stays short", () => {
       const late = stillAsked(d);

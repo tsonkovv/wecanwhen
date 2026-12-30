@@ -43,7 +43,7 @@ import { countWave1 } from "@/lib/togetherCount";
 
 /** More tasks than this and the rest waits behind a tap; how many go is on the row above all the same. */
 const SHOWN = 5;
-/** What takes the place of a button isn't touched by the second half of a double tap: Undo stands where the yes was, the timeline where "Not now" was. */
+/** What takes the place of a button isn't touched by the second half of a double tap: Undo stands where the yes was, a task where "Show more" was. */
 const SETTLE = 600;
 /** As full as it is on a low-battery day, with everything let go of, and after yes. */
 const LOW = 0.2, LIGHTER = 0.7, FULL = 0.94;
@@ -58,7 +58,8 @@ const dayText = (day: string, today: string) => (day === today ? tr("Today") : d
 const inQuotes = (text: string) => tr("“{text}”", { text });
 
 function letTapSettle() {
-  const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+  // A key pressed on a button is meant for that one.
+  const stop = (e: MouseEvent) => { if (e.detail) { e.stopPropagation(); e.preventDefault(); } };
   window.addEventListener("click", stop, true);
   setTimeout(() => window.removeEventListener("click", stop, true), SETTLE);
 }
@@ -131,7 +132,7 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
             <CheckboxList label={tr("Which tasks can wait?")} value={c.tasks} density="compact" onChange={(ids) => { haptic("tap"); pickTasks(ids, shown); }}>
               {shown.map((t) => <CheckboxListItem key={t.id} value={t.id} label={<Text textWrap="pretty">{t.title}</Text>} aria-label={t.title} description={metaLine(aboutTask(t))} />)}
             </CheckboxList>
-            {tasks.length > shown.length && <Button variant="ghost" width="100%" label={trn(tasks.length - shown.length, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); isMore.current = true; setShowAll(true); }} />}
+            {tasks.length > shown.length && <Button variant="ghost" width="100%" label={trn(tasks.length - shown.length, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); letTapSettle(); isMore.current = true; setShowAll(true); }} />}
             <Text type="label">{tr("Move to")}</Text>
             <DayRow days={weekFrom(addDays(today, 1))} today={today} value={c.to} onPick={(d) => d && d > today && setOwn((o) => ({ ...o, to: d }))} />
           </VStack>
@@ -192,9 +193,9 @@ function Lightened({ s, low, now, onUndo }: { s: State; low: LowDay; now: number
         </List>
       )}
       <HStack gap={2} wrap="wrap">
-        <Button variant="secondary" label={tr("Undo")} icon={<Icon icon={glyph("undo")} />} onClick={onUndo} />
+        <Button variant="secondary" className="wrap-label" label={tr("Undo")} icon={<Icon icon={glyph("undo")} />} onClick={onUndo} />
         {untold.length ? untold.map((p) => <Button key={p.id} variant="ghost" className="wrap-label" label={untold.length > 1 ? tr("Share the plan: {plan}", { plan: p.title }) : tr("Share the plan")} icon={<Icon icon={glyph("share")} />} onClick={() => openPlanCard(p.id)} />)
-          : !isTold && others.length > 0 && <Button variant="ghost" label={others.length === 1 ? tr("Tell {name}", { name: others[0] }) : tr("Tell someone")} icon={<Icon icon={glyph("share")} />} onClick={tell} />}
+          : !isTold && others.length > 0 && <Button variant="ghost" className="wrap-label" label={others.length === 1 ? tr("Tell {name}", { name: others[0] }) : tr("Tell someone")} icon={<Icon icon={glyph("share")} />} onClick={tell} />}
       </HStack>
     </VStack>
   );
