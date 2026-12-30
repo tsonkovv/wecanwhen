@@ -2,7 +2,8 @@
  * What is on the picture of a week (WCW-262): when everybody is free, the plans, and how many shifts lie between. Anybody may
  * see it, so it holds nothing that is one person's: no names, no hours that say whose they are, no plan's title unless the one
  * who shares it picks it. And it is worked out only from what everybody in the space can see, so a gap in it never gives away
- * a plan of mine somewhere else, and two phones make the same picture. Unknown is never free (PRODUCT-CONTRACT).
+ * a plan of mine somewhere else, and two phones make the same picture, but for one case: hours that are all somebody else's are
+ * left out, mine are not. Unknown is never free (PRODUCT-CONTRACT).
  */
 import { DAY_MS, addDays, atLocal, hhmmFromMs, isoFromMs, weekDays } from "./dates";
 import type { KeptLog } from "./domain/kept";
