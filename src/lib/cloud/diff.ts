@@ -2,10 +2,10 @@
  * Turns a local state change into sync operations and merges a cloud pull with
  * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
  */
-import type { Poll, State } from "../store";
+import type { CalEvent, Poll, State } from "../store";
 import { LOCAL_ME, type CloudData } from "./mapping";
 
-export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate";
+export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate" | "ask";
 export type OpKind = "space" | "member" | "profile" | ItemKind;
 
 export interface Op {
@@ -44,6 +44,11 @@ export interface Op {
    * new one comes. If the old one is gone, somebody deleted or corrected it meanwhile (WCW-234).
    */
   corrects?: string;
+  /**
+   * plans only: nothing changed but my own answer. Only that goes up: the plan on this phone may be older than what
+   * somebody else made of it, and an answer must not move it back (WCW-259).
+   */
+  answer?: true;
   /** The account refused it before, and it gets another try (WCW-245). Until it goes up nobody else can see it, the same as while it was held back. */
   again?: boolean;
   /**
@@ -89,6 +94,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   activity: "activity",
   meal: "meals",
   mealTemplate: "mealTemplates",
+  ask: "asks",
 };
 
 /**
@@ -96,7 +102,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
  * Polls go before events: an event made from a poll points at it (events.from_poll_id), and the
  * poll's link back to the event (polls.event_id) is set once the event exists (see sync.ts apply).
  */
-export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget", "activity", "mealTemplate", "meal"];
+export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget", "activity", "mealTemplate", "meal", "ask"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 /** Names this very change, not only its row. */
@@ -141,6 +147,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
         ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
+        ...(kind === "event" && was && onlyAnswered(was as CalEvent, x as CalEvent) ? { answer: true } : {}),
       });
     }
     // History lines leave a device when they age out of its short window; that is not a delete for everyone.
@@ -155,6 +162,10 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   const now = new Set(after.options.map((o) => o.id));
   return before.options.some((o) => !now.has(o.id));
 }
+
+/** Somebody's answer is all that differs. */
+const onlyAnswered = (was: CalEvent, now: CalEvent) =>
+  was.rsvp !== now.rsvp && [...new Set([...Object.keys(was), ...Object.keys(now)])].every((k) => k === "rsvp" || was[k as keyof CalEvent] === now[k as keyof CalEvent]);
 
 /** Opened again: how it was closed. */
 const openedFrom = (was: Poll | undefined, now: Poll): Pick<Op, "opened"> =>
@@ -218,6 +229,7 @@ function inPlaceOf(waiting: Op | undefined, o: Op): Op {
 function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
   const next: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
+  if (was.op === "put" && !was.answer) delete next.answer; // the plan itself still has to go up
   if (was.op === "put" && !was.edit) delete next.edit; // new, and not up yet: a new name makes it no older
   if (was.opened) next.opened = [...was.opened, ...(o.opened ?? [])].filter((x, i, all) => all.findIndex((y) => y.option === x.option && y.plan === x.plan) === i);
   // Closed and then voted on, both still waiting: it is closed all the same. On top of something new, or of a change from an older version, all of it goes up.
@@ -307,5 +319,6 @@ export function remapSpace<T extends Pick<State, keyof CloudData>>(s: T, from: s
     activity: fix(s.activity ?? []),
     meals: fix(s.meals ?? []),
     mealTemplates: fix(s.mealTemplates ?? []),
+    asks: fix(s.asks ?? []),
   };
 }

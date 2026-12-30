@@ -3,7 +3,7 @@
  * Records money owed; never moves money (PRODUCT-CONTRACT.md).
  */
 
-export type Currency = "CZK" | "EUR" | "USD" | "GBP";
+export type Currency = "CZK" | "EUR" | "USD" | "GBP" | "PLN";
 
 export interface Money {
   amountMinor: number;
@@ -134,7 +134,7 @@ export function suggestSettlements(currency: Currency, bal: Map<string, number>)
   return out;
 }
 
-const MINOR_DIGITS: Record<Currency, number> = { CZK: 2, EUR: 2, USD: 2, GBP: 2 };
+const MINOR_DIGITS: Record<Currency, number> = { CZK: 2, EUR: 2, USD: 2, GBP: 2, PLN: 2 };
 
 export function formatMoney(m: Money, locale: string): string {
   const digits = MINOR_DIGITS[m.currency];
@@ -160,7 +160,7 @@ export const amountText = (minor: number) => (minor % 100 ? (minor / 100).toFixe
  */
 export function parseAmountMinor(raw: string): number | null {
   let t = raw.normalize("NFKC").replace(/[\s\u00a0\u202f]/g, "");
-  t = t.replace(/^(€|\$|£|eur|czk|usd|gbp|kč|kc)/i, "").replace(/(€|\$|£|eur|czk|usd|gbp|kč|kc)$/i, "");
+  t = t.replace(/^(€|\$|£|eur|czk|usd|gbp|pln|kč|kc|zł|zl)/i, "").replace(/(€|\$|£|eur|czk|usd|gbp|pln|kč|kc|zł|zl)$/i, "");
   t = t.replace(/[.,]-$/, ""); // "120,-"
   if (!/^\d[\d.,']*$/.test(t) || /[.,']$/.test(t)) return null;
   t = t.replace(/'/g, "");

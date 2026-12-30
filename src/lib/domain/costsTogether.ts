@@ -87,7 +87,7 @@ export const PLAN_IDEAS: readonly PlanIdea[] = [
 ];
 
 /** What two people would spend at most, in whole units: free, a little, a proper evening. */
-export const BUDGETS: Record<Currency, readonly [number, number, number]> = { CZK: [0, 300, 1000], EUR: [0, 15, 45], USD: [0, 15, 45], GBP: [0, 15, 45] };
+export const BUDGETS: Record<Currency, readonly [number, number, number]> = { CZK: [0, 300, 1000], EUR: [0, 15, 45], USD: [0, 15, 45], GBP: [0, 15, 45], PLN: [0, 50, 170] };
 
 const hourOf = (ms: number) => new Date(ms).getHours() + new Date(ms).getMinutes() / 60;
 

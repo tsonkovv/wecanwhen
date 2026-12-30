@@ -26,10 +26,12 @@ import { spaceLabel } from "../spaceName";
 import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
+import type { Ask } from "../domain/asks";
+import { DROP_IT_IN } from "../domain/dropFlag";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
-  type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
+  type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow, askAnswerRow, askRow, type AskAnswerRow, type AskRow,
 } from "./mapping";
 
 /* ---------------- status ---------------- */
@@ -664,7 +666,7 @@ function asSyncError(e: unknown): SyncError {
 const TABLE: Record<ItemKind, string> = {
   event: "events", availability: "availability", task: "tasks", shopping: "shopping_items", note: "notes",
   poll: "polls", expense: "expenses", settlement: "settlements", budget: "space_budgets", activity: "list_activity",
-  meal: "meals", mealTemplate: "meal_templates",
+  meal: "meals", mealTemplate: "meal_templates", ask: "asks",
 };
 
 /**
@@ -873,6 +875,8 @@ async function apply(c: SupabaseClient, op: Op) {
   };
   switch (op.kind) {
     case "event": {
+      // Only my answer: the plan stays as it is there. When it is gone, so is the question.
+      if (op.edit && op.answer) { await syncResponse(c, item as CalEvent, me); break; }
       const row = eventRow(item as never);
       const r = await write(row);
       // The poll it was made from is gone: the plan stands without it.
@@ -964,6 +968,23 @@ async function apply(c: SupabaseClient, op: Op) {
       check(r);
       break;
     }
+    case "ask": {
+      const ask = item as Ask;
+      // Asked once and never changed: mine goes up as it is, of somebody else's only my answer.
+      if (ask.by === LOCAL_ME) {
+        const r = await c.from(table).upsert(askRow(ask), { ignoreDuplicates: true });
+        if (r.error && missingTable(r.error, "asks")) return; // stays on this device
+        check(r);
+        break;
+      }
+      const row = askAnswerRow(ask, me);
+      const r: Sent = row
+        ? await c.from("ask_answers").upsert([row])
+        : await c.from("ask_answers").delete().eq("ask_id", ask.id).eq("member_id", outId(me, ask.spaceId, LOCAL_ME));
+      if (isWithoutParent(r) || (r.error && missingTable(r.error, "ask_answers"))) return; // taken back meanwhile, or no such table yet
+      check(r);
+      break;
+    }
     case "note": check(await write(noteRow(item as never))); break;
     case "settlement": check(await write(settlementRow(item as never, me))); break;
     case "expense": {
@@ -1050,7 +1071,7 @@ async function syncResponse(c: SupabaseClient, e: CalEvent, me: MeMap) {
   const r: Sent = row
     ? await c.from("event_responses").upsert([row])
     : await c.from("event_responses").delete().eq("event_id", e.id).eq("member_id", outId(me, e.spaceId, LOCAL_ME));
-  if (r.error && missingTable(r.error, "event_responses")) return;
+  if (isWithoutParent(r) || (r.error && missingTable(r.error, "event_responses"))) return;
   check(r);
 }
 
@@ -1120,6 +1141,16 @@ async function thanksOrNull(c: SupabaseClient, scope: Scope): Promise<ThanksRow[
   }
 }
 
+/** Questions and their answers (WCW-259), or null while the tables don't exist yet. The last month: older ones are no longer shown. */
+async function asksOrNull<T>(c: SupabaseClient, table: "asks" | "ask_answers", orderBy: string, scope: Scope): Promise<T[] | null> {
+  try {
+    return await all<T>(c, table, "*", { col: "created_at", iso: new Date(Date.now() - 30 * 86_400_000).toISOString() }, orderBy, scope);
+  } catch (e) {
+    if (e instanceof SyncError && /asks|ask_answers|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
+    throw e;
+  }
+}
+
 /** Votes from a poll's link (WCW-153); empty while the database doesn't have the table yet. */
 async function guestVotesOrNull(c: SupabaseClient, scope: Scope): Promise<GuestVoteRow[]> {
   try {
@@ -1179,7 +1210,7 @@ async function pull(c: SupabaseClient) {
   const mine = await all<{ space_id: string }>(c, "space_members", "space_id", undefined, "space_id", { col: "user_id", ids: [uid] });
   const ids = [...new Set(mine.map((m) => m.space_id))];
   const here: Scope = { col: "space_id", ids };
-  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks] = await Promise.all([
+  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks, asks, askAnswers] = await Promise.all([
     c.from("profiles").select("id, display_name, currency, avatar").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
     all(c, "space_members", "id, space_id, user_id, display_name, role, avatar, by_link", undefined, "id", here),
@@ -1202,11 +1233,13 @@ async function pull(c: SupabaseClient) {
     MEALS ? mealsOrNull<MealRow>(c, "meals", here) : null,
     MEALS ? mealsOrNull<MealTemplateRow>(c, "meal_templates", here) : null,
     COSTS_TOGETHER ? thanksOrNull(c, here) : null,
+    DROP_IT_IN ? asksOrNull<AskRow>(c, "asks", "id", here) : null,
+    DROP_IT_IN ? asksOrNull<AskAnswerRow>(c, "ask_answers", "ask_id", here) : null,
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (overtaken) return; // another window downloads now
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
-  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks } as CloudRows;
+  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks, asks, askAnswers } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   // From here to the save nothing else runs in this window: what is waiting and what is here, as they are now.
   const cur = catchUp();
@@ -1228,6 +1261,7 @@ async function pull(c: SupabaseClient) {
   // Database without the meals tables yet, or the module off here: keep this device's.
   if (meals === null) data.meals = cur.meals;
   if (mealTemplates === null) data.mealTemplates = cur.mealTemplates;
+  if (asks === null || askAnswers === null) data.asks = cur.asks;
   // Same for thanks (WCW-217).
   if (thanks === null) {
     const said = new Map(cur.expenses.filter((e) => e.thanks).map((e) => [e.id, e.thanks!]));

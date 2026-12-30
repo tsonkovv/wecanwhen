@@ -1,0 +1,172 @@
+/**
+ * Asks (Wave 1, slice 1): somebody adds something and asks the others about it, and each of them answers with one tap:
+ * yes, change or no. An ask points at what it is about and never holds a copy of it, so there is nothing to keep in step.
+ *
+ * Where an answer lives: a plan's yes and no are its "who's in" answers, a poll's yes is a vote; the rest is on the ask.
+ * An ask with a time of its own (`start`, `end`) offers a plan another time. The plan moves only when the person who
+ * asked first says yes to that. Everybody answers for themselves alone (WCW-256).
+ *
+ * Pure: no framework, no clock of its own (pass `now`).
+ */
+import { canAnswer, type PersonLike } from "./people";
+import type { Answer } from "./whosIn";
+
+/** The person holding this phone, as in the store and in sync. */
+const ME = "me";
+export type AskKind = "event" | "task" | "shopping" | "poll" | "expense";
+export const ASK_KINDS: readonly AskKind[] = ["event", "task", "shopping", "poll", "expense"];
+export type AskAnswer = "yes" | "change" | "no";
+export const ASK_ANSWERS: readonly AskAnswer[] = ["yes", "change", "no"];
+export const isAskAnswer = (v: unknown): v is AskAnswer => v === "yes" || v === "change" || v === "no";
+
+export interface Ask {
+  id: string;
+  spaceId: string;
+  kind: AskKind;
+  /** What it is about: one id, or several for things to buy. */
+  items: string[];
+  /** Who asks: a member id. */
+  by: string;
+  at: number;
+  /** Another time for a plan. */
+  start?: number;
+  end?: number;
+  /** Member id → answer. For a plan and a poll only what they can't hold themselves. */
+  answers?: Record<string, AskAnswer>;
+}
+
+/* What is read of the planner; the store's own types fit. */
+interface EventLike { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; rsvp?: Record<string, Answer> }
+interface TaskLike { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; private?: boolean }
+interface ShopLike { id: string; spaceId: string; title: string; qty?: string; done: boolean }
+interface PollLike { id: string; spaceId: string; question: string; deadline?: string; confirmedOptionId?: string; options: { id: string; label: string; votes: string[] }[] }
+interface CostLike { id: string; spaceId: string; title: string; paidBy: string; currency: string; totalMinor: number; date: string; shares: { memberId: string; amountMinor: number }[] }
+export interface AskState {
+  spaces: readonly { id: string; kind: string; members: readonly PersonLike[] }[];
+  events: readonly EventLike[];
+  tasks: readonly TaskLike[];
+  shopping: readonly ShopLike[];
+  polls: readonly PollLike[];
+  expenses: readonly CostLike[];
+  asks: readonly Ask[];
+}
+
+/** An ask nobody answered is no longer shown after this; so is one that was answered, a little sooner. */
+export const ASK_DAYS = 14;
+const DAY = 86_400_000;
+
+export type Said = AskAnswer | "maybe";
+export interface AskView {
+  ask: Ask;
+  /** Their name for it: the plan's, the to-do's, the poll's question. Several things to buy: each of them. */
+  titles: string[];
+  /** Who the ask is for. */
+  asked: string[];
+  said: Record<string, Said>;
+  /** Asked, and still quiet. Empty once one person's yes settles it (somebody does it, somebody gets it). */
+  waiting: string[];
+  /** Nothing to answer any more: it is over, done, or gone. */
+  over: boolean;
+  /** When it is about, to put the soonest first. */
+  when?: number;
+}
+
+const byId = <T extends { id: string }>(xs: readonly T[], id: string) => xs.find((x) => x.id === id);
+/** The ask a plan began with: whoever asked first decides about another time. */
+const firstAsk = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !a.start).sort((a, b) => a.at - b.at)[0];
+/** Other times offered for a plan, newest first. */
+export const offers = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !!a.start && !!a.end).sort((a, b) => b.at - a.at);
+const isAt = (e: EventLike, a: Ask) => a.start === e.start && a.end === e.end;
+/** An offer the plan's maker still has to answer. */
+export function openOffer(s: AskState, e: EventLike, now: number): Ask | undefined {
+  const last = offers(s, e.id)[0];
+  if (!last || isAt(e, last) || last.start! <= now || Object.values(last.answers ?? {}).some((x) => x === "no" || x === "change")) return undefined;
+  return last;
+}
+
+/** What stands behind an ask right now, or undefined when what it was about is gone. */
+export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): AskView | undefined {
+  const space = byId(s.spaces, ask.spaceId);
+  if (!space) return undefined;
+  const others = space.members.map((m) => m.id).filter((id) => id !== ask.by && canAnswer(space, id, canJoin));
+  const here = <T extends { spaceId: string }>(x: T | undefined) => (x && x.spaceId === ask.spaceId ? x : undefined);
+  const own = { ...(ask.answers ?? {}) } as Record<string, Said>;
+  const old = now - ask.at > ASK_DAYS * DAY;
+  const make = (v: Omit<AskView, "ask" | "waiting"> & { settled?: boolean }): AskView => {
+    const { settled, ...rest } = v;
+    return { ask, ...rest, waiting: settled || v.over ? [] : v.asked.filter((id) => !v.said[id]) };
+  };
+  switch (ask.kind) {
+    case "event": {
+      const e = here(byId(s.events, ask.items[0]));
+      if (!e) return undefined;
+      const maker = firstAsk(s, e.id)?.by;
+      if (ask.start) {
+        const asked = maker && maker !== ask.by && others.includes(maker) ? [maker] : others;
+        const isOpen = openOffer(s, e, now) === ask;
+        return make({ titles: [e.title], asked, said: own, over: !isOpen, when: ask.start });
+      }
+      const open = openOffer(s, e, now), said: Record<string, Said> = {};
+      for (const id of others) {
+        const a = e.rsvp?.[id];
+        if (a) said[id] = a === "going" ? "yes" : a;
+        // The time they offered is the plan's time now: that was their yes.
+        else if (offers(s, e.id).some((o) => o.by === id && isAt(e, o))) said[id] = "yes";
+        else if (open?.by === id) said[id] = "change";
+      }
+      return make({ titles: [e.title], asked: others, said, over: old || e.end <= now, when: e.start });
+    }
+    case "task": {
+      const t = here(byId(s.tasks, ask.items[0]));
+      if (!t || t.private) return undefined;
+      // Given to one person, it is that person's to answer.
+      const asked = t.assignee && t.assignee !== ask.by && !own[t.assignee] ? others.filter((id) => id === t.assignee) : others;
+      return make({ titles: [t.title], asked, said: own, over: old || t.done, settled: Object.values(own).includes("yes"), when: t.due ? Date.parse(`${t.due}T12:00`) : undefined });
+    }
+    case "shopping": {
+      const items = ask.items.map((id) => here(byId(s.shopping, id))).filter((x): x is ShopLike => !!x);
+      if (!items.length) return undefined;
+      return make({ titles: items.map((x) => (x.qty ? `${x.qty} ${x.title}` : x.title)), asked: others, said: own, over: old || items.every((x) => x.done), settled: Object.values(own).includes("yes") });
+    }
+    case "poll": {
+      const p = here(byId(s.polls, ask.items[0]));
+      if (!p) return undefined;
+      const said = { ...own };
+      for (const o of p.options) for (const id of o.votes) said[id] = "yes";
+      return make({ titles: [p.question], asked: others, said, over: old || !!p.confirmedOptionId || (!!p.deadline && Date.parse(`${p.deadline}T23:59`) < now), when: p.deadline ? Date.parse(`${p.deadline}T12:00`) : undefined });
+    }
+    case "expense": {
+      const c = here(byId(s.expenses, ask.items[0]));
+      if (!c) return undefined;
+      const part = new Set([c.paidBy, ...c.shares.map((x) => x.memberId)]);
+      return make({ titles: [c.title], asked: others.filter((id) => part.has(id)), said: own, over: old });
+    }
+  }
+}
+
+const views = (s: AskState, now: number, canJoin: boolean) => s.asks.map((a) => viewOf(s, a, now, canJoin)).filter((v): v is AskView => !!v);
+
+/** What the others asked me and I haven't answered, the soonest first. A plan stands in it once. */
+export function waitingForMe(s: AskState, now: number, canJoin: boolean): AskView[] {
+  const mine = views(s, now, canJoin).filter((v) => v.ask.by !== ME && v.waiting.includes(ME));
+  // A new time for a plan is the question that is left of it.
+  const moved = new Set(mine.filter((v) => v.ask.start).map((v) => v.ask.items[0]));
+  const seen = new Set<string>();
+  return mine
+    .filter((v) => v.ask.kind !== "event" || !!v.ask.start || !moved.has(v.ask.items[0]))
+    .sort((a, b) => (a.when ?? Infinity) - (b.when ?? Infinity) || b.ask.at - a.ask.at)
+    .filter((v) => { const k = v.ask.kind + v.ask.items.join(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/** What I asked and is still open or was answered in the last two days, the newest first. */
+export function askedByMe(s: AskState, now: number, canJoin: boolean): AskView[] {
+  return views(s, now, canJoin).filter((v) => v.ask.by === ME && !v.over && v.asked.length > 0 && (v.waiting.length > 0 || now - v.ask.at < 2 * DAY)).sort((a, b) => b.ask.at - a.ask.at);
+}
+
+/** Sets one person's answer, or takes it back. */
+export function answered(ask: Ask, memberId: string, a: AskAnswer | null): Ask {
+  const { answers: _was, ...rest } = ask;
+  const next = { ..._was };
+  if (a) next[memberId] = a; else delete next[memberId];
+  return Object.keys(next).length ? { ...rest, answers: next } : rest;
+}

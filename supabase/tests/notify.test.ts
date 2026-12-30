@@ -1,6 +1,6 @@
 /** Push rules (WCW-059, WCW-D66): ../functions/_shared/notify.ts. */
 import { describe, expect, it } from "vitest";
-import { compose, decide, effectivePrefs, inQuiet, inSleep, localClock, openUrl, safeUrl, SLEEP_AWARE_FREE, type Item } from "../functions/_shared/notify";
+import { compose, decide, effectivePrefs, inQuiet, inSleep, localClock, openUrl, safeUrl, SLEEP_AWARE_FREE, type Item, PRO_KINDS } from "../functions/_shared/notify";
 
 const at = (s: string) => new Date(s);
 let n = 0;
@@ -171,6 +171,20 @@ describe("preference centre (WCW-203)", () => {
   it("a stretch to midnight ends at 24:00", () => {
     expect(inSleep({ sleep_aware: true, quiet_days: { d: [["20:00", "24:00"]] } }, "d", 23 * 60 + 59)).toBe(true);
     expect(inSleep({ sleep_aware: true, quiet_days: { d: [["bad"]] as never } }, "d", 60)).toBe(false);
+  });
+  it("says who asks and what about, and what they answered (WCW-259)", () => {
+    const tz = "Europe/Prague";
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" })], tz)).toMatchObject({ title: "Pizza", body: "Alex asks: yes, change or no?", types: ["whos_in"] });
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex", at: "2026-12-19T18:00:00Z" })], tz)).toMatchObject({ title: "Pizza", body: "Alex suggests Sat 19:00" });
+    expect(compose([item({ kind: "ask_new", subject: "Milk, bread", detail: "" })], tz).body).toBe("Yes, change or no?");
+    expect(compose([item({ kind: "ask_answered", subject: "Bins", detail: "Sam says yes" })], tz)).toMatchObject({ title: "Bins", body: "Sam says yes", types: ["whos_in"] });
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" }), item({ kind: "ask_answered", subject: "Bins", detail: "Sam says yes" })], tz).body).toBe("Alex asks: Pizza\nSam says yes: Bins");
+  });
+  it("questions and answers are free, and go with the Who’s in switch (WCW-259)", () => {
+    for (const kind of ["ask_new", "ask_answered"] as const) {
+      expect(PRO_KINDS.has(kind)).toBe(false);
+      expect(decide([item({ kind })], ctx({ prefs: { whos_in: false } })).dropped).toMatchObject([{ why: "off" }]);
+    }
   });
   it("messages say which switches they are about, and links carry them", () => {
     const m = compose([item({ kind: "poll_new" }), item({ kind: "poll_closing" }), item({ kind: "whos_in", detail: "x" })], "Europe/Prague");

@@ -7,6 +7,7 @@
 import { parseCloudConfig } from "./cloud/config";
 import { counterRequest, type TogetherStep } from "./domain/togetherSteps";
 import { FUNNEL_COUNT_ON } from "./domain/funnelCount";
+import { WAVE1_COUNT_ON, type Wave1Step } from "./domain/waveCount";
 import { countSegment } from "./funnelCount";
 import { trackStep } from "./posthog";
 import { isAhaStep } from "./domain/install";
@@ -40,4 +41,9 @@ type FunnelStep = Extract<TogetherStep, "visit" | "plan_made" | "sunday_shown" |
 /** The full-funnel steps (WCW-186): counted only once FUNNEL_COUNT_ON, with their privacy paragraph. */
 export function countFunnelStep(step: FunnelStep): void {
   if (FUNNEL_COUNT_ON) countStep(step, step === "plan_made" || step === "kudos" || step === "recap_share");
+}
+
+/** Wave 1 steps (WCW-259): every time one happens, once WAVE1_COUNT_ON. */
+export function countWave1(step: Wave1Step): void {
+  if (FUNNEL_COUNT_ON && WAVE1_COUNT_ON) countStep(step, true);
 }

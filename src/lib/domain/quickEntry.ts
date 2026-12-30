@@ -7,6 +7,8 @@
  * Pure: no framework, no clock of its own (pass `today`), English words only.
  */
 
+import type { Currency } from "./money";
+
 export type QuickSpan = { kind: "day" | "time" | "allDay"; start: number; end: number };
 export type QuickPlan = {
   /** The line with the day and time words taken out. */
@@ -31,7 +33,12 @@ const WEEKDAYS: [RegExp, number][] = [
   [/^fri(day)?$/, 5],
   [/^sat(urday)?$/, 6],
 ];
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/** "mar", "sept", "january": the month's short or whole name. "Mark 2" and "margarine 2" are no dates. */
+const monthOf = (word: string) => MONTHS.findIndex((m) => word === m || word === m.slice(0, 3) || (word === "sept" && m === "september"));
+
+/** After a day and never after the sun: "roast sun from 2", "bins sat morning". */
+const AFTER_DAY = new Set(["from", "at", "around", "about", "before", "after", "till", "until", "morning", "afternoon", "evening", "night", "lunchtime", "noon", "or", "and", "please", "pls"]);
 
 /** Usual slot for a plan by its name, when no time is typed. First match wins. */
 const SLOTS: [RegExp, string, string][] = [
@@ -86,7 +93,7 @@ function clock(h: number, min: number, ap?: string): number | undefined {
 
 const TIME = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?`;
 const RANGE = new RegExp(String.raw`\b(?:from\s+)?${TIME}\s*(?:-|–|—|to|till|until)\s*${TIME}(?![\w])`, "gi");
-const SINGLE = new RegExp(String.raw`(?:\b(at|@)\s*|\b)(\d{1,2})(?:([:.])(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?(?![\w:.]|\.\d)`, "gi");
+const SINGLE = new RegExp(String.raw`(?:(\bat|@)\s*|\b)(\d{1,2})(?:([:.])(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?(?![\w:.]|\.\d)`, "gi");
 const normAp = (s?: string) => (s ? s.toLowerCase().replace(/\./g, "") : undefined);
 
 /** Bare "at 7": an evening plan, unless it is clearly a morning; "at 9" is evening only for evening plans. */
@@ -177,7 +184,7 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
     else {
       const wd = WEEKDAYS.find(([re]) => re.test(word))?.[1];
       // "sun", "sat", "wed" are words too: only a day when it reads like one.
-      const plainWord = ["sun", "sat", "wed"].includes(word) && w[0] === word && lead === s && i < words.length - 1 && !/^\d/.test(words[i + 1][0]) && !taken(words[i + 1].index!, words[i + 1].index! + 1);
+      const plainWord = ["sun", "sat", "wed"].includes(word) && w[0] === word && lead === s && i < words.length - 1 && !/^\d/.test(words[i + 1][0]) && !AFTER_DAY.has(words[i + 1][0].toLowerCase()) && !taken(words[i + 1].index!, words[i + 1].index! + 1);
       if (wd !== undefined && !plainWord) {
         // "Sat" never means a past day; "next Sat" skips today.
         let d = nextWeekday(today, wd);
@@ -187,7 +194,7 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
         continue;
       }
       // "24 dec", "dec 24", "24th dec"
-      const mon = MONTHS.findIndex((x) => word.startsWith(x) && word.length <= 9);
+      const mon = monthOf(word);
       if (mon >= 0) {
         const next = words[i + 1];
         const before = prev && /^\d{1,2}(st|nd|rd|th)?$/i.test(prev[0]) && !taken(prev.index!, s) ? prev : undefined;
@@ -367,12 +374,12 @@ export function parseQuickTask(line: string, today: string, now: string, people:
   return { title, ...(due ? { due } : {}), ...(dueGuessed ? { dueGuessed } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
 }
 
-const CUR: Record<string, "EUR" | "CZK" | "GBP" | "USD"> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK" };
-const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc)`;
+const CUR: Record<string, Currency> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK", "zł": "PLN", zl: "PLN", pln: "PLN" };
+const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc|zł|zl|pln)`;
 const AMOUNT_AT_END = new RegExp(String.raw`(?:^|\s)${CUR_RE}?\s?(\d[\d\s.,']*\d|\d)(?:,-)?\s?${CUR_RE}?\s*$`, "iu");
 const AMOUNT_AT_START = new RegExp(String.raw`^\s*${CUR_RE}?\s?(\d[\d.,']*\d|\d)(?:,-)?\s?${CUR_RE}?(?=\s)`, "iu");
 
-export type QuickExpense = { title: string; amount?: string; currency?: "EUR" | "CZK" | "GBP" | "USD"; span?: { start: number; end: number } };
+export type QuickExpense = { title: string; amount?: string; currency?: Currency; span?: { start: number; end: number } };
 
 /**
  * A cost typed as one line: "Pizza 24,50", "Taxi €18", "120 Kč parking", "Tickets 1 234,50 CZK".

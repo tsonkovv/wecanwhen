@@ -16,7 +16,7 @@
 type Rec = Record<string, unknown>;
 type Check = (x: Rec) => boolean;
 
-const CURRENCIES = ["CZK", "EUR", "USD", "GBP"];
+const CURRENCIES = ["CZK", "EUR", "USD", "GBP", "PLN"];
 const SPACE_KINDS = ["personal", "couple", "household", "family", "friends", "travel", "custom"];
 const STATUSES = ["free", "busy"];
 
@@ -64,6 +64,11 @@ export const ITEM_CHECKS: Record<string, Check> = {
   meals: rec({
     id: str, spaceId: str, eventId: opt(str), date: str, title: str, source: opt(str), portions: listOf(portion), ingredients: listOf(ingredient), listed: num,
     cooks: opt(listOf(str)), cookedAt: opt(num), kcal: opt(num), expenseId: opt(str), createdAt: num,
+  }),
+  // Questions about these things (WCW-259)
+  asks: rec({
+    id: str, spaceId: str, kind: oneOf(["event", "task", "shopping", "poll", "expense"]), items: listOf(str), by: str, at: num, start: opt(num), end: opt(num),
+    answers: opt((x) => isRec(x) && Object.values(x).every(oneOf(["yes", "change", "no"]))),
   }),
   mealTemplates: rec({ id: str, spaceId: str, title: str, ingredients: listOf(ingredient), serves: num, method: opt(str), createdAt: num }),
 };

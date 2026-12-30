@@ -12,7 +12,7 @@
  *  - with "follow my sleep" on (WCW-203), the hours after a night shift are quiet too.
  */
 
-export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together" | "remind";
+export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together" | "remind" | "ask_new" | "ask_answered";
 
 export interface Item {
   id: number;
@@ -70,6 +70,7 @@ export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in",
 export const TYPE_OF: Record<Kind, NotifyType> = {
   plan_soon: "plans", poll_new: "polls", poll_closing: "polls", whos_in: "whos_in",
   task_assigned: "tasks", task_due: "tasks", groceries: "groceries", together: "together", remind: "reminders",
+  ask_new: "whos_in", ask_answered: "whos_in", // questions with a one-tap answer (WCW-259)
 };
 export const PRO_KINDS: ReadonlySet<Kind> = new Set(["task_assigned", "task_due", "groceries", "together", "remind"]);
 /** Kinds that wait for the daily round-up instead of going out straight away. */
@@ -229,6 +230,8 @@ export function line(it: Item, tz: string, today: string): string {
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
     case "remind": return [it.subject, away(it.detail, today)].filter(Boolean).join(", ");
+    case "ask_new": return it.detail ? `${it.detail} ${it.at ? "suggests another time" : "asks"}: ${it.subject}` : it.subject;
+    case "ask_answered": return `${it.detail}: ${it.subject}`;
   }
 }
 
@@ -247,6 +250,9 @@ function single(it: Item, tz: string, today: string): Pick<Message, "title" | "b
     case "groceries": return { title: "Shopping list", body: line(it, tz, today) };
     case "together": return { title: "You’re all free", body: `${it.space_name}: ${dayAndTime(it.at ?? it.due_at, tz)}. Make a plan?` };
     case "remind": return { title: it.subject, body: [capital(away(it.detail, today)), it.space_name].filter(Boolean).join(" · ") };
+    // `at` is another time offered for a plan
+    case "ask_new": return { title: it.subject, body: it.at ? `${it.detail || "Someone"} suggests ${dayAndTime(it.at, tz)}` : it.detail ? `${it.detail} asks: yes, change or no?` : "Yes, change or no?" };
+    case "ask_answered": return { title: it.subject, body: it.detail };
   }
 }
 
