@@ -6,6 +6,7 @@ import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { IMPORT_COUNT_ON } from "@/lib/domain/importCount";
 import { posthogLive } from "@/lib/domain/posthog";
 import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
 import { WAVE1_COUNT_ON } from "@/lib/domain/waveCount";
 import { MEAL_COUNT_ON } from "@/lib/domain/mealFlag";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
@@ -87,7 +88,7 @@ export default function Privacy() {
         <li>
           the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks
           and reminders, shopping lists and who added or bought what, notes, polls and votes, costs, shares and
-          payments between members, monthly budgets and spend goals{DROP_IT_IN && ", and what you ask each other about them and the answers"};
+          payments between members, monthly budgets and spend goals{LOW_BATTERY ? ", and what you ask each other about them, the answers and, if you leave “Tell them why” on, that you have a low battery that day" : DROP_IT_IN && ", and what you ask each other about them and the answers"};
         </li>
         <li>
           if you turn on alerts: the address your browser gives us to reach your device, which alerts you want, your
@@ -220,8 +221,8 @@ export default function Privacy() {
       )}
       {FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (
         <p>
-          We count, the same way, that a line you typed was read and shown as a card, that the card was added, and that a
-          question from another person was answered. Never what you typed: it is read on your device.
+          We count, the same way, that a line you typed was read and shown as a card, that the card was added{LOW_BATTERY ? "," : ", and"} that a
+          question from another person was answered{LOW_BATTERY && ", and that a lighter day was suggested or taken"}. Never what you typed: it is read on your device.
         </p>
       )}
       {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (
