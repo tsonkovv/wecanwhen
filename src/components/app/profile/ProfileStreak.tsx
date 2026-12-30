@@ -8,6 +8,7 @@ import { headWords, LogSheet } from "@/components/today/LogStreak";
 import { Stamp } from "@/components/ui/Stamp";
 import { todayISO } from "@/lib/dates";
 import { nextReward, REWARDS, type Reward } from "@/lib/domain/logStreak";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { tr } from "@/lib/i18n";
 import { looked, useLogStreak } from "@/lib/logDays";
 import { logOwner } from "@/lib/logWatch";
@@ -29,7 +30,7 @@ export function ProfileStreak({ s }: { s: State }) {
       <button type="button" className="profile-streak" {...pressable} data-testid="profile-streak" onClick={() => { haptic("select"); setLanded(st.fresh); setOpen(true); looked(who); }}>
         <VStack gap={0} className="grow">
           <Text weight="semibold">{headWords(st)}</Text>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total} stamps", { n: have.length, total: REWARDS.length })}</Text>
+          <Text type="supporting" color="secondary" hasTabularNumbers>{TOGETHER_SCORE && st.fresh ? tr("New stamp") : tr("{n} of {total} stamps", { n: have.length, total: REWARDS.length })}</Text>
         </VStack>
         <span className="profile-hand" aria-hidden>{hand.map((h) => <Stamp key={h.id} id={h.id} inked={h.inked} />)}</span>
         <Icon icon="chevronRight" color="secondary" />

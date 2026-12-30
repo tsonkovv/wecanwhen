@@ -3187,7 +3187,7 @@
   "{amount} ahead": "{amount} попереду",
   "{amount} to even out": "{amount} до вирівнювання",
   "Even out now, if you like": "Вирівняйте зараз, якщо хочете",
-  "Add what it cost": "Додати, скільки це коштувало",
+  "Add what it cost": "Додати витрату",
   "“{title}” is your treat": "Ти пригощаєш: «{title}»",
   "My treat": "Я пригощаю",
   "A gift: it stays out of the balance.": "Подарунок: у розрахунки не входить.",
@@ -4009,6 +4009,85 @@
     "few": "Перенесено {n} справи",
     "many": "Перенесено {n} справ",
     "other": "Перенесено {n} справи"
+  },
+  "Today together": "Сьогодні разом",
+  "Show the score on Today": "Показувати бали на екрані Сьогодні",
+  "Off hides the number and the days. What to tick off stays.": "Без цього зникнуть число й дні. Те, що треба позначити, залишиться.",
+  "It happened: {title}": "Вдалося: {title}",
+  "This week is paused": "Цього тижня пауза",
+  "A new week": "Новий тиждень",
+  "Your weeks in a row wait for you.": "Тижні поспіль зачекають на тебе.",
+  "Tick things off together and your week fills up.": "Позначайте зроблене разом, і ваш тиждень наповниться.",
+  "Open your week together": "Відкрити ваш спільний тиждень",
+  "Pause next week": "Пауза наступного тижня",
+  "Next week is paused": "Наступного тижня пауза",
+  "A plan that happened": "План, який вдався",
+  "A task or a chore ticked off": "Позначена справа чи хатня робота",
+  "Answer": "Відповісти",
+  "Take the answer back": "Скасувати відповідь",
+  "Your week together": "Ваш спільний тиждень",
+  "Only for you: what you all tick off still counts for the others.": "Лише для тебе: іншим і далі зараховується все, що ви позначаєте.",
+  "Every Monday starts a new week.": "Щопонеділка починається новий тиждень.",
+  "How it counts": "Як це рахується",
+  "Something bought, up to {n} a day": "Щось куплене, до {n} на день",
+  "Something bought, up to {n} a day in each space": "Щось куплене, до {n} на день у кожному просторі",
+  "Nothing is ever taken away. A plan that moved counts once it happens.": "Ніколи нічого не віднімається. Перенесений план зарахується, коли вдасться.",
+  "Did it happen?": "Вдалося?",
+  "Weeks in a row": "Тижні поспіль",
+  "A week counts when one plan together happened. A quiet week is covered once.": "Тиждень зараховується, коли вдався один спільний план. Один спокійний тиждень не перериває серію.",
+  "Carry on this week": "Продовжити цього тижня",
+  "Tap the top of “Today together” to see how it counts, change what you said about a plan, or pause a week.": "Торкнись угорі картки «Сьогодні разом»: побачиш, як рахуються бали, зміниш відповідь про план або зробиш паузу на тиждень.",
+  "Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up.": "Кожен день із записом додруковує наступну марку. Торкнись своєї серії у профілі: там усі марки та вихідні, які є в запасі.",
+  "What’s shared today to tick off, and your week’s points": "Що сьогодні позначити разом і ваші бали за тиждень",
+  "{n} points": {
+    "one": "{n} бал",
+    "few": "{n} бали",
+    "many": "{n} балів",
+    "other": "{n} бала"
+  },
+  "Last week: {n} points": {
+    "one": "Минулий тиждень: {n} бал",
+    "few": "Минулий тиждень: {n} бали",
+    "many": "Минулий тиждень: {n} балів",
+    "other": "Минулий тиждень: {n} бала"
+  },
+  "Last week: {n} points together.": {
+    "one": "Минулий тиждень: {n} спільний бал.",
+    "few": "Минулий тиждень: {n} спільні бали.",
+    "many": "Минулий тиждень: {n} спільних балів.",
+    "other": "Минулий тиждень: {n} спільного бала."
+  },
+  "Last week: {n} plans kept.": {
+    "one": "Минулого тижня: {n} план дотримано.",
+    "few": "Минулого тижня: {n} плани дотримано.",
+    "many": "Минулого тижня: {n} планів дотримано.",
+    "other": "Минулого тижня: {n} плану дотримано."
+  },
+  "No plan was kept last week, so your streak waited. Keep one this week and it carries on.": "Минулого тижня жоден план не відбувся, тож твоя серія почекала. Дотримай цього тижня один, і вона триватиме.",
+  "No plan was kept last week, so your streak waited.": "Минулого тижня жоден план не відбувся, тож твоя серія почекала.",
+  "This week: {n} points together.": {
+    "one": "Цей тиждень: {n} спільний бал.",
+    "few": "Цей тиждень: {n} спільні бали.",
+    "many": "Цей тиждень: {n} спільних балів.",
+    "other": "Цей тиждень: {n} спільного бала."
+  },
+  "{n} weeks in a row": {
+    "one": "{n} тиждень поспіль",
+    "few": "{n} тижні поспіль",
+    "many": "{n} тижнів поспіль",
+    "other": "{n} тижня поспіль"
+  },
+  "points together this week": {
+    "one": "спільний бал цього тижня",
+    "few": "спільні бали цього тижня",
+    "many": "спільних балів цього тижня",
+    "other": "спільного бала цього тижня"
+  },
+  "points together this week, in all your spaces": {
+    "one": "спільний бал цього тижня, в усіх просторах",
+    "few": "спільні бали цього тижня, в усіх просторах",
+    "many": "спільних балів цього тижня, в усіх просторах",
+    "other": "спільного бала цього тижня, в усіх просторах"
   },
   "The answers are in": "Відповіді вже є",
   "See when it works. Not in yet? Add your times.": "Подивися, коли всім зручно. Ще не з нами? Додай свій час.",

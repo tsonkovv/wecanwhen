@@ -20,14 +20,16 @@ import { inviteProblem, isDeadLink } from "../inviteProblem";
 import { forgetInvitesSent } from "../invitesSent";
 import { forgetJoinedLinks } from "../joinedLinks";
 import { forgetBuys } from "../buys";
+import { bringBackKept, setAsideKept } from "../kept";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
 import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State, type Task } from "../store";
 import { pickProfileName } from "./displayName";
-import { KEEP_DAYS, trimActivity } from "../domain/activity";
+import { KEEP_DAYS, PLAN_KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
 import { DROP_IT_IN } from "../domain/dropFlag";
+import { TOGETHER_SCORE } from "../domain/scoreFlag";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
@@ -190,6 +192,8 @@ const heldSpaces = () => held.filter(isNewSpace);
 const isNew = (op: Op) => (op.kind === "space" ? isNewSpace(op) : op.kind !== "profile" && op.op === "put" && !op.edit);
 /** People the account didn't take: their space has no seat for them (WCW-245). */
 const heldPeople = () => held.filter((o) => o.kind === "member" && o.op === "put");
+/** What somebody said about a plan that has passed (WCW-261). */
+const isAboutPlan = (op: Op) => op.kind === "activity" && getState().activity.some((a) => a.id === op.id && a.list === "plans");
 /** Goes up in one step, so a refusal means that nothing of it is there. */
 const IN_ONE_STEP = new Set<Op["kind"]>(["space", "member", "availability", "task", "shopping", "note", "expense", "settlement", "meal", "mealTemplate"]);
 /**
@@ -198,6 +202,7 @@ const IN_ONE_STEP = new Set<Op["kind"]>(["space", "member", "availability", "tas
  * (WCW-245). A corrected cost has one, the cost as it was. It stays only when it waits for somebody as well.
  */
 function staysHere(op: Op): boolean {
+  if (isAboutPlan(op)) return true;
   if (!isNew(op) || !IN_ONE_STEP.has(op.kind)) return false;
   if (!op.corrects) return true;
   const cost = getState().expenses.find((x) => x.id === op.id);
@@ -552,8 +557,10 @@ async function detach() {
 async function stop() {
   await detach();
   // Signed out: remove the account's data from this device unless changes are still waiting to upload.
-  if (catchUp().cloud && queue.length === 0 && held.length === 0) {
+  const who = catchUp().cloud?.userId;
+  if (who && queue.length === 0 && held.length === 0) {
     replaceState(emptyState());
+    setAsideKept(who);
     forgetSettled();
     forgetBuys();
     forgetSeen();
@@ -572,9 +579,11 @@ async function stop() {
  * to upload.
  */
 export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStorage): boolean {
-  if (!getState().cloud || queue.length || held.length) return false;
+  const who = getState().cloud?.userId;
+  if (!who || queue.length || held.length) return false;
   try { if (storage.getItem(AUTH_KEY) !== null) return false; } catch { return false; }
   replaceState(emptyState());
+  setAsideKept(who);
   forgetSettled();
   forgetBuys();
   forgetSeen();
@@ -596,6 +605,8 @@ async function link(c: SupabaseClient, uid: string) {
   if (s.cloud?.userId === uid) return; // also when another window did it
   if (s.cloud && s.cloud.userId !== uid) {
     // Another account was used on this device: its data lives in that account.
+    setAsideKept(s.cloud.userId);
+    bringBackKept(uid);
     replaceState({ ...emptyState(), cloud: { userId: uid, me: {} } }); // first, so that no other window puts anything back
     queue = [];
     held = [];
@@ -603,6 +614,7 @@ async function link(c: SupabaseClient, uid: string) {
     forgetSettled();
     return;
   }
+  bringBackKept(uid);
   if (!s.profile.onboarded || s.spaces.length === 0) {
     replaceState({ ...s, cloud: { userId: uid, me: {} } });
     return;
@@ -721,7 +733,9 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
   for (;;) {
     // look again every step: a new space brings what is in it, and another window may have added something
     reread();
-    const op = sortForFlush(queue).find((o) => !tried.has(opMark(o)));
+    const left = sortForFlush(queue).filter((o) => !tried.has(opMark(o)));
+    // a line of history that another window has only just written holds nothing else up
+    const op = left.find((o) => o.kind !== "activity" || !isSettling(o)) ?? left[0];
     if (!op || overtaken) break;
     if (isSettling(op)) { schedule(SETTLE); break; }
     const mark = opMark(op);
@@ -970,8 +984,9 @@ async function apply(c: SupabaseClient, op: Op) {
       if ((item as unknown as { by: string }).by !== LOCAL_ME) return;
       let r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
       if (r.error && missingTable(r.error, "list_activity")) return; // database without the history yet: it stays on this device
-      // A database that only knows grocery lines yet (to-do part of WCW-103 not applied): keep it on this device.
-      if (r.error && r.error.code === "23514") return;
+      // A database that only knows grocery lines yet (to-do part of WCW-103 not applied): keep it on this device. What was
+      // said about a plan is an answer for everybody, so that one waits and is tried again (WCW-261).
+      if (r.error && r.error.code === "23514" && !isAboutPlan(op)) return;
       // ...or without the "was" column: the line goes up without the old name.
       if (r.error && /\bwas\b/.test(r.error.message ?? "")) {
         const { was: _w, ...plain } = activityRow(item as never);
@@ -1184,10 +1199,18 @@ async function guestVotesOrNull(c: SupabaseClient, scope: Scope): Promise<GuestV
   }
 }
 
-/** The last two weeks of list history (WCW-103); null while the database doesn't have it. */
+/**
+ * The last two weeks of list history (WCW-103), and for longer what was said about plans (WCW-261); null while the database
+ * doesn't have it.
+ */
 async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
+  const since = (days: number) => ({ col: "at", iso: new Date(Date.now() - days * 86_400_000).toISOString() });
   try {
-    return await all<ActivityRow>(c, "list_activity", "*", { col: "at", iso: new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString() }, "id", scope);
+    const [lines, plans] = await Promise.all([
+      all<ActivityRow>(c, "list_activity", "*", since(KEEP_DAYS), "id", scope),
+      TOGETHER_SCORE ? all<ActivityRow>(c, "list_activity", "*", since(PLAN_KEEP_DAYS), "id", scope, { col: "list", is: "plans" }) : [],
+    ]);
+    return plans.length ? [...lines.filter((l) => l.list !== "plans"), ...plans] : lines;
   } catch (e) {
     if (e instanceof SyncError && /list_activity|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;
@@ -1205,13 +1228,14 @@ interface Scope { col: string; ids: string[] }
 /** Ids per request, so the address stays short for someone in very many spaces. */
 const SCOPE_CHUNK = 40;
 
-async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id", scope?: Scope): Promise<T[]> {
+async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id", scope?: Scope, only?: { col: string; is: string }): Promise<T[]> {
   const out: T[] = [];
   if (scope && scope.ids.length === 0) return out; // in no space: nothing to ask for
   for (let at = 0; at === 0 || (scope && at < scope.ids.length); at += SCOPE_CHUNK) {
     for (let from = 0; ; from += 1000) {
       let q = c.from(table).select(cols);
       if (scope) q = q.in(scope.col, scope.ids.slice(at, at + SCOPE_CHUNK));
+      if (only) q = q.eq(only.col, only.is);
       if (since) q = q.gt(since.col, since.iso);
       const { data, error, status } = await q.order(orderBy).range(from, from + 999);
       if (error) throw toError(error, status);

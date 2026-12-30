@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TOGETHER_STEPS } from "./domain/togetherSteps";
 import { atLocal, isoFromMs } from "./dates";
-import { gentleDays, milestoneReached, nextMilestone, repaired, streakState, type KeptLog } from "./domain/kept";
+import { gentleDays, milestoneReached, nextMilestone, readPaused, repaired, streakState, type KeptLog } from "./domain/kept";
 
 const k = (...days: string[]): KeptLog => Object.fromEntries(days.map((d, i) => [`p${i}`, { a: "kept" as const, day: d }]));
 
@@ -74,6 +74,22 @@ describe("week boundary in Europe/Prague", () => {
   });
 });
 
+describe("a long run (WCW-261)", () => {
+  // A plan kept every week for 40 weeks, but for two in a row that somebody paused.
+  const back = (w: number, today: string) => isoFromMs(atLocal(today, "12:00") - w * 7 * 86_400_000);
+  it("is held together by its paused weeks for as long as it is counted", () => {
+    for (const age of [25, 26, 27, 40, 57]) {
+      const today = "2027-12-15", quiet = [age, age + 1], weeks = Array.from({ length: 59 }, (_, w) => w).filter((w) => !quiet.includes(w));
+      const s = streakState(k(...weeks.map((w) => back(w, today))), today, readPaused(JSON.stringify(quiet.map((w) => back(w, today))), today));
+      expect(s.weeks, `paused ${age} weeks ago`).toBe(57);
+    }
+  });
+  it("a week with a plan kept is filled, also where another plan of it moved and the run has ended since", () => {
+    const today = "2027-03-10", log = { ...k(back(7, today), back(6, today), back(3, today), back(2, today), back(1, today)), m: { a: "moved" as const, day: back(7, today) } };
+    expect(streakState(log, today, gentleDays(log, [])).marks).toEqual(["kept", "kept", "none", "none", "kept", "kept", "kept", "open"]);
+  });
+});
+
 describe("milestones 2/4/8/12", () => {
   it("fires once when crossed", () => {
     expect(milestoneReached(1, 2)).toBe(2);
@@ -81,6 +97,10 @@ describe("milestones 2/4/8/12", () => {
     expect(milestoneReached(4, 4)).toBeNull();
     expect(milestoneReached(5, 6)).toBeNull();
     expect(milestoneReached(11, 12)).toBe(12);
+  });
+  it("is the number the run stands at: one that was jumped over, because a gap closed, isn't named", () => {
+    expect(milestoneReached(0, 7)).toBeNull();
+    expect(milestoneReached(0, 8)).toBe(8);
   });
   it("names the next one", () => {
     expect(nextMilestone(0)).toBe(2);

@@ -374,7 +374,7 @@ class FakeDb {
     if (says(q.payload, "me")) return { data: null, error: { code: "22P02", message: 'invalid input syntax for type uuid: "me"' }, status: 400 };
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
-    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : true));
+    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : op === "gt" ? r[col] === undefined || String(r[col]) > String(v) : true));
     const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id ?? r.ask_id}|${r.member_id}` : (r.space_id as string));
     const t = this.rows(q.table);
     switch (q.action) {
@@ -434,7 +434,7 @@ class Query {
   is(col: string, v: unknown) { this.filters.push(["is", col, v]); return this; }
   in(col: string, v: unknown) { this.filters.push(["in", col, v]); return this; }
   not(col: string, op: string, v: string) { if (op === "in") this.filters.push(["notin", col, v.slice(1, -1).split(",")]); return this; }
-  gt() { return this; }
+  gt(col: string, v: unknown) { this.filters.push(["gt", col, v]); return this; }
   order() { return this; }
   range() { return this; }
   maybeSingle() { this.one = true; return this; }
@@ -2498,6 +2498,60 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     await sync.syncNow();
     expect(store.saveFailedNow()).toBe(false);
+  });
+
+  it("the line about a tick is up before the tick itself: whoever reads the item then has the line too (WCW-261)", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false }];
+    await boot(linked());
+    db.calls.length = 0;
+    store.actions.toggleTask(T1);
+    await vi.advanceTimersByTimeAsync(1000);
+    const up = db.calls.filter((c) => c.action !== "select" && ["tasks", "list_activity"].includes(c.table)).map((c) => c.table);
+    expect(up).toEqual(["list_activity", "tasks"]);
+  });
+
+  it("what was said about plans comes down for longer than the rest of the history, once each (WCW-261)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TOGETHER_SCORE", "beta");
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const line = (n: number, list: string, action: string, days: number) => ({ id: `00000000-0000-0000-0000-0000000000a${n}`, space_id: S, list, item_id: N1, title: "Plan", action, member_id: MY, at: ago(days) });
+    await boot(linked());
+    db.tables.list_activity = [line(1, "plans", "kept", 100), line(2, "plans", "missed", 2), line(3, "tasks", "done", 2), line(4, "tasks", "done", 100)];
+    await sync.syncNow();
+    expect(store.getState().activity.map((a) => [a.action, a.id.slice(-1)]).sort()).toEqual([["done", "3"], ["kept", "1"], ["missed", "2"]]);
+    vi.unstubAllEnvs();
+  });
+
+  it("an answer about a plan waits here until the account takes it, a line about a list doesn't (WCW-261)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TOGETHER_SCORE", "beta");
+    const E = "00000000-0000-0000-0000-0000000000e7", ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: ago(3), ends_at: ago(1), all_day: false, created_at: ago(90) }];
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false }];
+    Object.assign(db.rows("spaces")[0], { kind: "couple" });
+    await boot(linked());
+    db.hook = (c) => (c.table === "list_activity" && c.action !== "select" ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+    store.actions.toggleTask(T1);
+    store.actions.sayPlan(E, "kept");
+    await vi.advanceTimersByTimeAsync(3000);
+    const waits = () => (JSON.parse(storage.get("wcw-outbox-held-v1") ?? "[]") as { kind: string }[]).map((o) => o.kind);
+    expect(waits()).toEqual(["activity"]);
+    db.hook = null;
+    await sync.syncNow();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(db.rows("list_activity").map((r) => r.action)).toEqual(["kept"]);
+    expect(waits()).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+
+  it("signed out: what this phone noted about my plans waits for me, and nobody else gets it (WCW-261)", async () => {
+    await boot(linked());
+    storage.set("wcw-kept", JSON.stringify({ [N1]: { a: "kept", day: "2026-12-10" } }));
+    await sync.onSession(null);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession({ user: { id: "00000000-0000-0000-0000-0000000000ee" } } as never);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession(null);
+    await sync.onSession(session);
+    expect(JSON.parse(storage.get("wcw-kept")!)).toEqual({ [N1]: { a: "kept", day: "2026-12-10" } });
   });
 
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {
