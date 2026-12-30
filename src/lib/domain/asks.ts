@@ -77,12 +77,29 @@ const firstAsk = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind =
 /** Other times offered for a plan, newest first. */
 export const offers = (s: AskState, eventId: string) => s.asks.filter((a) => a.kind === "event" && a.items[0] === eventId && !!a.start && !!a.end).sort((a, b) => b.at - a.at);
 const isAt = (e: EventLike, a: Ask) => a.start === e.start && a.end === e.end;
-/** An offer the plan's maker still has to answer. */
-export function openOffer(s: AskState, e: EventLike, now: number): Ask | undefined {
-  const last = offers(s, e.id)[0];
-  if (!last || isAt(e, last) || last.start! <= now || Object.values(last.answers ?? {}).some((x) => x === "no" || x === "change")) return undefined;
-  return last;
+/** Offered, and still a time the plan could move to: each person's newest, not yet the plan's own. */
+const standing = (s: AskState, e: EventLike, now: number) => offers(s, e.id).filter((o, i, all) => all.findIndex((x) => x.by === o.by) === i && !isAt(e, o) && o.start! > now && now - o.at <= ASK_DAYS * DAY);
+/** Offers the plan's maker still has to answer, newest first. Whatever they said closes one: a yes moved the plan there. */
+export const openOffers = (s: AskState, e: EventLike, now: number): Ask[] => {
+  // One of them was taken: everybody is being asked afresh, so a time offered before it isn't a question any more.
+  const settled = Math.max(0, ...offers(s, e.id).filter((o) => Object.values(o.answers ?? {}).some((a) => a !== "no")).map((o) => o.at));
+  return standing(s, e, now).filter((o) => o.at > settled && !Object.keys(o.answers ?? {}).length);
+};
+/**
+ * Plans with who offered the very time they have now among those going: the offer was that person's own yes. So who's in and
+ * who shares the cost agree on every phone. Mine is left out, only my own phone writes my answers down (`takenOffers`).
+ */
+export function withTaken<E extends EventLike>(events: readonly E[], asks: readonly Ask[]): E[] {
+  return events.map((e) => {
+    const by = asks.filter((a) => a.kind === "event" && a.items[0] === e.id && a.by !== ME && !!a.start && isAt(e, a) && !e.rsvp?.[a.by]).map((a) => a.by);
+    return by.length ? { ...e, rsvp: { ...e.rsvp, ...Object.fromEntries(by.map((id) => [id, "going" as const])) } } : e;
+  });
 }
+/** Times I offered that became the plan's: I'm in, I said so when I offered it. Only my own phone may write that down. */
+export const takenOffers = (s: AskState, now: number): Ask[] => s.asks.filter((a) => {
+  const e = a.start && a.by === ME ? byId(s.events, a.items[0]) : undefined;
+  return !!e && isAt(e, a) && e.end > now && !e.rsvp?.[ME];
+});
 
 /** What stands behind an ask right now, or undefined when what it was about is gone. */
 export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): AskView | undefined {
@@ -103,16 +120,16 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
       const maker = firstAsk(s, e.id)?.by;
       if (ask.start) {
         const asked = maker && maker !== ask.by && others.includes(maker) ? [maker] : others;
-        const isOpen = openOffer(s, e, now) === ask;
-        return make({ titles: [e.title], asked, said: own, over: !isOpen, when: ask.start });
+        // A no stays: whoever offered it reads it there.
+        return make({ titles: [e.title], asked, said: own, over: !standing(s, e, now).includes(ask) || Object.values(own).includes("yes"), when: ask.start });
       }
-      const open = openOffer(s, e, now), said: Record<string, Said> = {};
+      const open = new Set(openOffers(s, e, now).map((o) => o.by)), said: Record<string, Said> = {};
       for (const id of others) {
         const a = e.rsvp?.[id];
         if (a) said[id] = a === "going" ? "yes" : a;
         // The time they offered is the plan's time now: that was their yes.
         else if (offers(s, e.id).some((o) => o.by === id && isAt(e, o))) said[id] = "yes";
-        else if (open?.by === id) said[id] = "change";
+        else if (open.has(id)) said[id] = "change";
       }
       return make({ titles: [e.title], asked: others, said, over: old || e.end <= now, when: e.start });
     }
@@ -126,7 +143,8 @@ export function viewOf(s: AskState, ask: Ask, now: number, canJoin: boolean): As
     case "shopping": {
       const items = ask.items.map((id) => here(byId(s.shopping, id))).filter((x): x is ShopLike => !!x);
       if (!items.length) return undefined;
-      return make({ titles: items.map((x) => (x.qty ? `${x.qty} ${x.title}` : x.title)), asked: others, said: own, over: old || items.every((x) => x.done), settled: Object.values(own).includes("yes") });
+      const left = items.filter((x) => !x.done);
+      return make({ titles: (left.length ? left : items).map((x) => (x.qty ? `${x.qty} ${x.title}` : x.title)), asked: others, said: own, over: old || items.every((x) => x.done), settled: Object.values(own).includes("yes") });
     }
     case "poll": {
       const p = here(byId(s.polls, ask.items[0]));
@@ -158,9 +176,13 @@ export function waitingForMe(s: AskState, now: number, canJoin: boolean): AskVie
     .filter((v) => { const k = v.ask.kind + v.ask.items.join(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
-/** What I asked and is still open or was answered in the last two days, the newest first. */
-export function askedByMe(s: AskState, now: number, canJoin: boolean): AskView[] {
-  return views(s, now, canJoin).filter((v) => v.ask.by === ME && !v.over && v.asked.length > 0 && (v.waiting.length > 0 || now - v.ask.at < 2 * DAY)).sort((a, b) => b.ask.at - a.ask.at);
+/**
+ * What I asked and is still open, or was answered and I have known it for less than two days; what is newest to me first.
+ * `seenAt`: since when this phone has shown these answers. Undefined: they are new.
+ */
+export function askedByMe(s: AskState, now: number, canJoin: boolean, seenAt: (v: AskView) => number | undefined = () => undefined): AskView[] {
+  const news = (v: AskView) => (Object.keys(v.said).length ? Math.max(v.ask.at, seenAt(v) ?? now) : v.ask.at);
+  return views(s, now, canJoin).filter((v) => v.ask.by === ME && !v.over && v.asked.length > 0 && (v.waiting.length > 0 || now - news(v) < 2 * DAY)).sort((a, b) => news(b) - news(a));
 }
 
 /** Sets one person's answer, or takes it back. */

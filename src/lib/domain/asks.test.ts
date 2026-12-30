@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answered, askedByMe, openOffer, viewOf, waitingForMe, type Ask, type AskState } from "./asks";
+import { answered, askedByMe, openOffers, takenOffers, viewOf, waitingForMe, withTaken, type Ask, type AskState } from "./asks";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z"), H = 3_600_000, DAY = 24 * H;
 const HOME = "home", ALEX = "me", TOM = "tom", KAI = "kai";
@@ -9,7 +9,7 @@ const state = (over: Partial<AskState> = {}): AskState => ({
   events: [], tasks: [], shopping: [], polls: [], expenses: [], asks: [], ...over,
 });
 const ask = (over: Partial<Ask> = {}): Ask => ({ id: "a1", spaceId: HOME, kind: "event", items: ["e1"], by: TOM, at: NOW - H, ...over });
-const pizza = (over = {}) => ({ id: "e1", spaceId: HOME, title: "Pizza", start: NOW + DAY, end: NOW + DAY + 2 * H, allDay: false, ...over });
+const pizza = (over: Partial<AskState["events"][number]> = {}): AskState["events"][number] => ({ id: "e1", spaceId: HOME, title: "Pizza", start: NOW + DAY, end: NOW + DAY + 2 * H, allDay: false, ...over });
 const waiting = (s: AskState) => waitingForMe(s, NOW, true).map((v) => v.ask.id);
 
 describe("what others asked me (WCW-259)", () => {
@@ -60,6 +60,11 @@ describe("what others asked me (WCW-259)", () => {
     expect(waiting(s(KAI))).toEqual([]);
   });
 
+  it("what is bought already isn't asked about", () => {
+    const item = (id: string, title: string, done: boolean) => ({ id, spaceId: HOME, title, done });
+    expect(waitingForMe(state({ shopping: [item("s1", "Milk", true), item("s2", "Bread", false)], asks: [ask({ kind: "shopping", items: ["s1", "s2"] })] }), NOW, true)[0].titles).toEqual(["Bread"]);
+  });
+
   it("a private to-do is never asked about", () => {
     expect(waiting(state({ tasks: [{ id: "t1", spaceId: HOME, title: "Gift", done: false, private: true }], asks: [ask({ kind: "task", items: ["t1"] })] }))).toEqual([]);
   });
@@ -95,7 +100,7 @@ describe("another time for a plan", () => {
 
   it("taken: the plan is at that time, and whoever offered it is in", () => {
     const moved = { ...s, events: [pizza({ start: theirs.start, end: theirs.end, rsvp: { me: "going" } })] };
-    expect(openOffer(moved, moved.events[0], NOW)).toBeUndefined();
+    expect(openOffers(moved, moved.events[0], NOW)).toEqual([]);
     expect(waiting(moved)).toEqual([]);
     expect(askedByMe(moved, NOW, true)[0].said).toEqual({ [TOM]: "yes" });
   });
@@ -106,8 +111,79 @@ describe("another time for a plan", () => {
     expect(askedByMe(refused, NOW, true)[0].waiting).toEqual([TOM]);
   });
 
-  it("a time that has passed is no offer any more", () => {
-    expect(openOffer(s, s.events[0], theirs.start! + 1)).toBeUndefined();
+  it("a time that has passed is no offer any more, and neither is one nobody answered for two weeks", () => {
+    expect(openOffers(s, s.events[0], theirs.start! + 1)).toEqual([]);
+    const far = { ...theirs, start: NOW + 40 * DAY, end: NOW + 40 * DAY + 2 * H };
+    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 13 * DAY)).toHaveLength(1);
+    expect(openOffers({ ...s, asks: [mine, far] }, s.events[0], NOW + 15 * DAY)).toEqual([]);
+  });
+
+  it("taken, and then the plan moves once more: that offer is answered, the new time is the question", () => {
+    const later = { ...s, asks: [mine, answered(theirs, ALEX, "yes")], events: [pizza({ start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H, rsvp: { me: "going" } })] };
+    expect(waiting(later)).toEqual([]);
+    expect(askedByMe(later, NOW, true)[0]).toMatchObject({ waiting: [TOM], said: {} });
+  });
+
+  it("two people offer a time each: one question after the other", () => {
+    const three = [{ id: HOME, kind: "household", members: [someone(ALEX, "Alex"), someone(TOM, "Tom"), someone(KAI, "Kai")] }];
+    const kais = ask({ id: "kais", by: KAI, at: NOW, start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H });
+    const both = { ...s, spaces: three, asks: [mine, theirs, kais] };
+    expect(waiting(both)).toHaveLength(1);
+    const after = { ...both, asks: [mine, theirs, answered(kais, ALEX, "no")] };
+    expect(waiting(after)).toEqual(["offer"]);
+    expect(askedByMe(both, NOW, true)[0].said).toEqual({ [TOM]: "change", [KAI]: "change" });
+  });
+
+  it("a time offered before the one that was taken isn't a question any more, one offered after it is", () => {
+    const taken = answered(theirs, ALEX, "yes"), at = { start: theirs.start, end: theirs.end }, third = { start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H };
+    const kais = (when: number) => ask({ id: "kais", by: KAI, at: when, ...third });
+    const e = pizza({ ...at, rsvp: { me: "going" } });
+    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at - 1)] }, e, NOW)).toEqual([]);
+    expect(openOffers({ ...s, asks: [mine, taken, kais(theirs.at + 1)] }, e, NOW).map((a) => a.id)).toEqual(["kais"]);
+  });
+
+  it("who offered the time the plan has now is going, on every phone; my own answer only my phone writes down", () => {
+    const e = pizza({ start: theirs.start, end: theirs.end, rsvp: { me: "going" } });
+    expect(withTaken([e], [mine, theirs])[0].rsvp).toEqual({ me: "going", [TOM]: "going" });
+    expect(withTaken([{ ...e, rsvp: { [TOM]: "no" } }], [mine, theirs])[0].rsvp).toEqual({ [TOM]: "no" });
+    expect(withTaken([e], [{ ...theirs, by: ALEX }])[0]).toBe(e);
+    expect(withTaken([pizza()], [mine, theirs])[0].rsvp).toBeUndefined();
+  });
+
+  it("somebody's newer time stands in for their older one", () => {
+    const newer = { ...theirs, id: "newer", at: NOW, start: NOW + 3 * DAY, end: NOW + 3 * DAY + 2 * H };
+    expect(openOffers({ ...s, asks: [mine, theirs, newer] }, s.events[0], NOW).map((a) => a.id)).toEqual(["newer"]);
+  });
+
+  it("mine was refused: I can see that", () => {
+    const own = { ...theirs, by: ALEX }, his = { ...mine, by: TOM }, said = { ...s, asks: [his, { ...own, answers: { [TOM]: "no" as const } }] };
+    expect(askedByMe(said, NOW, true)).toMatchObject([{ ask: { id: "offer" }, said: { [TOM]: "no" }, waiting: [] }]);
+  });
+});
+
+describe("what I asked, once it was answered", () => {
+  const s = state({ events: [pizza({ start: NOW + 9 * DAY, end: NOW + 9 * DAY + 2 * H, rsvp: { [TOM]: "going" } })], asks: [ask({ by: ALEX, at: NOW - 5 * DAY })] });
+  it("shows an answer that came after days, for two days from when I first see it", () => {
+    expect(askedByMe(s, NOW, true)).toHaveLength(1);
+    expect(askedByMe(s, NOW, true, () => NOW - DAY)).toHaveLength(1);
+    expect(askedByMe(s, NOW, true, () => NOW - 3 * DAY)).toEqual([]);
+  });
+  it("puts the new answer first", () => {
+    const more = { ...s, tasks: [{ id: "t1", spaceId: HOME, title: "Bins", done: false }], asks: [...s.asks, ask({ id: "a2", by: ALEX, kind: "task", items: ["t1"], at: NOW - DAY })] };
+    expect(askedByMe(more, NOW, true).map((v) => v.ask.id)).toEqual(["a1", "a2"]);
+  });
+});
+
+describe("my offer was taken", () => {
+  const offer = ask({ id: "offer", by: ALEX, start: NOW + 2 * DAY, end: NOW + 2 * DAY + 2 * H, answers: { [TOM]: "yes" } });
+  const at = (over = {}) => state({ events: [pizza({ start: offer.start, end: offer.end, rsvp: { [TOM]: "going" }, ...over })], asks: [ask({ id: "first" }), offer] });
+  it("then I'm in, without being asked again", () => {
+    expect(takenOffers(at(), NOW).map((a) => a.id)).toEqual(["offer"]);
+    expect(waiting(at())).toEqual([]);
+  });
+  it("unless I answered since, or the plan is somewhere else by now", () => {
+    expect(takenOffers(at({ rsvp: { me: "no" } }), NOW)).toEqual([]);
+    expect(takenOffers(at({ start: NOW + 5 * DAY, end: NOW + 5 * DAY + H }), NOW)).toEqual([]);
   });
 });
 

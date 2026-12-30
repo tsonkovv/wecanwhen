@@ -3,11 +3,12 @@
  * such an answer lives already (a plan's "who's in", a poll's vote, whose task it is), and only the rest on the ask. Each
  * gives its own Undo. Everybody answers for themselves alone (WCW-256).
  */
-import type { AskView } from "./domain/asks";
+import { withTaken, type AskView } from "./domain/asks";
+import { fold } from "./domain/dayWords";
 import { splitByWeights } from "./domain/money";
 import { clean } from "./domain/taskDetails";
 import { changePlan } from "./savePlan";
-import { actions, getState, ME, parseQty, type State, type Task } from "./store";
+import { actions, getState, ME, parseQty, type Expense, type State, type Task } from "./store";
 
 export interface Answered {
   undo: () => void;
@@ -35,9 +36,11 @@ export function sayYes(s: State, v: AskView, option?: string): Answered {
       const e = find(s.events, id);
       if (!e) return GONE;
       if (!v.ask.start || !v.ask.end) return answerPlan(id, e.rsvp?.[ME], "going");
-      changePlan(e, { ...e, allDay: false, start: v.ask.start, end: v.ask.end });
+      changePlan(e, { ...e, start: v.ask.start, end: v.ask.end });
       // The same answer twice takes it back, and mine may have come along with the plan.
       if (find(getState().events, id)?.rsvp?.[ME] !== "going") actions.answerEvent(id, "going");
+      const at = find(getState().events, id), [all] = at ? withTaken([at], [v.ask]) : [];
+      if (all && all !== at) actions.put("events", all);
       return { undo: both(() => actions.put("events", e), mark(v, "yes")) };
     }
     case "task": {
@@ -87,7 +90,7 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
       return { undo: () => actions.unask(offer) };
     }
     // It is my plan, so my other time is where it goes; the others are asked again.
-    changePlan(e, { ...e, allDay: false, start: to.start, end: to.end });
+    changePlan(e, { ...e, start: to.start, end: to.end });
     return { undo: both(() => actions.put("events", e), mark(v, "change")) };
   }
   if (v.ask.kind === "task" && "day" in to) {
@@ -98,19 +101,23 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
     return { undo: both(actions.editTask(id, { ...details, title: t.title, due: to.day, assignee: ME }), mark(v, "change")) };
   }
   if (v.ask.kind === "shopping" && "items" in to) {
-    const was = v.ask.items.map((x) => find(s.shopping, x)).filter((x) => x !== undefined);
+    // What is in the basket already isn't up for a change.
+    const was = v.ask.items.map((x) => find(s.shopping, x)).filter((x) => x !== undefined).filter((x) => !x.done);
     const lines = to.items.split(/\n|,/).map((x) => x.trim()).filter(Boolean);
     if (!was.length || !lines.length) return GONE;
-    const undos: (() => void)[] = [];
-    was.forEach((x, i) => {
-      if (i >= lines.length) { actions.deleteShopping(x.id); undos.push(() => actions.restore("shopping", x)); return; }
-      const { title, qty } = parseQty(lines[i]);
-      if (title === x.title && (qty ?? "") === (x.qty ?? "")) return;
+    // The one with that name first, wherever it stands; what is left over is the same thing written differently.
+    const left = [...was], same = lines.map((x) => { const at = left.findIndex((y) => fold(y.title) === fold(parseQty(x).title)); return at < 0 ? undefined : left.splice(at, 1)[0]; });
+    const fresh: string[] = [], undos: (() => void)[] = [];
+    lines.forEach((line, i) => {
+      const x = same[i] ?? left.shift(), { title, qty } = parseQty(line);
+      if (!x) { fresh.push(line); return; }
+      if (fold(title) === fold(x.title) && (qty ?? "") === (x.qty ?? "")) return;
       const next = { ...x, title, qty };
       if (!qty) delete next.qty;
       undos.push(actions.editShopping(next));
     });
-    if (lines.length > was.length) { const added = actions.addShopping(spaceId, lines.slice(was.length)); undos.push(() => actions.unaddShopping(added)); }
+    for (const x of left) { actions.deleteShopping(x.id); undos.push(() => actions.restore("shopping", x)); }
+    if (fresh.length) { const added = actions.addShopping(spaceId, fresh); undos.push(() => actions.unaddShopping(added)); }
     return { undo: both(...undos, mark(v, "change")) };
   }
   if (v.ask.kind === "poll" && "answer" in to) {
@@ -126,13 +133,23 @@ export function sayChange(s: State, v: AskView, to: Change): Answered {
     const { id: _id, thanks: _thanks, ...rest } = c;
     void _id; void _thanks;
     const shares = splitByWeights(to.minor, c.shares.map((x) => ({ memberId: x.memberId, weight: x.amountMinor })));
-    // A corrected cost is a new one (the old one stays as it was written), so whoever added it is asked about this one.
-    const next = actions.replaceExpense(id, { ...rest, totalMinor: to.minor, shares });
-    if (!next) return GONE;
-    const ask = actions.ask({ spaceId, kind: "expense", items: [next] });
-    return { undo: () => { actions.unask(ask); actions.replaceExpense(next, c); } };
+    return correctCost(id, { ...rest, totalMinor: to.minor, shares }) ?? GONE;
   }
   return GONE;
+}
+
+/**
+ * A corrected cost is a new one (the old one stays as it was written). Was somebody asked about it, they are asked about
+ * this one, by whoever put it right. Undefined: it is gone.
+ */
+export function correctCost(id: string, next: Omit<Expense, "id"> & { id?: string }): { id: string; undo: () => void } | undefined {
+  const { asks, expenses } = getState(), was = find(expenses, id), about = asks.filter((a) => a.kind === "expense" && a.items[0] === id);
+  const to = actions.replaceExpense(id, next);
+  if (!was || !to) return undefined;
+  const mine = about.some((a) => a.by === ME), again = (item: string) => actions.ask({ spaceId: was.spaceId, kind: "expense", items: [item] });
+  for (const a of about) actions.unask(a.id);
+  const ask = about.length ? again(to) : undefined;
+  return { id: to, undo: () => { if (ask) actions.unask(ask); if (actions.replaceExpense(to, was) && mine) again(id); } };
 }
 
 function answerPlan(id: string, was: "going" | "maybe" | "no" | undefined, a: "going" | "no"): Answered {

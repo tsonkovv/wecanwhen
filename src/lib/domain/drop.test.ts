@@ -206,6 +206,35 @@ describe("Drop it in: ways of saying it that went wrong once", () => {
     const d = on(line, "en");
     expect([d.kind, d.title, d.from, d.to]).toEqual(["event", title, from, to]);
   });
+  it("a day of a birthday without its dot is still a day, and a present is something to buy", () => {
+    for (const [line, lang, title] of [["mum birthday 12", "en", "Mum birthday"], ["narozeniny mámy 12", "cs", "Narozeniny mámy"], ["urodziny mamy 12", "pl", "Urodziny mamy"]]) expect(on(line, lang)).toMatchObject({ kind: "event", title, date: "2027-02-12", allDay: true });
+    expect(on("birthday present for mum", "en")).toMatchObject({ kind: "shopping", items: ["Birthday present for mum"] });
+    expect(on("Sam 40th birthday 20 feb", "en")).toMatchObject({ kind: "event", date: "2027-02-20" });
+  });
+  it("another type can still have what this one took out", () => {
+    expect(on("pay rent 4500", "en").plain).toMatchObject({ title: "Pay rent 4500" });
+    expect(on("cinema Fri or Sat?", "en").plain).toMatchObject({ title: "Cinema", date: "2027-01-15" });
+    expect(on("dinner Fri 7pm pizza or sushi?", "en")).toMatchObject({ kind: "poll", title: "Dinner", dayOut: true, date: "2027-01-15", from: "19:00", plain: { date: "2027-01-15", from: "19:00" } });
+    expect(on("sushi or thai tonight?", "en").dayOut).toBeUndefined();
+    expect(on("milk", "en").plain).toBeUndefined();
+  });
+  it.each([["elektřina do 15.", "cs", "2027-01-15", "Elektřina"], ["nájem do 1.", "cs", "2027-02-01", "Nájem"], ["prąd do 15.", "pl", "2027-01-15", "Prąd"], ["czynsz do piątku", "pl", "2027-01-15", "Czynsz"], ["rent by friday", "en", "2027-01-15", "Rent"]])(
+    "%s: a bill and its last day is something to pay", (line, lang, date, title) => expect(on(line, lang)).toMatchObject({ kind: "task", date, title }));
+  it("a trip until a day stays a trip", () => expect(on("dovolená do pátku", "cs").kind).toBe("event"));
+  it("who brings it", () => {
+    expect(on("přineseš chleba?", "cs")).toMatchObject({ kind: "shopping", items: ["Chleba"] });
+    expect(on("przyniesiesz mleko?", "pl")).toMatchObject({ kind: "shopping", items: ["Mleko"] });
+    expect(on("can you bring wine?", "en")).toMatchObject({ kind: "shopping", items: ["Wine"] });
+  });
+  it("24-26th: days, with one ending for both", () => {
+    expect(on("parents coming over 24-26th", "en")).toMatchObject({ kind: "event", date: "2027-01-24", until: "2027-01-26" });
+    expect(on("parents coming over 24-26th", "en").amount).toBeUndefined();
+  });
+  it("a birthday nobody gave a day says so", () => {
+    expect(on("mum birthday", "en")).toMatchObject({ kind: "event", needsDay: true });
+    expect(on("mum birthday 12th", "en").needsDay).toBeUndefined();
+    expect(on("birthday party", "en").needsDay).toBeUndefined();
+  });
   it("a job with a small number at the end isn't a cost, and running low is a list", () => {
     expect(on("pick up kids 3", "en").kind).toBe("task");
     expect(on("running low on dog food", "en")).toMatchObject({ kind: "shopping", items: ["Dog food"] });

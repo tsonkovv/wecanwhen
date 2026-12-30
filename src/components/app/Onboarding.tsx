@@ -42,6 +42,7 @@ import { isStandalone } from "@/lib/installPrompt";
 import { paintsShifts, SetupPreview, WeekStep, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
 import { activeLang, msg, tr, trNode } from "@/lib/i18n";
 import { visitorCurrency } from "@/lib/billing";
+import { startCurrency } from "@/lib/startCurrency";
 import { intentPrice, useFounding, useIntent } from "@/lib/planIntent";
 import { planHeadline } from "./CheckoutSummary";
 import { countStep } from "@/lib/togetherCount";
@@ -357,7 +358,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   const askName = knownName === undefined;
   // One currency rule everywhere (WCW-D97): Kč for Czech, € in the EU, $ elsewhere.
   // A new person's money starts in it (they can switch in You); it was € for everyone.
-  const [currency] = useState(() => visitorCurrency(activeLang()));
+  const [currency] = useState(() => startCurrency(activeLang()));
   // Steps: 0 You (device) / Email (account), 1 Code (account only), 2 Work, 3 Week, 4 People.
   const first = askName ? 0 : 2;
   const [step, setStep] = useState(first);

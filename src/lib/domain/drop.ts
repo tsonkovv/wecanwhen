@@ -43,7 +43,14 @@ export type Drop = {
   yesNo?: boolean;
   /** Last day, when the line gave a first and a last one ("19-21 Feb"). */
   until?: string;
+  /** A birthday nobody gave a day: today would be wrong for sure. */
+  needsDay?: boolean;
+  /** A question about one evening: the day (and hour) was taken out of its name. */
+  dayOut?: boolean;
+  /** A question or a cost: name, day and hours before this type left something out. */
+  plain?: Plain;
 };
+type Plain = Partial<Pick<Drop, "title" | "date" | "within" | "from" | "to" | "usual" | "allDay" | "repeat" | "until">>;
 
 export type DropContext = {
   today: string;
@@ -106,8 +113,9 @@ const asClock = (s: string) => s.replace(EN_CLOCK, (all, how: string, n: string)
   return `${to ? (h === 1 ? 12 : h - 1) : h}:${to ? "45" : /^half/i.test(how) ? "30" : "15"}`.padStart(all.length);
 });
 const DAY_PART = /(?<![\p{L}\d])((?:(?:on|this|next)\s+)?(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tmrw|tmr))\s+(?:in the\s+)?(morning|afternoon|evening|night|eve)(?![\p{L}\d])/u;
+const UNTIL_END = /(?<![\p{L}\d])(?:by|until|till|do|до)\s+$/u, UNTIL_START = /^(?:by|until|till|do|до)\s/u;
 const MONTH_FIRST = new RegExp(String.raw`(?<![\p{L}\d])(${MONTH_NAME})\s+(\d{1,2})${NTH}${TO}(\d{1,2})${NTH}(?![\p{L}\d:.])`, "u");
-const NO_MONTH = new RegExp(String.raw`(?<![\p{L}\d.,:])(?:from\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)${TO}(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?!\s?(?:${MONTH_NAME})(?![\p{L}\d]))(?![\p{L}\d])`, "u");
+const NO_MONTH = new RegExp(String.raw`(?<![\p{L}\d.,:])(?:from\s+)?(?:the\s+)?(\d{1,2})${NTH}${TO}(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?!\s?(?:${MONTH_NAME})(?![\p{L}\d]))(?![\p{L}\d])`, "u");
 const TWO_DAYS = new RegExp(String.raw`(?<![\p{L}\d])(?:(?:${FROM})\s+)?(\p{L}{2,12})${TO}(\p{L}{2,12})(?![\p{L}\d])`, "gu");
 function firstLast(f: string, today: string): { start: number; end: number; date: string; until: string; /** Could be hours too: "15-17.10". */ maybeHours: boolean } | undefined {
   // "march 3-7", "24th-26th": the month first, or none at all.
@@ -144,7 +152,9 @@ function readAll(typed: string, ctx: DropContext, langs: WordLang[]): Read {
     return { ...more, date, until, within: undefined, dayGuessed: undefined, spans: [...more.spans, { kind: "day" as const, start, end }].sort((x, y) => x.start - y.start) };
   };
   const two = firstLast(f, ctx.today);
-  if (two && !(two.maybeHours && readWhen(blank(two.start, two.end), { today: ctx.today, langs }).date)) return between(two.start, two.end, two.date, two.until);
+  // "basen pon 16-17.10": Monday, so those are hours. "weekend na działce 15-17.01": the weekend is one of those days.
+  const besides = two?.maybeHours ? readWhen(blank(two.start, two.end), { today: ctx.today, langs }).date : undefined;
+  if (two && !(besides && (besides < two.date || besides > two.until))) return between(two.start, two.end, two.date, two.until);
   // "sb-nd", "Fri–Sun", "od pátku do neděle", "pátek až neděle": two days are the first and the last one.
   const dayOf = (w: string) => readWhen(cap(w), { today: ctx.today, langs }).date ?? parseQuickPlan(cap(w), ctx.today).date;
   for (const pair of f.matchAll(TWO_DAYS)) {
@@ -261,7 +271,7 @@ function usualFor(f: string, part: Part | undefined): Drop["usual"] {
 }
 
 /** "pizza or sushi", "cinema Fri or Sat?", "wtorek czy środa": the answers and what they are for. */
-function answersIn(line: string, ctx: DropContext, langs: WordLang[]): { title: string; answers: DropAnswer[]; date?: string } | undefined {
+function answersIn(line: string, ctx: DropContext, langs: WordLang[]): { title: string; answers: DropAnswer[]; date?: string; from?: string } | undefined {
   const f = fold(line);
   // A Polish question may begin with "czy": that one asks, the next one chooses.
   const from = /^\s*(?:czy|чи|или)\s/u.exec(f)?.[0].length ?? 0;
@@ -326,7 +336,7 @@ function answersIn(line: string, ctx: DropContext, langs: WordLang[]): { title: 
     lead = cut.slice(0, skip).join(" ");
     labels[0] = cut.slice(skip).join(" ");
   }
-  return { title: lead ? tidy(lead) : "", answers: labels.map((l) => ({ label: cap(l) })), date: read.find((r) => r.date)?.date };
+  return { title: lead ? tidy(lead) : "", answers: labels.map((l) => ({ label: cap(l) })), date: read.find((r) => r.date)?.date, from: read.find((r) => r.from)?.from };
 }
 
 /** The languages this line may be in, the app's first. A letter only one of them has settles it. */
@@ -358,12 +368,17 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   const by = /(?<![\p{L}\d])(?:do|до)\s+(?:[1-9]|[12]\d|3[01])(?=\s*[?!]?$)/u.exec(fold(line));
   if (by && !/(?<![\p{L}\d])(?:od|z|від|от|з)\s+\d/u.test(fold(line).slice(0, by.index)) && line.slice(0, by.index).trim().split(/\s+/).some((w) => { const x = fold(w); return DO(x) || COST(x) || PAID.test(x) || isInfinitive(w, !langs.some((l) => l !== "en")); }))
     line = `${line.slice(0, by.index + by[0].length)}.${line.slice(by.index + by[0].length)}`;
+  // "mum birthday 12": the day, without what makes it one.
+  const born = BIRTHDAY.test(fold(line)) ? /(?<![\p{L}\d.:])([1-9]|[12]\d|3[01])(?=\s*[?!]?$)/u.exec(line) : null;
+  if (born && born.index > 0 && !readAll(line, ctx, langs).date) line = `${line.slice(0, born.index)}${langs[0] === "en" ? `${born[1]}th` : `${born[1]}.`}${line.slice(born.index + born[0].length)}`;
   const f = fold(line);
   const asks = /\?\s*$/.test(line);
   const read = readAll(line, ctx, langs);
   const base = { date: read.date, within: read.within, from: read.from, to: read.to, allDay: read.allDay, repeat: read.repeat, until: read.until };
+  const usual = read.from || read.allDay ? undefined : usualFor(f, read.part), whole: Plain = { title: cap(read.title), usual, ...base };
   const out = (kind: DropKind, sure: boolean, more: Partial<Drop> = {}): Drop => {
-    const d = { kind, sure, title: cap(read.title), usual: read.from || read.allDay ? undefined : usualFor(f, read.part), ...base, ...more };
+    // A cost has no hour and a question no day of its own: what they leave out is kept for whoever taps another type.
+    const d = { kind, sure, title: cap(read.title), usual, ...(kind === "poll" || kind === "expense" ? { plain: { ...whole } } : {}), ...base, ...more };
     return Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)) as Drop;
   };
   if (!line) return out("event", false, { title: "" });
@@ -372,7 +387,8 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   const english = !langs.some((l) => l !== "en");
   const isDo = (i: number) => rest[i] !== undefined && !GO(rest[i]) && (DO(rest[i]) || isInfinitive(restRaw[i], english));
   // "grandad 80th": nobody's 80th is a day of the month.
-  const hasEvent = rest.some((w) => EVENT(w) || /^(?:3[2-9]|[4-9]\d)(?:th|st|nd|rd|ty|tka)$/.test(w)) || BIRTHDAY.test(f);
+  const isGift = rest.some((w) => GIFT(w));
+  const hasEvent = rest.some((w) => (EVENT(w) && !(isGift && BIRTHDAY.test(w))) || /^(?:3[2-9]|[4-9]\d)(?:th|st|nd|rd|ty|tka)$/.test(w)) || (BIRTHDAY.test(f) && !isGift);
   const hasCost = rest.some((w) => COST(w));
   const isPaid = PAID.test(f);
 
@@ -392,9 +408,12 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   if (!amount || (!amount.currency && !isPaid)) {
     const choice = answersIn(line, ctx, langs);
     if (choice && choice.answers.length > 1 && !BUY.test(f)) {
-      const { title, answers, date } = choice;
-      const isDays = answers.some((a) => a.date);
-      return out("poll", true, { title: cap(isDays || title ? title : line.replace(/[?!.\s]+$/, "")), answers: answers.slice(0, 8), date: isDays ? undefined : date, from: undefined, to: undefined, within: undefined, usual: undefined });
+      const { title, answers, date, from } = choice;
+      const isDays = answers.some((a) => a.date), dayOut = !!title && !isDays && !!date && !readAll(title, ctx, langs).date;
+      if (title) whole.title = cap(title);
+      if (isDays) Object.assign(whole, { date: answers[0].date, from: answers[0].from, to: answers[0].to });
+      if (date) Object.assign(whole, { date, from });
+      return out("poll", true, { title: cap(isDays || title ? title : line.replace(/[?!.\s]+$/, "")), answers: answers.slice(0, 8), date: isDays ? undefined : date, from: dayOut ? from : undefined, dayOut: dayOut || undefined, to: undefined, within: undefined, usual: undefined });
     }
   }
 
@@ -433,6 +452,9 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
     return out("task", sure, { title: cap(give ? tidy(read.title.slice(0, give.start)) : read.title), who: give?.id, usual: undefined, within: undefined });
   };
   if (DUE.test(f) && !read.from) return asTask(true);
+  // "elektřina do 15.", "rent by friday": a bill and its last day.
+  const day = read.spans.find((s) => s.kind === "day");
+  if (hasCost && !hasEvent && day && !read.from && !read.until && (UNTIL_END.test(f.slice(0, day.start)) || UNTIL_START.test(f.slice(day.start)))) return asTask(true);
 
   /* ---- things to buy, said so ---- */
   const fetch = FETCH.exec(fold(read.title));
@@ -463,7 +485,7 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   }
 
   /* ---- birthdays ---- */
-  if (BIRTHDAY.test(f) && !isDo(0) && !rest.some((w) => GIFT(w))) return out("event", true, read.from || PARTY.test(f) ? {} : { allDay: true, usual: undefined });
+  if (BIRTHDAY.test(f) && !isDo(0) && !rest.some((w) => GIFT(w))) return out("event", true, read.from || PARTY.test(f) ? {} : { allDay: true, usual: undefined, needsDay: read.date ? undefined : true });
 
   /* ---- a job ---- */
   const leadVerb = isDo(0) || (/^\s*\p{L}+:\s/u.test(line) && isDo(1)) || (/^(?:please|pls|prosim|prosze|musim|musime|musisz|musimy|muszę|musze|nezapomenout|nezapomen|need|must|have|trzeba|treba|remember|dont|don't)$/.test(rest[0] ?? "") && (isDo(1) || isDo(2)));

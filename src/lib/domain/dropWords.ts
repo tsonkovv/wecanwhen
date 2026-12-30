@@ -108,7 +108,7 @@ export function isInfinitive(raw: string, english = false): boolean {
 }
 
 /** Fetching: of something to buy it is shopping, of anything else a job ("pick up Leo"). */
-export const FETCH = /^(?:get|grab|pick up|take|vezmi|vem|vzit|vezmes|vezmete|przynies|wez|wezmiesz|wezmiecie|вземи|вземеш|візьми|візьмеш)(?:\s+(?:on the way|cestou|po ceste|po drodze|по дорозі|по пътя))?(?:\s+(?:some|from|at|z|ze|v|ve|w|we|od|із|з|от)\s+\p{L}+)?\s+/u;
+export const FETCH = /^(?:get|grab|pick up|take|vezmi|vem|vzit|vezmes|vezmete|prines|prineses|prinesete|przynies|przyniesiesz|przyniesiecie|bring|wez|wezmiesz|wezmiecie|вземи|вземеш|візьми|візьмеш)(?:\s+(?:on the way|cestou|po ceste|po drodze|по дорозі|по пътя))?(?:\s+(?:some|from|at|z|ze|v|ve|w|we|od|із|з|от)\s+\p{L}+)?\s+/u;
 /** "Buy", "we're out of": what follows goes on the list. */
 export const BUY = /^(?:(?:please|pls|prosim|prosze)\s+)?(?:(?:we |i )?(?:need(?: to (?:buy|get))?|have no(?: more)?|no more|buy|(?:(?:nearly |almost )?out of|(?:running )?low on)|ran out of|we're out of|we're (?:running )?low on|were out of|shopping list|shopping|nakupni seznam|seznam|lista zakupow|lista|kup(?:it|te|ime)?|nakoup(?:it)?|koupit|dokoupit|dosl[oay]?|dochazi|chybi|(?:uz )?neni|(?:uz )?nemame|nie ma(?: juz)?|nie mamy(?: juz)?|(?:вже )?немає|няма|potrebujeme|potrebuju|potrebuji|nakup|kup(?:ic|cie|my)?|kupic|dokupic|koupis|koupite|kupisz|kupicie|купиш|купите|zakupy|brakuje(?: nam)?|skonczyl[oay]?(?: sie)?|potrzebujemy|potrzebuje|potrzebne|trzeba kupic|musime koupit|treba koupit|купити|купи|купить|треба купити|да купим|купете)(?: nam| jeste| jeszcze)?(?: on the way| cestou| po ceste| po drodze| по дорозі| по пътя)?)\s*[:,-]?\s+/u;
 

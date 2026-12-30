@@ -45,6 +45,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
+import { countIfAsked } from "@/lib/askCount";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
@@ -442,7 +443,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               label={o.label}
                               description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ") : undefined}
                               value={mine}
-                              onChange={(on) => { if (on !== mine) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id); } }}
+                              onChange={(on) => { if (on !== mine) { if (on) { haptic("tap"); countIfAsked("poll", p.id); } actions.toggleVote(p.id, o.id); } }}
                             />
                           )}
                           {total > 0 && <Text weight="semibold" hasTabularNumbers><RollingNumber value={String(o.votes.length)} /></Text>}

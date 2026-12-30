@@ -83,6 +83,19 @@ select pg_temp.check('sent twice it is there once', pg_temp.rows('insert into pu
 with a as (insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[task] from ids returning id) update ids set chore = (select id from a);
 select pg_temp.check('a task that is asked about is not announced twice', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'task_assigned') = '-'
   and pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = 'Pizza|Ana; Bins|Ana');
+-- who hears of no questions still hears of a task given to them
+reset role;
+insert into public.notification_prefs (user_id, whos_in) values ('00000000-0000-0000-0000-0000000000b9', false) on conflict (user_id) do update set whos_in = false;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
+create temp table quiet as with t as (insert into public.tasks (space_id, title, assignee_id) select home, 'Post', ben_m from ids returning id) select id from t;
+insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[quiet.id] from ids, quiet;
+reset role;
+select pg_temp.check('somebody without questions keeps the plain alert', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'task_assigned') like 'Post|%');
+delete from private.push_queue where subject = 'Post';
+delete from public.asks where item_ids[1] = (select id from quiet);
+delete from public.tasks where id = (select id from quiet);
+delete from public.notification_prefs where user_id = '00000000-0000-0000-0000-0000000000b9';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
 insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[secret] from ids;
 select pg_temp.check('a private task is never named', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') not like '%gift%');
 reset role;
@@ -91,9 +104,9 @@ reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
 select pg_temp.check('members see it', (select count(*) from public.asks where id = (select q from ids)) = 1);
 insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, chore, ben_m, 'yes' from ids;
-select pg_temp.check('whoever asked hears the answer', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = 'Bins|Ben says yes');
+select pg_temp.check('whoever asked hears the answer', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = 'Bins|Ben: yes');
 update public.ask_answers set answer = 'no' where ask_id = (select chore from ids);
-select pg_temp.check('only the last word goes out', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = 'Bins|Ben says no');
+select pg_temp.check('only the last word goes out', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = 'Bins|Ben: no');
 select pg_temp.fails('nobody answers for somebody else', 'insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, chore, ana_m, ''yes'' from ids');
 select pg_temp.fails('nor for a name nobody has joined as', 'insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, chore, sam_m, ''yes'' from ids');
 select pg_temp.fails('there are three answers', 'insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, q, ben_m, ''perhaps'' from ids');
@@ -103,6 +116,43 @@ with a as (insert into public.asks (space_id, item_kind, item_ids, starts_at, en
 update ids set offer = (select id from a);
 select pg_temp.check('another time reaches the one who asked', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_new') = 'Pizza|Ben');
 reset role;
+
+-- ---------------------------------------------------------------- what waits and is no longer true
+-- Quiet hours hold alerts back for a whole night. What was settled meanwhile is no news in the morning.
+select private.push_scan();
+select pg_temp.check('what is still open stays in the queue', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_new') = 'Pizza|Ben'
+  and pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = 'Bins|Ben: no');
+select pg_temp.check('an own answer or an own other time takes the question off', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = '-');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+delete from public.ask_answers where ask_id = (select chore from ids);
+reset role;
+select private.push_scan();
+select pg_temp.check('an answer taken back is not announced', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_answered') = '-');
+savepoint s1;
+update public.events set starts_at = (select starts_at from public.asks where id = ids.offer), ends_at = (select ends_at from public.asks where id = ids.offer) from ids where events.id = ids.ev;
+select private.push_scan();
+select pg_temp.check('a time the plan has already is no question', pg_temp.alerts('00000000-0000-0000-0000-0000000000a9', 'ask_new') = '-');
+rollback to savepoint s1;
+-- three people: one takes the task, the others are not asked any more; what is gone is not asked about
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a9');
+insert into public.asks (space_id, item_kind, item_ids) select home, 'task', array[task] from ids;
+reset role;
+savepoint s2;
+insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, (select id from public.asks where item_ids[1] = ids.task and id <> ids.chore), ana_m, 'change' from ids;
+select private.push_scan();
+select pg_temp.check('one person takes it: nobody else is asked', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = '-');
+rollback to savepoint s2;
+select private.push_scan();
+select pg_temp.check('until then everybody is', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = 'Bins|Ana');
+savepoint s3;
+update public.tasks set done = true where id = (select task from ids);
+select private.push_scan();
+select pg_temp.check('what is done is not asked about', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = '-');
+rollback to savepoint s3;
+delete from public.asks where item_ids[1] = (select task from ids) and id <> (select chore from ids);
+select private.push_scan();
+select pg_temp.check('nor what was taken back', pg_temp.alerts('00000000-0000-0000-0000-0000000000b9', 'ask_new') = '-');
+insert into public.ask_answers (space_id, ask_id, member_id, answer) select home, chore, ben_m, 'no' from ids;
 
 -- ---------------------------------------------------------------- strangers
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c9');

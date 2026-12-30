@@ -174,11 +174,22 @@ describe("preference centre (WCW-203)", () => {
   });
   it("says who asks and what about, and what they answered (WCW-259)", () => {
     const tz = "Europe/Prague";
-    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" })], tz)).toMatchObject({ title: "Pizza", body: "Alex asks: yes, change or no?", types: ["whos_in"] });
-    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex", at: "2026-12-19T18:00:00Z" })], tz)).toMatchObject({ title: "Pizza", body: "Alex suggests Sat 19:00" });
-    expect(compose([item({ kind: "ask_new", subject: "Milk, bread", detail: "" })], tz).body).toBe("Yes, change or no?");
-    expect(compose([item({ kind: "ask_answered", subject: "Bins", detail: "Sam says yes" })], tz)).toMatchObject({ title: "Bins", body: "Sam says yes", types: ["whos_in"] });
-    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" }), item({ kind: "ask_answered", subject: "Bins", detail: "Sam says yes" })], tz).body).toBe("Alex asks: Pizza\nSam says yes: Bins");
+    // Names, the thing itself and numbers only: it reads the same in every language.
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" })], tz)).toMatchObject({ title: "Pizza?", body: "Alex", types: ["whos_in"] });
+    expect(compose([item({ kind: "ask_new", subject: "Pizza?", detail: "Alex" })], tz).title).toBe("Pizza?");
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex", at: "2026-12-19T18:00:00Z" })], tz)).toMatchObject({ title: "Pizza?", body: "Alex · 19.12. 19:00" });
+    expect(compose([item({ kind: "ask_new", subject: "Trip", detail: "Alex", at: "2026-12-18T23:00:00Z" })], tz).body).toBe("Alex · 19.12."); // whole days
+    expect(compose([item({ kind: "ask_new", subject: "Milk, bread", detail: "" })], tz).body).toBe("Flat");
+    expect(compose([item({ kind: "ask_answered", subject: "Bins", detail: "Sam: yes" })], tz)).toMatchObject({ title: "Bins", body: "Sam: yes", types: ["whos_in"] });
+    expect(compose([item({ kind: "ask_new", subject: "Pizza", detail: "Alex" }), item({ kind: "ask_answered", subject: "Bins", detail: "Sam: yes" })], tz).body).toBe("Alex · Pizza?\nBins · Sam: yes");
+  });
+  it("questions leave the last alert of the day for a plan that begins (WCW-259)", () => {
+    const today = (sent: number, max = 5) => ctx({ day: "2026-12-15", sent, prefs: { max_per_day: max } });
+    expect(decide([item({ kind: "ask_new" })], today(3)).message).not.toBeNull();
+    expect(decide([item({ kind: "ask_new" }), item({ kind: "ask_answered" })], today(4)).dropped.map((d) => d.why)).toEqual(["capped", "capped"]);
+    expect(decide([item({ kind: "plan_soon" })], today(4)).message).not.toBeNull();
+    expect(decide([item({ kind: "ask_new" }), item({ kind: "plan_soon" })], today(4)).sent).toHaveLength(2);
+    expect(decide([item({ kind: "ask_new" })], today(0, 1)).message).not.toBeNull();
   });
   it("questions and answers are free, and go with the Who’s in switch (WCW-259)", () => {
     for (const kind of ["ask_new", "ask_answered"] as const) {

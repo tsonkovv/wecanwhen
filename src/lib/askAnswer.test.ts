@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { atLocal } from "./dates";
-import { sayChange, sayNo, sayYes } from "./askAnswer";
+import { atLocal, daysFrom, isoFromMs } from "./dates";
+import { correctCost, sayChange, sayNo, sayYes } from "./askAnswer";
 import { viewOf, waitingForMe, type Ask } from "./domain/asks";
 import { emptyState, getState, replaceState, type Space, type State } from "./store";
 
@@ -45,7 +45,7 @@ describe("one tap for an answer (WCW-259)", () => {
 
     it("yes moves the plan there, and both are in", () => {
       const was = getState(), r = sayYes(getState(), first());
-      expect(getState().events[0]).toMatchObject({ ...sat, rsvp: { me: "going" } });
+      expect(getState().events[0]).toMatchObject({ ...sat, rsvp: { me: "going", tom: "going" } });
       expect(viewOf(getState(), getState().asks[0], NOW, true)).toMatchObject({ said: { tom: "yes" }, waiting: [] });
       expect(waiting()).toEqual([]);
       andBack(r, was);
@@ -64,6 +64,19 @@ describe("one tap for an answer (WCW-259)", () => {
       expect(waiting()).toEqual([]);
       andBack(r, was);
     });
+  });
+
+  it("a plan of whole days stays one: the same number of days, from another day on", () => {
+    const trip = { id: "e1", spaceId: HOME, title: "Ski", start: atLocal("2027-02-03", "00:00"), end: atLocal("2027-02-06", "00:00"), allDay: true, rsvp: { me: "going" as const } };
+    const to = daysFrom("2027-02-10", trip);
+    expect([isoFromMs(to.start), isoFromMs(to.end - 1)]).toEqual(["2027-02-10", "2027-02-12"]);
+    start({ events: [trip], asks: [ask({ by: "me", at: NOW - 2 * H }), ask({ id: "a2", ...to })] });
+    sayYes(getState(), first());
+    expect(getState().events[0]).toMatchObject({ ...to, allDay: true });
+    start({ events: [trip], asks: [ask({ by: "me", at: NOW - 2 * H }), ask({ id: "a2", ...to })] });
+    const third = daysFrom("2027-02-17", trip);
+    sayChange(getState(), first(), third);
+    expect(getState().events[0]).toMatchObject({ ...third, allDay: true });
   });
 
   describe("a task", () => {
@@ -108,6 +121,37 @@ describe("one tap for an answer (WCW-259)", () => {
       sayChange(getState(), first(), { items: "2 Milk, Bread, eggs" });
       expect(getState().shopping.map((x) => x.title)).toEqual(["Milk", "Bread", "eggs"]);
     });
+  });
+
+  describe("a longer list", () => {
+    const item = (id: string, title: string, done = false) => ({ id, spaceId: HOME, title, done, createdAt: 0 });
+    beforeEach(() => start({ shopping: [item("s1", "Milk"), item("s2", "Eggs"), item("s3", "Bread"), item("s4", "Salt", true)], asks: [ask({ kind: "shopping", items: ["s1", "s2", "s3", "s4"] })] }));
+    const now = () => getState().shopping.map((x) => [x.id, x.title]);
+    it("one taken out: the others stay the ones they were", () => {
+      const was = getState(), r = sayChange(was, first(), { items: "Milk, Bread" });
+      expect(now()).toEqual([["s1", "Milk"], ["s3", "Bread"], ["s4", "Salt"]]);
+      r.undo();
+      expect(now().sort()).toEqual([["s1", "Milk"], ["s2", "Eggs"], ["s3", "Bread"], ["s4", "Salt"]]);
+      expect(getState().asks).toEqual(was.asks);
+    });
+    it("one written differently is that one, wherever it stands", () => {
+      sayChange(getState(), first(), { items: "bread, Oat milk, Eggs" });
+      expect(now()).toEqual([["s1", "Oat milk"], ["s2", "Eggs"], ["s3", "Bread"], ["s4", "Salt"]]);
+    });
+  });
+
+  it("a cost put right in the form is asked about again, by whoever put it right", () => {
+    const c = { id: "c1", spaceId: HOME, title: "Rent", paidBy: "me", currency: "CZK" as const, totalMinor: 450000, date: "2026-12-30", shares: [{ memberId: "me", amountMinor: 225000 }, { memberId: "tom", amountMinor: 225000 }] };
+    start({ expenses: [c], asks: [ask({ by: "me", kind: "expense", items: ["c1"], answers: { tom: "no" } })] });
+    const r = correctCost("c1", { ...c, id: undefined, totalMinor: 420000 })!;
+    expect(getState().asks).toMatchObject([{ by: "me", items: [r.id] }]);
+    expect(getState().asks[0].answers).toBeUndefined();
+    r.undo();
+    expect(getState().expenses).toEqual([c]);
+    expect(getState().asks).toMatchObject([{ by: "me", items: ["c1"] }]);
+    start({ expenses: [c] });
+    correctCost("c1", { ...c, id: undefined, totalMinor: 1 });
+    expect(getState().asks).toEqual([]);
   });
 
   it("a poll: a tap on an answer is my vote; another answer goes in with it", () => {

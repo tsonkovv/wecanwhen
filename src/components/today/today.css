@@ -8,6 +8,8 @@
 
   /* ---------- What the others asked (WCW-259): the answers share the width, each a thumb wide ---------- */
   .asked-answers > * { flex: 1 1 auto; }
+  .asked-new { pointer-events: none; }
+  .asked-name:focus { outline: none; }
 
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

@@ -23,7 +23,7 @@ import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State } from "../store";
+import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State, type Task } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
@@ -31,7 +31,7 @@ import { DROP_IT_IN } from "../domain/dropFlag";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
-  type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow, askAnswerRow, askRow, type AskAnswerRow, type AskRow,
+  type CloudRows, type GuestVoteRow, type MeMap, type EventRow, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow, askAnswerRow, askRow, type AskAnswerRow, type AskRow,
 } from "./mapping";
 
 /* ---------------- status ---------------- */
@@ -856,7 +856,12 @@ async function apply(c: SupabaseClient, op: Op) {
     return;
   }
   const table = TABLE[op.kind];
-  if (op.op === "del") { check(await c.from(table).delete().eq("id", op.id)); return; }
+  if (op.op === "del") {
+    const r = await c.from(table).delete().eq("id", op.id);
+    if (op.kind === "ask" && r.error && missingTable(r.error, "asks")) return; // it never left this device
+    check(r);
+    return;
+  }
   const item = (s[COLLECTIONS[op.kind]] as { id: string }[]).find((x) => x.id === op.id);
   if (!item) return;
   /**
@@ -876,7 +881,16 @@ async function apply(c: SupabaseClient, op: Op) {
   switch (op.kind) {
     case "event": {
       // Only my answer: the plan stays as it is there. When it is gone, so is the question.
-      if (op.edit && op.answer) { await syncResponse(c, item as CalEvent, me); break; }
+      if (op.edit && op.answer) {
+        const mine = item as CalEvent;
+        // "Yes" to Saturday isn't a yes to the Sunday somebody has moved it to since: the download that follows asks again.
+        if (mine.rsvp?.[LOCAL_ME]) {
+          const [there] = (check(await c.from("events").select("starts_at, ends_at").eq("id", op.id)).data ?? []) as Pick<EventRow, "starts_at" | "ends_at">[];
+          if (!there || Date.parse(there.starts_at) !== mine.start || Date.parse(there.ends_at) !== mine.end) return;
+        }
+        await syncResponse(c, mine, me);
+        break;
+      }
       const row = eventRow(item as never);
       const r = await write(row);
       // The poll it was made from is gone: the plan stands without it.
@@ -905,6 +919,12 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "task": {
       let row: Partial<TaskRow> = taskRow(item as never, me);
+      if (op.edit && op.assigned) {
+        const { from } = op.assigned, only = c.from(table).update({ assignee_id: row.assignee_id }).eq("id", op.id).eq("done", false);
+        const r = await (from ? only.eq("assignee_id", outId(me, (item as Task).spaceId, from)) : only.is("assignee_id", null)).select("id");
+        // For somebody the account doesn't have (WCW-245): below, with everything else.
+        if (!isWithoutParent(r)) { check(r); return; }
+      }
       let r = await write(row);
       // Database without the detail columns yet (WCW-058 migration not applied). An only-me
       // to-do must never reach the space as a plain, visible one: it waits on this device.

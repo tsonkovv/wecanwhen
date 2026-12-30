@@ -18,7 +18,7 @@ import { remindOf, type Remind } from "../domain/remind";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import { ACTIONS, LISTS, type Activity, type ActivityAction, type ActivityList } from "../domain/activity";
-import { ASK_KINDS, isAskAnswer, type Ask, type AskAnswer, type AskKind } from "../domain/asks";
+import { ASK_KINDS, isAskAnswer, withTaken, type Ask, type AskAnswer, type AskKind } from "../domain/asks";
 import type { Ingredient, Meal, MealTemplate } from "../domain/meals";
 import { ITEM_CHECKS } from "../domain/validate";
 import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
@@ -275,7 +275,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
   });
 
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency, avatar: cleanAvatar(r.profile.avatar) } : null;
-  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity, meals, mealTemplates, asks }, me, profile };
+  return { data: { spaces, events: asks.length ? withTaken(events, asks) : events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity, meals, mealTemplates, asks }, me, profile };
 }
 
 /* ---------------- local -> rows ---------------- */

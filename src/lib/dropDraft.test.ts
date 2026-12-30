@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { atLocal, hhmmFromMs, isoFromMs } from "./dates";
 import { readDrop } from "./domain/drop";
-import { draftOf, keepPicks, missingIn, saveDraft, type DropPicks } from "./dropDraft";
+import { draftOf, keepPicks, linkTimes, missingIn, saveDraft, type DropPicks } from "./dropDraft";
 import { emptyState, getState, replaceState, type AvailabilityEntry, type Space, type State } from "./store";
 
 const HOME = "home", NOW = atLocal("2026-12-30", "10:00"); // a Wednesday
@@ -181,10 +181,65 @@ describe("saving it", () => {
     expect(missingIn(draft("", { kind: "event" }))).toBeTruthy();
     expect(missingIn(draft("pizza", { kind: "expense" }))).toBeTruthy();
     expect(missingIn(draft("dinner", { kind: "poll", answers: ["Pizza"] }))).toBeTruthy();
-    expect(missingIn(draft("pizza Fri", { from: "19:00", to: "09:00", allDay: false }))).toMatch(/after it starts/);
+    expect(missingIn(draft("pizza Fri", { from: "19:00", to: "09:00", allDay: false }))?.message).toMatch(/after it starts/);
     expect(missingIn(draft("pizza Fri", { from: "22:00", to: "02:00", allDay: false }))).toBeUndefined();
     expect(missingIn(draft("pizza Fri"))).toBeUndefined();
     expect(getState().events).toEqual([]);
   });
 
+  it("all day is on the day the card shows, also one it found itself", () => {
+    const d = draft("dinner");
+    expect(d.dayFound).toBe(true);
+    expect(isoFromMs(draft("dinner", { allDay: true, date: d.date }).start!)).toBe(d.date);
+    const trip = draft("ski trip 3-6 Feb");
+    expect([trip.until, draft("ski trip 3-6 Feb", { date: "2027-02-10" }).until]).toEqual(["2027-02-06", undefined]);
+  });
+  it("another type keeps the verb, the amount, the day and the hour that were typed", () => {
+    expect(draft("pay rent 4500", { kind: "task" }).title).toBe("Pay rent 4500");
+    expect(at(draft("cinema Fri 8pm or Sat 8pm?", { kind: "event" }))).toMatch(/^2027-01-01 20:00/);
+    const d = draft("dinner Fri 7pm pizza or sushi?", { kind: "event" });
+    expect([d.title, at(d)]).toEqual(["Dinner", "2027-01-01 19:00-21:00"]);
+    expect(draft("dinner Fri 7pm pizza or sushi?").title).toMatch(/^Dinner, .*(7:00.PM|19:00)\?$/);
+  });
+  it("names who isn't asked beside who is, and offers them the link", () => {
+    const three = { ...home, members: [...home.members, { id: "kai", name: "Kai" }] };
+    const d = draft("pizza Fri?", {}, state({ spaces: [own, three] }));
+    expect([d.askable, d.waiting.map((m) => m.name)]).toEqual([["tom"], ["Kai"]]);
+  });
+  it("the times that go out with a link are on the card, and none of them is one I can't make", () => {
+    const busy = { id: "x", spaceId: "alone", title: "Theatre", start: atLocal("2027-01-02", "19:00"), end: atLocal("2027-01-02", "21:00"), allDay: false };
+    const s = state({ spaces: [own, alone], events: [busy] }), d = draft("pizza Fri 7pm", {}, s, { spaceId: "alone" });
+    expect(linkTimes(s, d, NOW).map(at)).toEqual(["2027-01-01 19:00-21:00", "2027-01-03 19:00-21:00"]);
+    replaceState(s);
+    saveDraft(d, false, true, NOW);
+    expect(getState().polls[0].options.map(at)).toEqual(linkTimes(s, d, NOW).map(at));
+  });
+  it("asked here and by link: one poll for both", () => {
+    const three = { ...home, members: [...home.members, { id: "kai", name: "Kai" }] };
+    replaceState(state({ spaces: [own, three] }));
+    const r = saveDraft(draft("pizza Fri 7pm"), true, true, NOW);
+    expect(getState().asks).toMatchObject([{ kind: "poll", items: [getState().polls[0].id] }]);
+    r.undo();
+    expect([getState().asks, getState().polls]).toEqual([[], []]);
+  });
+  it("a birthday nobody gave a day asks for it instead of taking today", () => {
+    const d = draft("mum birthday");
+    expect([d.needsDay, d.date, missingIn(d)?.field]).toEqual([true, undefined, "time"]);
+    const on = draft("mum birthday", { date: "2027-02-12" });
+    expect([on.needsDay, on.date, missingIn(on)]).toEqual([undefined, "2027-02-12", undefined]);
+    expect(draft("mum birthday", {}, getState(), { day: "2027-01-08" }).date).toBe("2027-01-08");
+  });
+  it("tapping the day it already has keeps a trip as long as it is", () => {
+    const d = draft("ski trip 3-6 Feb", { date: "2027-02-03", allDay: true });
+    expect([d.date, d.until]).toEqual(["2027-02-03", "2027-02-06"]);
+  });
+  it("says which field is missing", () => {
+    expect(missingIn(draft("pizza Fri?", { kind: "poll" }))?.field).toBe("answers");
+    expect(missingIn(draft("pizza Fri?", { kind: "expense" }))?.field).toBe("amount");
+    expect(missingIn(draft("", { kind: "task" }))?.field).toBe("title");
+  });
+  it("a plan every week is only the first of them, and says so", () => {
+    expect(draft("yoga every Tuesday 18:00", { kind: "event" }).onlyOnce).toBe(true);
+    expect(draft("yoga every Tuesday 18:00", { kind: "task" }).onlyOnce).toBeUndefined();
+  });
 });

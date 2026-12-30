@@ -4,7 +4,7 @@
  * card: what it is, its name, when, for whom. Everything on it changes with one tap, and nothing is saved, or shown to
  * anybody, before the card's own button. The words never leave the phone: they are read here (src/lib/domain/drop.ts).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -17,8 +17,8 @@ import { hhmmFromMs, todayISO } from "@/lib/dates";
 import { fold } from "@/lib/domain/dayWords";
 import { DROP_KINDS, readDrop, type DropKind } from "@/lib/domain/drop";
 import { asksFor, rememberAsk } from "@/lib/dropAsk";
-import { draftOf, keepPicks, missingIn, saveDraft, type Draft, type DropPicks } from "@/lib/dropDraft";
-import { activeLang, tr, trn } from "@/lib/i18n";
+import { draftOf, keepPicks, missingIn, saveDraft, type Draft, type DropPicks, type Missing } from "@/lib/dropDraft";
+import { activeLang, tr } from "@/lib/i18n";
 import { pollAdded } from "@/lib/nudge";
 import { usePrefs } from "@/lib/prefs";
 import { notifyMoment } from "@/lib/push";
@@ -26,7 +26,7 @@ import { ActionError, getState, ME, memberName, spaceById, type State } from "@/
 import { useCanAddDetails } from "@/lib/taskPro";
 import { countWave1 } from "@/lib/togetherCount";
 import type { Added, AddOptions } from "./AddForms";
-import { DropCard } from "./DropCard";
+import { DropCard, toSubmit } from "./DropCard";
 import { visibleKinds } from "./kinds";
 
 /** Typing has paused: what the line became is a proposal by now, not half a word. */
@@ -47,7 +47,8 @@ function optionsOf(d: Draft): AddOptions {
 /** What the message says once it is in. */
 function saidOf(d: Draft, s: State, asked: boolean, plain: string): string {
   if (!asked) return d.kind === "poll" ? pollAdded(spaceById(getState(), d.space?.id ?? "")) : plain;
-  const title = d.kind !== "shopping" ? d.title : d.items.length > 2 ? trn(d.items.length, "{n} item", "{n} items") : d.items.join(", ");
+  if (d.kind === "shopping" && d.items.length > 2) return `${plain}. ${d.askable.length === 1 ? tr("{name} gets asked.", { name: memberName(s, d.askable[0]) }) : tr("The others get asked.")}`;
+  const title = d.kind === "shopping" ? d.items.join(", ") : d.title;
   return d.askable.length === 1 ? tr("“{title}” added. {name} gets asked.", { title, name: memberName(s, d.askable[0]) }) : tr("“{title}” added. The others get asked.", { title });
 }
 
@@ -67,7 +68,7 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
   const [line, setLine] = useState("");
   const [picks, setPicks] = useState<DropPicks>({});
   const [asks, setAsks] = useState<{ on?: boolean; byLink?: boolean }>({});
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState<Missing>();
   const kinds = visibleKinds(prefs).filter((k) => (DROP_KINDS as readonly string[]).includes(k.k));
   const given = opts.spaceId ?? defaultSpaceId(s), spaceId = picks.spaceId ?? given;
   const pro = useCanAddDetails(spaceId, s.spaces.filter((x) => x.members.some((m) => m.id === ME)).map((x) => x.id));
@@ -99,12 +100,14 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
 
   const type = (typed: string) => {
     const text = typed.slice(0, 300);
-    setPicks((p) => keepPicks(p, read, readAs(text)));
+    // Cleared: what was tapped belonged to the line that is gone. Where it goes doesn't.
+    setPicks((p) => (text.trim() ? keepPicks(p, read, readAs(text)) : p.spaceId ? { spaceId: p.spaceId } : {}));
+    if (!text.trim()) setAsks({});
     setLine(text);
-    setErr("");
+    setErr(undefined);
     onTyped(!!text.trim());
   };
-  const change = (p: DropPicks) => { setPicks((was) => ({ ...was, ...p })); setErr(""); };
+  const change = (p: DropPicks) => { setPicks((was) => ({ ...was, ...p })); setErr(undefined); };
 
   const save = () => {
     const missing = missingIn(d);
@@ -118,12 +121,21 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
       // What was asked about shows on Today, so there is no need to be taken to its list.
       onDone({ message: saidOf(d, s, ask, done.message), href: done.href, undo: done.undo, landOn: ask ? undefined : done.landOn, vote: done.poll }, done.kind);
     } catch (x) {
-      setErr(x instanceof ActionError ? x.message : tr("Couldn’t save it. Try again."));
+      setErr({ field: "space", message: x instanceof ActionError ? x.message : tr("Couldn’t save it. Try again.") });
     }
   };
 
+  // As tall as it was at its tallest: trying another type mustn't move the types away from under the thumb.
+  const box = useRef<HTMLElement>(null), tallest = useRef(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (!isTyped) { tallest.current = 0; el.style.minBlockSize = ""; return; }
+    if (el.offsetHeight > tallest.current) { tallest.current = el.offsetHeight; el.style.minBlockSize = `${el.offsetHeight}px`; }
+  });
+
   return (
-    <VStack gap={4}>
+    <VStack gap={4} ref={box}>
       <TextInput
         label={tr("Type it in a few words")}
         isLabelHidden
@@ -134,13 +146,14 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
         hasClear
         hasAutoFocus={hasMouse}
         enterKeyHint="done"
-        onEnter={() => { (document.activeElement as HTMLElement | null)?.blur(); }}
+        onEnter={() => toSubmit(document.activeElement)}
         autoComplete="off"
       />
       {isTyped ? (
         <DropCard
           s={s}
           d={d}
+          typed={d.kind === "shopping" ? picks.items : picks.title}
           kinds={kinds}
           today={today}
           clock={clock}
@@ -151,8 +164,9 @@ export function DropIn({ s, opts, onTyped, onDone, onMore, children }: {
           byLink={canLink ? byLink : undefined}
           onByLink={(on) => setAsks((a) => ({ ...a, byLink: on }))}
           error={err}
+          now={now}
           onSave={save}
-          onMore={() => onMore(d.kind, optionsOf(d))}
+          onMore={d.until ? undefined : () => onMore(d.kind, { ...optionsOf(d), ask })}
         />
       ) : (
         <>

@@ -5,12 +5,13 @@
 -- stay where they are (event_responses) and so does a vote (poll_votes); everything else is one row in ask_answers.
 -- An ask with a time of its own offers a plan another time.
 --
--- Additive: two tables, three functions with their triggers, one more value in the check of the alert queue, two functions
--- replaced in place with the same signature and grants (member_joined, export_my_data). No rows change. Older app
+-- Additive: two tables, four functions and two triggers, two more values in the check of the alert queue, three functions
+-- replaced in place with the same signature and grants (push_scan, member_joined, export_my_data). No rows change. Older app
 -- versions never read these tables.
--- Rollback: drop table public.ask_answers, public.asks; drop function private.push_on_ask(), private.push_on_ask_answer();
--- then member_joined again as in 20261229110000_joined_unanswered.sql and export_my_data as in
--- 20261223100000_export_optional_tables.sql.
+-- Rollback: push_scan again as in 20261226221500_alerts_follow_plans.sql, member_joined as in
+-- 20261229110000_joined_unanswered.sql and export_my_data as in 20261223100000_export_optional_tables.sql; then
+-- drop function private.push_tidy_asks(), private.push_on_ask() cascade, private.push_on_ask_answer() cascade,
+-- private.ask_subject(public.asks); drop table public.ask_answers, public.asks.
 
 -- ---------------------------------------------------------------- 1. tables
 create table public.asks (
@@ -132,8 +133,10 @@ begin
     if new.item_kind = 'task' then
       continue when exists (select 1 from public.tasks t join public.space_members m on m.id = t.assignee_id
                              where t.id = new.item_ids[1] and m.user_id is not null and m.user_id <> actor and m.user_id <> r.user_id);
+      -- Unless they switched questions off: then the plain one is all they get.
       delete from private.push_queue where user_id = r.user_id and kind = 'task_assigned' and done_at is null
-         and ref = new.item_ids[1] || ':' || r.member_id;
+         and ref = new.item_ids[1] || ':' || r.member_id
+         and coalesce((select np.whos_in from public.notification_prefs np where np.user_id = r.user_id), true);
     end if;
     -- Only who has a part in a cost.
     continue when new.item_kind = 'expense' and not exists (select 1 from public.expense_shares s where s.expense_id = new.item_ids[1] and s.member_id = r.member_id)
@@ -161,13 +164,158 @@ begin
   -- Changed their mind before it went out: only the last word goes.
   delete from private.push_queue where user_id = a.created_by and kind = 'ask_answered' and done_at is null and ref like new.ask_id || ':' || new.member_id || ':%';
   perform private.push_enqueue(a.created_by, 'ask_answered', new.ask_id || ':' || new.member_id || ':' || new.answer, new.space_id, what,
-    coalesce(who, 'Someone') || case new.answer when 'yes' then ' says yes' when 'no' then ' says no' else ' changed it' end, null, '/app', now(), now() + interval '2 days');
+    coalesce(who, '?') || ': ' || case new.answer when 'change' then 'changed' else new.answer end, null, '/app', now(), now() + interval '2 days');
   return new;
 exception when others then return new;
 end $$;
 revoke execute on function private.push_on_ask_answer() from public, anon, authenticated;
 create trigger ask_answers_push after insert or update on public.ask_answers
   for each row execute function private.push_on_ask_answer();
+
+-- Quiet hours hold an alert back for a whole night. What was answered, settled, moved or taken back meanwhile is no news in
+-- the morning: whoever wakes up isn't asked about it, and nobody is told an answer that isn't given any more.
+create or replace function private.push_tidy_asks() returns void
+language sql security definer set search_path = '' as $$
+  delete from private.push_queue q
+   where q.kind = 'ask_new' and q.done_at is null
+     and not exists (
+       select 1 from public.asks a join public.space_members m on m.space_id = a.space_id and m.user_id = q.user_id
+        where a.id::text = q.ref and private.ask_subject(a) is not null
+          -- they answered it, or somebody else does it or gets it already
+          and not exists (select 1 from public.ask_answers x where x.ask_id = a.id
+                             and (x.member_id = m.id or (a.item_kind = 'task' and x.answer <> 'no') or (a.item_kind = 'shopping' and x.answer = 'yes')))
+          and (a.item_kind <> 'event' or case when a.starts_at is null
+                -- a plan's yes and no are its "who's in"; an own other time is an answer too
+                then not exists (select 1 from public.event_responses r where r.event_id = a.item_ids[1] and r.member_id = m.id)
+                 and not exists (select 1 from public.asks o where o.space_id = a.space_id and o.item_kind = 'event' and o.item_ids[1] = a.item_ids[1]
+                                    and o.starts_at is not null and o.created_by = q.user_id and o.created_at >= a.created_at)
+                -- another time: still ahead, and not the plan's own by now
+                else a.starts_at > now()
+                 and not exists (select 1 from public.events e where e.id = a.item_ids[1] and e.starts_at = a.starts_at and e.ends_at = a.ends_at) end));
+  delete from private.push_queue q
+   where q.kind = 'ask_answered' and q.done_at is null
+     and not exists (select 1 from public.ask_answers x where q.ref = x.ask_id || ':' || x.member_id || ':' || x.answer);
+$$;
+revoke execute on function private.push_tidy_asks() from public, anon, authenticated;
+
+-- Latest definition: 20261226221500_alerts_follow_plans.sql. Change: the first line.
+create or replace function private.push_scan() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.push_tidy_asks();
+
+  -- Plan in about an hour, for everyone in the space except people who said they can't. The start is part of
+  -- the key, so a plan that was moved is announced again; what still waits for the old hour, or for a plan
+  -- that is gone, is dropped (WCW-252).
+  delete from private.push_queue q
+   where q.kind = 'plan_soon' and q.done_at is null
+     and not exists (select 1 from public.events e where e.deleted_at is null and q.ref = private.plan_soon_ref(e.id, e.starts_at));
+  perform private.push_enqueue(a.user_id, 'plan_soon', private.plan_soon_ref(e.id, e.starts_at), e.space_id, e.title, '', e.starts_at,
+          '/app/calendar', e.starts_at - interval '60 minutes', e.starts_at)
+     from public.events e
+     cross join lateral private.push_audience(e.space_id, null) a
+    where e.deleted_at is null and not e.all_day
+      and e.starts_at > now() and e.starts_at <= now() + interval '65 minutes'
+      and not exists (select 1 from public.event_responses r where r.event_id = e.id and r.member_id = a.member_id and r.answer = 'no');
+
+  -- Poll closing today or tomorrow and you haven't voted.
+  perform private.push_enqueue(a.user_id, 'poll_closing', p.id::text, p.space_id, p.question,
+          case when p.closes_on <= (now() at time zone coalesce(np.tz, 'Europe/Prague'))::date then 'today' else 'tomorrow' end,
+          null, '/app/space?id=' || p.space_id || '&tab=polls', now(), (p.closes_on + 1)::timestamptz)
+     from public.polls p
+     cross join lateral private.push_audience(p.space_id, null) a
+     left join public.notification_prefs np on np.user_id = a.user_id
+    where p.deleted_at is null and p.confirmed_option_id is null and p.closes_on is not null
+      and p.closes_on between (now() at time zone coalesce(np.tz, 'Europe/Prague'))::date
+                          and (now() at time zone coalesce(np.tz, 'Europe/Prague'))::date + 1
+      and not exists (select 1 from public.poll_votes v join public.poll_options o on o.id = v.option_id
+                       where o.poll_id = p.id and v.member_id = a.member_id);
+
+  -- Pro: your to-dos due today (round-up). Private ones only for their creator.
+  perform private.push_enqueue(m.user_id, 'task_due', t.id || ':' || t.due_on, t.space_id, t.title, '',
+          case when (to_jsonb(t) ->> 'due_time') is null then null
+               else (t.due_on + (to_jsonb(t) ->> 'due_time')::time)::timestamp at time zone coalesce(np.tz, 'Europe/Prague') end,
+          '/app/space?id=' || t.space_id || '&tab=tasks', now(), (t.due_on + 1)::timestamptz)
+     from public.tasks t
+     join public.space_members m on m.id = t.assignee_id and m.user_id is not null
+     left join public.notification_prefs np on np.user_id = m.user_id
+    where t.deleted_at is null and not t.done and t.due_on is not null
+      and t.remind is null -- these have their own alert below
+      and t.due_on = (now() at time zone coalesce(np.tz, 'Europe/Prague'))::date
+      and (not coalesce((to_jsonb(t) ->> 'is_private')::boolean, false) or t.created_by = m.user_id)
+      and exists (select 1 from public.push_subscriptions s where s.user_id = m.user_id)
+      and private.user_has_pro(m.user_id);
+
+  -- Pro: long-term reminders (WCW-224), from 09:00 on the person's own clock: the day one comes up,
+  -- a week before its date when it came up long before that, and on the day. For the one it is given
+  -- to, or everyone in the space when that is nobody with an account. Private ones only for their
+  -- creator. Not when it was added today, and not to whoever changed it today after 09:00: they know.
+  -- One still waiting out quiet hours goes first when it was done, put off or changed in between.
+  delete from private.push_queue q
+   where q.kind = 'remind' and q.done_at is null
+     and not exists (
+       select 1 from public.tasks t
+        where t.id::text = split_part(q.ref, ':', 1) and t.due_on::text = split_part(q.ref, ':', 2)
+          and t.remind is not null and t.deleted_at is null and not t.done
+          and (not t.is_private or t.created_by = q.user_id)
+          and (split_part(q.ref, ':', 3) = split_part(q.ref, ':', 2)
+               or ((t.due_on - (t.remind ->> 'days')::numeric::int)::text <= split_part(q.ref, ':', 3)
+                   and coalesce(t.remind ->> 'later', '') <= split_part(q.ref, ':', 3))));
+  perform private.push_enqueue(a.user_id, 'remind', t.id || ':' || t.due_on || ':' || c.today, t.space_id, t.title,
+          t.due_on::text, null, '/app/reminders?r=' || t.id, now(), (c.today + 1)::timestamp at time zone c.tz)
+     from public.tasks t
+     join public.spaces sp on sp.id = t.space_id and sp.archived_at is null
+     cross join lateral private.push_audience(t.space_id, null) a
+     left join public.notification_prefs np on np.user_id = a.user_id
+     cross join lateral (select coalesce(np.tz, 'Europe/Prague') as tz,
+                                (now() at time zone coalesce(np.tz, 'Europe/Prague'))::date as today,
+                                (now() at time zone coalesce(np.tz, 'Europe/Prague'))::time as clock) c
+     cross join lateral (select (t.remind ->> 'days')::numeric::int as days,
+                                coalesce(t.remind ->> 'later', '') as later) r
+    where t.remind is not null and t.deleted_at is null and not t.done
+      and t.due_on between current_date - 1 and current_date + 368
+      and c.clock >= '09:00' and c.today <= t.due_on
+      and (c.today = t.due_on
+           or (c.today = t.due_on - r.days and r.later <= c.today::text)
+           or (c.today::text = r.later and c.today > t.due_on - r.days) -- a leftover from before its last turn says nothing
+           or (c.today = t.due_on - 7 and r.days >= 14 and r.later <= c.today::text))
+      and (t.created_at at time zone c.tz)::date < c.today
+      and not coalesce(t.edited_by = a.member_id and (t.edited_at at time zone c.tz) >= c.today + '09:00'::time, false)
+      and (not t.is_private or t.created_by = a.user_id)
+      and (t.assignee_id is null or t.assignee_id = a.member_id
+           or not exists (select 1 from public.space_members m where m.id = t.assignee_id and m.user_id is not null))
+      and private.user_has_pro(a.user_id);
+
+  -- Pro: a nudge once a week when a shared list has 3 or more things on it.
+  perform private.push_enqueue(a.user_id, 'groceries', g.space_id || ':' || to_char(now(), 'IYYY-IW'), g.space_id, '', g.n::text,
+          null, '/app/space?id=' || g.space_id || '&tab=shopping', now(), now() + interval '2 days')
+     from (select space_id, count(*) as n from public.shopping_items
+            where deleted_at is null and not done group by space_id having count(*) >= 3) g
+     join public.spaces sp on sp.id = g.space_id and sp.kind <> 'personal' and sp.archived_at is null
+     cross join lateral private.push_audience(g.space_id, null) a
+    where private.user_has_pro(a.user_id);
+
+  -- Pro: everyone who shares free time in a space is free for 2+ hours in the next week, by the rule the app
+  -- itself follows (private.next_together, WCW-252). What waits for the round-up with another hour is dropped.
+  delete from private.push_queue q
+   where q.kind = 'together' and q.done_at is null and q.at is distinct from private.next_together(q.space_id);
+  perform private.push_enqueue(a.user_id, 'together', f.space_id || ':' || to_char(now(), 'IYYY-IW'), f.space_id, '', '',
+          f.starts_at, '/app/find-time', now(), f.starts_at)
+     from (
+       select sp.id as space_id, private.next_together(sp.id) as starts_at
+         from public.spaces sp
+        where sp.kind <> 'personal' and sp.archived_at is null
+          and exists (select 1 from public.availability c
+                       where c.space_id = sp.id and c.deleted_at is null and c.status = 'free'
+                         and c.ends_at > now() + interval '12 hours' and c.starts_at < now() + interval '7 days')
+     ) f
+     cross join lateral private.push_audience(f.space_id, null) a
+    where f.starts_at is not null and private.user_has_pro(a.user_id);
+
+  -- Housekeeping: finished rows go after 30 days.
+  delete from private.push_queue where done_at is not null and done_at < now() - interval '30 days';
+end $$;
+revoke execute on function private.push_scan() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- 4. joining, and the account export
 -- Latest definition: 20261229110000_joined_unanswered.sql. Change: ask_answers.

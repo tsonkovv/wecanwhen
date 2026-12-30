@@ -76,6 +76,9 @@ export const PRO_KINDS: ReadonlySet<Kind> = new Set(["task_assigned", "task_due"
 /** Kinds that wait for the daily round-up instead of going out straight away. */
 export const ROUNDUP_KINDS: ReadonlySet<Kind> = new Set(["task_due", "groceries", "together"]);
 
+/** Questions and answers (WCW-259): a busy day of them leaves the day's last alert for a plan that begins. */
+const ASK_KINDS: ReadonlySet<Kind> = new Set(["ask_new", "ask_answered"]);
+
 /** What actually applies: stored choices, with free limits for people without Pro. */
 export function effectivePrefs(stored: Partial<Prefs> | null | undefined, pro: boolean): Prefs {
   const p = { ...DEFAULTS, ...Object.fromEntries(Object.entries(stored ?? {}).filter(([, v]) => v !== null && v !== undefined)) } as Prefs;
@@ -178,7 +181,7 @@ export function decide(items: Item[], ctx: Ctx): Decision {
   const later = roundupDue ? live.filter((i) => ROUNDUP_KINDS.has(i.kind)) : [];
   const out = [...urgent, ...later];
   if (!out.length) return none;
-  if (sentToday >= prefs.max_per_day) {
+  if (sentToday >= (out.every((i) => ASK_KINDS.has(i.kind)) ? Math.max(1, prefs.max_per_day - 1) : prefs.max_per_day)) {
     // Over the cap: urgent things would be stale tomorrow, so let them go; round-up items wait.
     return { ...none, dropped: [...dropped, ...urgent.map((i) => ({ id: i.id, why: "capped" as const }))] };
   }
@@ -201,6 +204,12 @@ const dayAndTime = (iso: string, tz: string) => {
     return "";
   }
 };
+/** A day in numbers, the hour with it unless it is midnight (whole days): "19.12. 19:00". Reads the same in every language. */
+const numbers = (iso: string, tz: string) => {
+  const { date } = localClock(new Date(iso), tz), [, m, d] = date.split("-").map(Number), at = time(iso, tz);
+  return `${d}.${m}.${at && at !== "00:00" ? ` ${at}` : ""}`;
+};
+const asked = (it: Item) => (/[?]\s*$/.test(it.subject) ? it.subject : `${it.subject}?`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /**
  * How far off a long-term reminder's date is on the day it is sent, in the same steps as the
@@ -230,8 +239,8 @@ export function line(it: Item, tz: string, today: string): string {
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
     case "remind": return [it.subject, away(it.detail, today)].filter(Boolean).join(", ");
-    case "ask_new": return it.detail ? `${it.detail} ${it.at ? "suggests another time" : "asks"}: ${it.subject}` : it.subject;
-    case "ask_answered": return `${it.detail}: ${it.subject}`;
+    case "ask_new": return [it.detail, asked(it), it.at && numbers(it.at, tz)].filter(Boolean).join(" · ");
+    case "ask_answered": return `${it.subject} · ${it.detail}`;
   }
 }
 
@@ -250,8 +259,8 @@ function single(it: Item, tz: string, today: string): Pick<Message, "title" | "b
     case "groceries": return { title: "Shopping list", body: line(it, tz, today) };
     case "together": return { title: "You’re all free", body: `${it.space_name}: ${dayAndTime(it.at ?? it.due_at, tz)}. Make a plan?` };
     case "remind": return { title: it.subject, body: [capital(away(it.detail, today)), it.space_name].filter(Boolean).join(" · ") };
-    // `at` is another time offered for a plan
-    case "ask_new": return { title: it.subject, body: it.at ? `${it.detail || "Someone"} suggests ${dayAndTime(it.at, tz)}` : it.detail ? `${it.detail} asks: yes, change or no?` : "Yes, change or no?" };
+    // Names, the thing and numbers: no English sentence for a question that asks for a quick answer. `at`: another time.
+    case "ask_new": return { title: asked(it), body: [it.detail || it.space_name, it.at && numbers(it.at, tz)].filter(Boolean).join(" · ") };
     case "ask_answered": return { title: it.subject, body: it.detail };
   }
 }

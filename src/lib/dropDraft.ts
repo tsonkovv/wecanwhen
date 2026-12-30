@@ -3,7 +3,7 @@
  * one place that stores it. Nothing is stored before `saveDraft`, which only the card's button calls. The best time comes
  * from the same rule as Find time (`bestSlot`), and a plan is saved the one way plans are saved (`addPlan`).
  */
-import { bestSlot, freeSlots, type Slot } from "./bestSlot";
+import { bestSlot, freeSlots, slotState, type Slot } from "./bestSlot";
 import { atLocal, dayBounds, endsTooEarly, fmtDateShort, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { spaceCurrency, splitBetween } from "./domain/costs";
 import type { Drop, DropAnswer, DropKind } from "./domain/drop";
@@ -52,6 +52,14 @@ export interface Draft {
   /** The nearest time everybody shares, when the plan's own isn't one. */
   other?: Slot;
   repeat?: RepeatPick;
+  /** The last of several whole days, as typed. */
+  until?: string;
+  /** Nobody said a day: the card found one. */
+  dayFound?: boolean;
+  /** The day is still to be said (a birthday). */
+  needsDay?: boolean;
+  /** "Every Tuesday", and a plan is only one of them. */
+  onlyOnce?: boolean;
   /** Whose task it is, or who paid. */
   who?: string;
   time?: string;
@@ -98,7 +106,9 @@ function optionOf(a: DropAnswer): Option {
   return a.label ? { ...o, label: `${a.label}, ${o.label}` } : o;
 }
 
-export function draftOf(s: State, read: Drop, picks: DropPicks, ctx: DraftContext): Draft {
+export function draftOf(s: State, line: Drop, picks: DropPicks, ctx: DraftContext): Draft {
+  // Another type than the line's own: with what that one left out.
+  const read: Drop = picks.kind && picks.kind !== line.kind && line.plain ? { ...line, ...line.plain } : line;
   const kind = picks.kind ?? read.kind, today = isoFromMs(ctx.now);
   const shared = s.spaces.filter((x) => x.kind !== "personal");
   const wanted = spaceById(s, picks.spaceId ?? ctx.spaceId) ?? s.spaces[0];
@@ -113,24 +123,26 @@ export function draftOf(s: State, read: Drop, picks: DropPicks, ctx: DraftContex
   const out: Draft = {
     kind, sure: read.sure || picks.kind !== undefined, title, space, allDay: false, items: [], options: [],
     amount: picks.amount ?? read.amount ?? "", minor: null, currency: picks.currency ?? read.currency ?? spaceCurrency(s.expenses, space?.id ?? "", s.profile.currency), shares: [],
-    askable: canSay, waiting: space && space.kind !== "personal" && ctx.canJoin && !canSay.length ? notJoined(space) : [],
+    askable: canSay, waiting: space && space.kind !== "personal" && ctx.canJoin ? notJoined(space) : [],
   };
   if (picks.title === undefined) out.title = capital(title);
 
   switch (kind) {
     case "event": {
       const date = picks.date ?? read.date ?? ctx.day;
+      if (read.repeat) out.onlyOnce = true;
       const allDay = picks.allDay ?? (!!read.allDay || (!!read.until && !read.from));
       if (allDay) {
-        const first = date ?? today, last = read.until && !picks.date && read.until > first ? read.until : first;
-        return { ...out, date: first, allDay, start: dayBounds(first).rangeStart, end: dayBounds(last).rangeEnd };
+        const first = date ?? today, last = read.until && (!picks.date || picks.date === read.date) && read.until > first ? read.until : first;
+        if (read.needsDay && !date) return { ...out, needsDay: true, allDay };
+        return { ...out, date: first, ...(last > first ? { until: last } : {}), allDay, start: dayBounds(first).rangeStart, end: dayBounds(last).rangeEnd };
       }
       if (!space) return out;
       const { slot, other } = bestSlot(s, space, {
         date: date ?? today, within: picks.date ? undefined : date ? read.within : 7,
         from: picks.from ?? read.from, to: picks.from ? picks.to : read.to, usual: read.usual,
       }, ctx.now);
-      return { ...out, date: isoFromMs(slot.start), start: slot.start, end: slot.end, slot, other };
+      return { ...out, date: isoFromMs(slot.start), ...(date ? {} : { dayFound: true }), start: slot.start, end: slot.end, slot, other };
     }
     case "task": {
       const date = picks.date === null ? undefined : picks.date ?? read.date ?? ctx.day ?? (repeat ? today : undefined);
@@ -146,6 +158,8 @@ export function draftOf(s: State, read: Drop, picks: DropPicks, ctx: DraftContex
       const own = (read.answers ?? []).map(optionOf);
       const given = own.length ? own : read.yesNo ? [{ label: tr("Yes") }, { label: tr("No") }] : [];
       const options = picks.answers ? picks.answers.map((label) => given.find((o) => o.label === label) ?? { label }) : given;
+      // "Dinner Fri 7pm, pizza or sushi?": the evening is settled and belongs to the question.
+      if (picks.title === undefined && out.title && read.dayOut && read.date) out.title += `, ${fmtDateShort(read.date)}${read.from ? `, ${fmtTime(atLocal(read.date, read.from))}` : ""}`;
       if (picks.title === undefined && out.title && !/\?$/.test(out.title)) out.title += "?";
       return { ...out, options };
     }
@@ -176,15 +190,25 @@ export function keepPicks(picks: DropPicks, was: Drop, is: Drop): DropPicks {
   return next;
 }
 
-/** What is still missing, in words; undefined when it can be saved. */
-export function missingIn(d: Draft): string | undefined {
+export interface Missing { field: "title" | "answers" | "amount" | "time" | "space"; message: string }
+/** What is still missing, and where; undefined when it can be saved. */
+export function missingIn(d: Draft): Missing | undefined {
+  const at = (field: Missing["field"], message: string): Missing => ({ field, message });
   switch (d.kind) {
-    case "event": return !d.title ? tr("Give the plan a name.") : !d.allDay && endsTooEarly(hhmmFromMs(d.start!), hhmmFromMs(d.end!)) ? tr("End after it starts (or before 06:00 for overnight).") : undefined;
-    case "task": return d.title ? undefined : tr("What needs doing?");
-    case "shopping": return d.items.length ? undefined : tr("Type at least one item.");
-    case "poll": return !d.space ? tr("Polls are for shared spaces. Create one in Spaces first.") : !d.title ? tr("Ask a question.") : d.options.filter((o) => o.label.trim()).length < 2 ? tr("Add at least two options.") : undefined;
-    case "expense": return !d.title ? tr("What was it for?") : d.minor === null ? tr("Enter an amount like 12,50 or 12.50.") : d.minor <= 0 ? tr("Enter an amount above zero.") : undefined;
+    case "event": return !d.title ? at("title", tr("Give the plan a name.")) : d.needsDay ? at("time", tr("Pick the day.")) : !d.allDay && endsTooEarly(hhmmFromMs(d.start!), hhmmFromMs(d.end!)) ? at("time", tr("End after it starts (or before 06:00 for overnight).")) : undefined;
+    case "task": return d.title ? undefined : at("title", tr("What needs doing?"));
+    case "shopping": return d.items.length ? undefined : at("title", tr("Type at least one item."));
+    case "poll": return !d.space ? at("space", tr("Polls are for shared spaces. Create one in Spaces first.")) : !d.title ? at("title", tr("Ask a question.")) : d.options.filter((o) => o.label.trim()).length < 2 ? at("answers", tr("Add at least two options.")) : undefined;
+    case "expense": return !d.title ? at("title", tr("What was it for?")) : d.minor === null ? at("amount", tr("Enter an amount like 12,50 or 12.50.")) : d.minor <= 0 ? at("amount", tr("Enter an amount above zero.")) : undefined;
   }
+}
+
+/** The times a link asks about: the plan's own, then up to two that could be instead. Never one when somebody here is busy. */
+export function linkTimes(s: State, d: Draft, now: number): { start: number; end: number }[] {
+  const w = { start: d.start!, end: d.end! };
+  const later = d.space ? sameHours(w).filter((x) => slotState(s, d.space!, x).kind !== "busy") : [];
+  const more = [...(d.other ? [d.other] : []), ...(d.space ? freeSlots(s, d.space, { near: w, now }) : []), ...later];
+  return [w, ...more].map(({ start, end }) => ({ start, end })).filter((x, i, all) => all.findIndex((y) => y.start === x.start) === i).slice(0, 3);
 }
 
 export interface Dropped { kind: DropKind; ids: string[]; message: string; href: string; undo: () => void; /** Where you land to see it, as with the forms. */ landOn?: string; receipt?: string; /** A poll whose link goes out next. */ poll?: string }
@@ -192,18 +216,16 @@ export interface Dropped { kind: DropKind; ids: string[]; message: string; href:
 /** Stores it. `ask`: the others are asked about it. `byLink`: a plan becomes a poll of times, for somebody who can only answer through a link. */
 export function saveDraft(d: Draft, ask: boolean, byLink = false, now = Date.now()): Dropped {
   const spaceId = d.space?.id ?? "", asks = ask && d.askable.length > 0;
-  const asking = (items: string[]) => (asks ? actions.ask({ spaceId, kind: d.kind, items }) : undefined);
+  const asking = (items: string[], kind: DropKind = d.kind) => (asks ? actions.ask({ spaceId, kind, items }) : undefined);
   const back = (askId: string | undefined, undo: () => void) => () => { if (askId) actions.unask(askId); undo(); };
   switch (d.kind) {
     case "event": {
       const w = { start: d.start!, end: d.end! }, href = `/app/calendar?date=${isoFromMs(w.start)}`;
       if (byLink && !d.allDay) {
-        const s = { ...w }, more = [...(d.other ? [d.other] : []), ...(d.space ? freeSlots(getState(), d.space, { near: w, now }) : []), ...sameHours(w)];
-        const times = [s, ...more].filter((x, i, all) => all.findIndex((y) => y.start === x.start) === i).slice(0, 3);
-        const id = actions.addPoll(spaceId, `${d.title.replace(/\?$/, "")}?`, times.map(timeOption));
+        const id = actions.addPoll(spaceId, `${d.title.replace(/\?$/, "")}?`, linkTimes(getState(), d, now).map(timeOption));
         const first = getState().polls.find((p) => p.id === id)?.options[0];
         if (first) actions.toggleVote(id, first.id);
-        return { kind: "poll", ids: [id], poll: id, message: tr("Poll added"), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) };
+        return { kind: "poll", ids: [id], poll: id, message: tr("Poll added"), href: `/app/space?id=${spaceId}&tab=polls`, undo: back(asking([id], "poll"), () => actions.deletePoll(id)) };
       }
       const id = addPlan({ spaceId, title: d.title, allDay: d.allDay, ...w, ...(asks ? { rsvp: { [ME]: "going" } } : {}) });
       return { kind: "event", ids: [id], message: tr("“{title}” is in the calendar", { title: d.title }), href, undo: back(asking([id]), () => actions.deleteEvent(id)) };

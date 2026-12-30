@@ -30,7 +30,8 @@ import { glyph } from "@/components/ui/glyph";
 import { useToast } from "@/components/ui/toast";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
+import { correctCost } from "@/lib/askAnswer";
+import { addDays, atLocal, clockFormat, daysFrom, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan, type RepeatPick } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -79,7 +80,7 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean; /** A plan at another time: the others said yes to the old one, so the message offers to tell them (WCW-252). */ moved?: string };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean; /** A plan at another time: the others said yes to the old one, so the message offers to tell them (WCW-252). */ moved?: string; /** What is new, for asking the others about it (WCW-259). */ ids?: string[] };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
@@ -120,6 +121,8 @@ export type AddOptions = {
   answers?: Omit<OptionDraft, "from">[];
   amount?: string;
   currency?: Currency;
+  /** The card had "Ask" on: the others are asked about it once it is added. */
+  ask?: boolean;
   /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
   fromOverlap?: boolean;
 };
@@ -237,7 +240,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
-        const iv = allDay ? intervalFrom(date, "00:00", "00:00") : moved ?? intervalFrom(date, from, to);
+        // Whole days stay as many as they were.
+        const iv = allDay ? daysFrom(date, editing?.allDay ? editing : { start: 0, end: 0 }) : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
           // Same plan, same id: where it came from stays with it, and who's in too while its time does.
@@ -249,7 +253,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         if (opts.fromOverlap) countStep("plan_from_overlap");
         ideaUsed(spaceId);
         notifyMoment("plan");
-        onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
+        onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true, ids: [id] });
       }}
     >
       <VStack gap={2}>
@@ -392,7 +396,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
         const owner = who || (rotate ? rotate[0] : undefined);
         const t = name.charAt(0).toUpperCase() + name.slice(1);
         const id = actions.addTask(spaceId, t, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined, details);
-        onDone({ message: rule ? tr("Added “{title}”, {when}", { title: t, when: repeatText(rule).toLocaleLowerCase() }) : tr("Added “{title}”", { title: t }), href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]) });
+        onDone({ message: rule ? tr("Added “{title}”, {when}", { title: t, when: repeatText(rule).toLocaleLowerCase() }) : tr("Added “{title}”", { title: t }), href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]), ids: [id] });
       }}
     >
       <VStack gap={2}>
@@ -608,6 +612,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
           message: trn(ids.length, "{n} item added", "{n} items added"),
           href: `/app/space?id=${spaceId}&tab=shopping`,
           undo: () => actions.unaddShopping(ids),
+          ids,
         });
       }}
     >
@@ -721,7 +726,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label, ...(o.start !== undefined ? { start: o.start, end: o.end } : {}) })), deadline, hidden);
           notifyMoment("poll");
-          onDone({ message: hidden ? tr("Hidden poll added") : pollAdded(spaceById(getState(), spaceId)), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: hidden ? tr("Hidden poll added") : pollAdded(spaceById(getState(), spaceId)), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id), ids: [id] });
         } catch (x) {
           setErr(x instanceof ActionError ? x.message : tr("Couldn’t save the poll."));
         }
@@ -878,7 +883,7 @@ function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = opts.am
   const typeTitle = (v: string) => {
     const next = editing ? q : parseQuickExpense(v, parseAmountMinor);
     if (next.amount !== q.amount) setAmount(next.amount ?? "");
-    if (next.currency && next.currency !== q.currency) setCurrency(next.currency);
+    if (next.currency && next.currency !== q.currency && CURRENCY_OPTIONS.some((o) => o.value === next.currency)) setCurrency(next.currency);
     setTitle(v);
     setErr(null);
   };
@@ -905,13 +910,13 @@ function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = opts.am
       for (const x of came) if (!memberRemovalBlock(getState(), spaceId, x.id)) actions.removeMember(spaceId, x.id);
       actions.removeCategories(spaceId, added);
     };
-    const id = editing ? actions.replaceExpense(editing.id, cost) : actions.addExpense(cost);
+    const fixed = editing ? correctCost(editing.id, cost) : undefined, id = editing ? fixed?.id : actions.addExpense(cost);
     if (!id) {
       takeBack();
       return setErr({ field: "gone", msg: tr("Someone changed or deleted this cost while you had it open. Close this to see how it is now.") });
     }
-    const undo = () => { if (editing) actions.replaceExpense(id, editing); else actions.deleteExpense(id); takeBack(); };
-    onDone({ message, href: `/app/space?id=${spaceId}&tab=money`, undo, landOn: editing ? undefined : id, receipt: billOf(cost) ? id : undefined, share });
+    const undo = () => { if (fixed) fixed.undo(); else actions.deleteExpense(id); takeBack(); };
+    onDone({ message, href: `/app/space?id=${spaceId}&tab=money`, undo, landOn: editing ? undefined : id, receipt: billOf(cost) ? id : undefined, share, ids: editing || !id ? undefined : [id] });
   };
   // Its receipt (WCW-228) stands on a cost that was shared when it opened, and follows the form from there.
   const savedBill = editing ? billOf(editing) : null;

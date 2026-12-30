@@ -7,6 +7,7 @@
  * Pure: no framework, no clock of its own (pass `today`), English words only.
  */
 
+import { DROP_IT_IN } from "./dropFlag";
 import type { Currency } from "./money";
 
 export type QuickSpan = { kind: "day" | "time" | "allDay"; start: number; end: number };
@@ -375,7 +376,8 @@ export function parseQuickTask(line: string, today: string, now: string, people:
 }
 
 const CUR: Record<string, Currency> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK", "zł": "PLN", zl: "PLN", pln: "PLN" };
-const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc|zł|zl|pln)`;
+// Złoty only where one can be picked and kept (WCW-259): without the flag, the database may not know it yet.
+const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc${DROP_IT_IN ? "|zł|zl|pln" : ""})`;
 const AMOUNT_AT_END = new RegExp(String.raw`(?:^|\s)${CUR_RE}?\s?(\d[\d\s.,']*\d|\d)(?:,-)?\s?${CUR_RE}?\s*$`, "iu");
 const AMOUNT_AT_START = new RegExp(String.raw`^\s*${CUR_RE}?\s?(\d[\d.,']*\d|\d)(?:,-)?\s?${CUR_RE}?(?=\s)`, "iu");
 

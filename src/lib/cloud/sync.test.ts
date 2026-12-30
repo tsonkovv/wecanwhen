@@ -1128,7 +1128,7 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
   });
 
-  it("an answer given on a phone that hasn't heard of the new time leaves the plan where it is now (WCW-259)", async () => {
+  it("an answer given on a phone that hasn't heard of the new time counts for the old one only: the plan stays where it is now, and is asked about again (WCW-259)", async () => {
     const E = "00000000-0000-0000-0000-0000000000e7";
     db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00.000Z", ends_at: "2026-12-19T20:00:00.000Z", all_day: false, created_at: "2026-12-10T10:00:00Z" }];
     await boot(linked({ tasks: [] }));
@@ -1136,8 +1136,57 @@ describe("sync engine (WCW-036)", () => {
     store.actions.answerEvent(E, "going");
     await sync.syncNow();
     expect(db.rows("events")).toMatchObject([{ title: "Late dinner", starts_at: "2026-12-20T18:00:00.000Z", ends_at: "2026-12-20T20:00:00.000Z" }]);
+    expect(db.rows("event_responses")).toEqual([]);
+    expect([store.getState().events[0].title, store.getState().events[0].rsvp, outbox()]).toEqual(["Late dinner", undefined, []]);
+  });
+
+  it("a new name alone doesn't undo an answer, and taking one back needs no check (WCW-259)", async () => {
+    const E = "00000000-0000-0000-0000-0000000000e7";
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00+00:00", ends_at: "2026-12-19T20:00:00+00:00", all_day: false, created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    Object.assign(db.rows("events")[0], { title: "Late dinner" });
+    store.actions.answerEvent(E, "going");
+    await sync.syncNow();
     expect(db.rows("event_responses")).toMatchObject([{ event_id: E, member_id: MY, answer: "going" }]);
-    expect(store.getState().events[0].title).toBe("Late dinner");
+    Object.assign(db.rows("events")[0], { starts_at: "2026-12-20T18:00:00+00:00", ends_at: "2026-12-20T20:00:00+00:00" });
+    store.actions.answerEvent(E, null);
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toEqual([]);
+  });
+
+  describe("whose task it is, changed on a phone that is behind (WCW-259)", () => {
+    const take = () => store.actions.putTask({ ...store.getState().tasks[0], assignee: "me" });
+    beforeEach(async () => {
+      db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, created_at: "2026-12-14T08:00:00Z" }];
+      await boot(linked());
+    });
+    it("changes nothing else about it", async () => {
+      Object.assign(db.rows("tasks")[0], { title: "Bins and glass", due_on: "2026-12-20" });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Bins and glass", due_on: "2026-12-20", assignee_id: MY, done: false }]);
+      expect(outbox()).toEqual([]);
+    });
+    it("comes too late once it is done or somebody else's", async () => {
+      Object.assign(db.rows("tasks")[0], { assignee_id: JAMIE });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ assignee_id: JAMIE }]);
+      expect(store.getState().tasks[0].assignee).toBe(JAMIE);
+      Object.assign(db.rows("tasks")[0], { assignee_id: null, done: true });
+      await sync.syncNow();
+      expect(store.getState().tasks[0].done).toBe(true);
+    });
+    it("goes up with the rest when more of it changed first, and a chain of hands counts as one", async () => {
+      store.actions.putTask({ ...store.getState().tasks[0], title: "Glass" });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Glass", assignee_id: MY }]);
+      store.actions.putTask({ ...store.getState().tasks[0], assignee: undefined });
+      store.actions.putTask({ ...store.getState().tasks[0], assignee: JAMIE });
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Glass", assignee_id: JAMIE }]);
+    });
   });
 
   it("a plan changed and then answered, both still waiting: the change goes up too (WCW-259)", async () => {
@@ -1207,6 +1256,9 @@ describe("sync engine (WCW-036)", () => {
       await sync.syncNow(); // pulls again
       expect([outbox(), heldOps()]).toEqual([[], []]);
       expect(store.getState().asks.map((a) => a.id)).toEqual([id]);
+      store.actions.unask(id); // Undo
+      await sync.syncNow();
+      expect([outbox(), heldOps(), store.getState().asks]).toEqual([[], [], []]);
     });
 
     it("the public release doesn't read them", async () => {

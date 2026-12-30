@@ -26,6 +26,9 @@ import { ADD_KINDS, visibleKinds } from "./kinds";
 import { DropIn } from "./DropIn";
 import { WideKind } from "./WideKind";
 import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { DROP_KINDS, type DropKind } from "@/lib/domain/drop";
+import { askAboutNew } from "@/lib/askNew";
+import { countWave1 } from "@/lib/togetherCount";
 import { msg, tr, useI18n } from "@/lib/i18n";
 import { haptic, usePrefs } from "@/lib/prefs";
 import { openPlanCard, openReceipt, openVote } from "@/lib/shareCards";
@@ -57,6 +60,12 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
     // what landed (WCW-100). A plan keeps the big burst; an edit stays quiet.
     const kind = dropped ?? (step !== "pick" && step !== null && editingKind(opts, step) !== step ? step : null);
     if (kind) momentFeel(kind);
+    // From the card into the whole form: it is still the line that was dropped in, and the others are still asked about it.
+    if (!dropped && opts.ask !== undefined && a.ids && kind && (DROP_KINDS as readonly string[]).includes(kind)) {
+      countWave1("drop_confirmed");
+      const unask = opts.ask ? askAboutNew(kind as DropKind, a.ids) : undefined, back = a.undo;
+      if (unask) a = { ...a, landOn: undefined, undo: () => { unask(); back?.(); } };
+    }
     setStep(null);
     // A cost or a note isn't on the screen you came from, so you land on its list with the new
     // row in view (WCW-216). The budget card shows its own costs, so adding from it stays put.
@@ -155,6 +164,7 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
               </HStack>
               <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
+            {step === k.k && opts.ask && <HStack gap={2} vAlign="center"><Icon icon={glyph("users")} size="sm" color="secondary" /><Text type="supporting" color="secondary">{tr("When you add it, it goes out as a question.")}</Text></HStack>}
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} onLeave={() => setStep(null)} />}
           </VStack>
         </FormSheet>

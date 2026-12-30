@@ -1,7 +1,7 @@
 // Drop it in (WCW-259), beta build only (NEXT_PUBLIC_DROP_IT_IN=beta): one line in Add becomes a card (plan, task,
 // shopping, poll, cost); type, day and name are one tap to put right; nothing is saved before the card's button and no
 // request carries the words; what was added reads back on Today and in the space. Then the other side: five questions,
-// each answered with one tap, and Undo. Czech, Polish, Ukrainian and Bulgarian fit at 320 px.
+// each answered with one tap, and Undo. Czech, Polish, Ukrainian and Bulgarian fit at 320 px, two of them also at 390.
 // With DROP_OFF=1 it checks a normal build instead: the old Add and no questions on Today.
 //   BASE_URL=http://localhost:3000 node e2e/drop.cjs
 const fs = require('fs');
@@ -98,6 +98,11 @@ async function type(b) {
   await box.press('Enter');
   ok(count(await store(p)) === before, 'nor by Enter');
 
+  await sheet.getByRole('textbox', { name: 'Option 1' }).press('Enter');
+  await is('pay rent 4500', 'expense', /2,250 each/);
+  await sheet.getByRole('textbox', { name: 'Amount' }).press('Enter');
+  ok(await card.isVisible() && count(await store(p)) === before, 'nor by Enter in a poll’s answer or in the amount');
+
   // One tap each: another type, another day. The name: tap it and type.
   await is('bins Sun', 'task', /Sun 14 Mar/);
   await kinds.getByRole('button', { name: 'Shopping' }).click();
@@ -106,8 +111,11 @@ async function type(b) {
   await sheet.getByRole('group', { name: 'Quick days' }).getByRole('button', { name: 'Sat 13' }).click();
   ok(/Sat 13 Mar/.test(await says(card)), 'wrong day: one tap');
   await card.getByRole('button', { name: /^Change the name/ }).click();
-  await sheet.getByRole('textbox', { name: 'Name' }).fill('Bins and glass');
-  await sheet.getByRole('textbox', { name: 'Name' }).press('Enter');
+  const name = sheet.getByRole('textbox', { name: 'Name' });
+  await name.press('End');
+  await p.keyboard.type(' and glass');
+  ok(await name.inputValue() === 'Bins and glass', 'the name takes one letter after another');
+  await name.press('Enter');
   ok(/Bins and glass/.test(await says(card)) && count(await store(p)) === before, 'wrong name: tap it and type, still nothing saved');
   await sheet.getByRole('button', { name: 'Add and ask' }).click();
   await p.getByText('“Bins and glass” added. Jamie gets asked.').first().waitFor();
@@ -153,6 +161,12 @@ async function type(b) {
   const form = p.getByRole('dialog', { name: 'New plan' });
   await form.waitFor();
   ok(/Dentist/.test(await form.getByRole('textbox').first().inputValue()) && /11 Mar/.test(await form.innerText()), 'More options opens the whole form, filled in');
+  ok(/it goes out as a question/.test(await form.innerText()), 'and says that it still asks');
+  const asksNow = (await store(p)).asks.length;
+  await form.getByRole('button', { name: 'Add plan' }).click();
+  await form.waitFor({ state: 'hidden' });
+  s = await store(p);
+  ok(s.events.at(-1).title === 'Dentist' && s.asks.length === asksNow + 1 && s.asks.at(-1).items[0] === s.events.at(-1).id, 'added from there it asks as it would have from the card');
   const leaked = sent.filter((x) => /ramen|oat(\s|%20|\+)milk|dentist|glass|4500|birthday/i.test(x));
   ok(!leaked.length, `no request carried the words (${sent.length} looked at)`);
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
@@ -173,8 +187,26 @@ async function answer(b) {
     await left(kind);
     took.push(Date.now() - t);
   };
+  // Another question, sooner than this one, comes in while I read: mine stays under my thumb.
+  const other = await ctx.newPage();
+  await other.goto(`${B}/robots.txt`);
+  await other.evaluate((spaceId) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), start = +new Date('2027-03-10T18:00:00+01:00');
+    s.events.push({ id: 'q-n', spaceId, title: 'Coffee', start, end: start + 3_600_000, allDay: false, rsvp: { 'demo-jamie': 'going' } });
+    s.asks.push({ id: 'a-n', spaceId, kind: 'event', items: ['q-n'], by: 'demo-jamie', at: start - 1000 });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  }, home);
+  await ask(p).getByText(/5 more after this/).waitFor();
+  ok(/Pizza/.test(await says(ask(p))), 'a sooner question that comes in doesn’t take the place of the one in front of me');
+  await other.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    localStorage.setItem('wcw-data-v1', JSON.stringify({ ...s, events: s.events.filter((e) => e.id !== 'q-n'), asks: s.asks.filter((a) => a.id !== 'a-n') }));
+  });
+  await ask(p).getByText(/4 more after this/).waitFor();
+  await other.close();
   await one('event', 'Yes');
   ok((await store(p)).events.find((e) => e.id === 'q-e').rsvp.me === 'going', 'one tap: I’m going');
+  ok(await p.getByText('“Pizza”: Yes. Jamie will see it.').first().isVisible(), 'it says what I answered and who sees it');
   await p.getByRole('button', { name: 'Undo' }).click();
   await p.locator('[data-testid="asked-card"][data-kind="event"]').waitFor();
   ok(!(await store(p)).events.find((e) => e.id === 'q-e').rsvp.me, 'Undo: the question is back, unanswered');
@@ -201,8 +233,8 @@ async function answer(b) {
 }
 
 /** Whole words on the card and the question, and nothing wider than a small phone. */
-async function fits(b, lang, [plan, poll], add) {
-  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 } }, lang);
+async function fits(b, lang, [plan, poll], add, width = 320) {
+  const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: width === 320 ? 640 : 844 } }, lang);
   const cut = (root) => p.evaluate((sel) => [...document.querySelectorAll(`${sel} button, ${sel} .astryx-text`)].filter((el) => el.offsetParent && !el.closest('.chip-strip') && [el, ...el.querySelectorAll('*')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible')).map((el) => el.innerText.slice(0, 40)), root);
   await p.getByRole('button', { name: add, exact: true }).first().click();
   const box = p.getByRole('dialog').filter({ visible: true }).getByRole('textbox').first();
@@ -213,7 +245,7 @@ async function fits(b, lang, [plan, poll], add) {
     await p.waitForTimeout(300);
     await shot(p, `${lang}-${kind}`);
     const c = await cut('dialog[open]');
-    ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: “${line}” is a ${kind} and fits 320 px ${c.join(' | ')}`);
+    ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: “${line}” is a ${kind} and fits ${width} px ${c.join(' | ')}`);
   }
   await seed(p);
   await p.reload();
@@ -224,7 +256,7 @@ async function fits(b, lang, [plan, poll], add) {
     await p.waitForTimeout(400);
     await shot(p, `${lang}-asked-${kind}`);
     const c = await cut('[data-testid="asked-card"]');
-    ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: the question about a ${kind} fits 320 px ${c.join(' | ')}`);
+    ok(!c.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: the question about a ${kind} fits ${width} px ${c.join(' | ')}`);
     await ask(p).locator(kind === 'poll' ? '[role=group] > button' : '.asked-answers button').first().click();
   }
   ok(!errors.length, `${lang}: no page errors ${errors.join(' | ')}`);
@@ -234,10 +266,12 @@ async function fits(b, lang, [plan, poll], add) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   if (process.env.DROP_OFF) await off(b);
+  else if (process.env.DROP_ONLY === 'answer') await answer(b);
   else {
     await Promise.all([type(b), answer(b)]);
     await Promise.all([fits(b, 'cs', ['Večeře v pátek v 19?', 'kino nebo divadlo?'], 'Přidat'), fits(b, 'pl', ['Kolacja w piątek o 19?', 'kino czy teatr?'], 'Dodaj')]);
     await Promise.all([fits(b, 'uk', ['Вечеря 19:00?', 'кіно чи театр?'], 'Додати'), fits(b, 'bg', ['Вечеря 19:00?', 'кино или театър?'], 'Добави')]);
+    await Promise.all([fits(b, 'pl', ['Kolacja w piątek o 19?', 'kino czy teatr?'], 'Dodaj', 390), fits(b, 'uk', ['Вечеря 19:00?', 'кіно чи театр?'], 'Додати', 390)]);
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

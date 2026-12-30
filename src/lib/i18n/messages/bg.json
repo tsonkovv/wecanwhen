@@ -1682,7 +1682,7 @@
   "Drag across days": "Плъзни през дните",
   "Pick a button, then drag over a run of days to paint them in one go.": "Избери бутон и плъзни през няколко дни, за да ги оцветиш наведнъж.",
   "Painted. Tap a painted day to take it off again.": "Оцветено. Докосни оцветен ден, за да го махнеш.",
-  "Type it the way you’d say it": "Бързо въвеждане на английски",
+  "Type it the way you’d say it": "Пиши, както говориш",
   "In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time.": "Добавянето разбира кратки записи на английски: „Bins every Tue“ задава повторение, а „Dinner Fri 7pm“ деня и часа.",
   "Polls with hidden votes": "Анкети със скрити гласове",
   "Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu.": "Когато питаш, включи „Скрий гласовете до гласуване“: никой не вижда избора на другите, преди да избере. Анкетата се променя по-късно от менюто ѝ.",
@@ -3600,9 +3600,9 @@
   "That time has passed.": "Този час вече мина.",
   "The right amount": "Правилната сума",
   "There’s already a plan then: {title}": "По това време вече има план: {title}",
-  "They answer with one tap: Yes, Change or No.": "Отговарят с едно докосване: Да, Промени или Не.",
+  "They answer with one tap: Yes, Change or No.": "Отговор с едно докосване: Да, Промени или Не.",
   "They vote in the browser. No app, no account.": "Гласуват в браузъра. Без приложение и профил.",
-  "They vote with one tap.": "Гласуват с едно докосване.",
+  "They vote with one tap.": "Глас с едно докосване.",
   "Type it in a few words": "Напиши го с няколко думи",
   "Waiting for {name}": "Чакаме: {name}",
   "What do you say?": "Какво ще кажеш?",
@@ -3622,20 +3622,24 @@
   "kind|Shopping": "Пазаруване",
   "{name} asks": "{name} пита",
   "{name} suggests another time": "{name} предлага друг час",
-  "{name} will see your answer.": "{name} ще види отговора ти.",
   "{name}: change": "{name}: промяна",
   "{name}: maybe": "{name}: може би",
   "{name}: no": "{name}: не",
   "{name}: yes": "{name}: да",
-  "“{title}” added. The others get asked.": "Добавено: „{title}“. Питаме останалите.",
-  "“{title}” added. {name} gets asked.": "Добавено: „{title}“. Въпросът отива при {name}.",
-  "{n} items": {
-    "one": "{n} продукт",
-    "other": "{n} продукта"
-  },
+  "“{title}” added. The others get asked.": "Добавено: „{title}“. Останалите ще получат въпроса.",
+  "“{title}” added. {name} gets asked.": "Добавено: „{title}“. {name} ще получи въпроса.",
   "{n} more after this": {
     "one": "после още {n}",
     "other": "после още {n}"
   },
-  "In Add, write one line: “Dinner Fri 7pm” is a plan, “cinema or theatre?” a poll, “rent 4500” a cost. Tap another type if it guessed wrong.": "В „Добави“ напиши един ред: „Вечеря 19:00“ е план, „кино или театър?“ е анкета, „наем 450“ е разход. Ако видът не е верен, докосни друг."
+  "In Add, write one line: “Dinner Fri 7pm” is a plan, “cinema or theatre?” a poll, “rent 4500” a cost. Tap another type if it guessed wrong.": "В „Добави“ напиши един ред: „Вечеря 19:00“ е план, „кино или театър?“ е анкета, „наем 450“ е разход. Ако видът не е верен, докосни друг.",
+  "{name} gets asked.": "{name} ще получи въпроса.",
+  "The others get asked.": "Останалите ще получат въпроса.",
+  "When you add it, it goes out as a question.": "След добавянето останалите ще получат въпрос.",
+  "Plans don’t repeat. This adds only this one.": "Плановете не се повтарят. Добавя се само този.",
+  "They choose from: {times}": "За избор: {times}",
+  "Can’t answer yet: {names}": "Засега без достъп: {names}",
+  "Starting on": "Начало",
+  "What should be on the list?": "Какво да се купи?",
+  "“{title}”: {answer}. {name} will see it.": "„{title}“: {answer}. {name} ще го види."
 }
