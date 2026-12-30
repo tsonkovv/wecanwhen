@@ -4,9 +4,10 @@
  * (WCW-D49): never what somebody typed, a name, a time or an id.
  *
  * WAVE1_COUNT_ON is the founder's switch: the privacy page says what is counted, and its sentence follows this switch.
- * Off until Plamen has said yes to that sentence.
+ * On since Plamen's yes of 2026-12-30 ("Yes, with counting"). The sentence names only what people can do already: the
+ * lighter day, Today's ticks and the week's picture join it with their own slice.
  * No framework imports.
  */
-export const WAVE1_COUNT_ON: boolean = false;
+export const WAVE1_COUNT_ON: boolean = true;
 export const WAVE1_STEPS = ["drop_created", "drop_confirmed", "partner_answered", "low_battery_proposed", "low_battery_accepted", "score_tick", "week_picture_shared"] as const;
 export type Wave1Step = (typeof WAVE1_STEPS)[number];

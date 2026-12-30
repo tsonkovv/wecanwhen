@@ -41,7 +41,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="27 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="30 December 2026" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -220,9 +220,8 @@ export default function Privacy() {
       )}
       {FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (
         <p>
-          We count, the same way, that a line you typed was read and shown as a card, that the card was added, that a
-          question from another person was answered, that a lighter day was suggested or taken, that something was ticked
-          off on Today, and that the picture of a week was shared. Never what you typed: it is read on your device.
+          We count, the same way, that a line you typed was read and shown as a card, that the card was added, and that a
+          question from another person was answered. Never what you typed: it is read on your device.
         </p>
       )}
       {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (

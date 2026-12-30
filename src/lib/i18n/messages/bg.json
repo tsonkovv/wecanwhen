@@ -3641,5 +3641,8 @@
   "Can’t answer yet: {names}": "Засега без достъп: {names}",
   "Starting on": "Начало",
   "What should be on the list?": "Какво да се купи?",
-  "“{title}”: {answer}. {name} will see it.": "„{title}“: {answer}. {name} ще го види."
+  "“{title}”: {answer}. {name} will see it.": "„{title}“: {answer}. {name} ще го види.",
+  "Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.": "Докосни „Добави“ и напиши един ред: „Пица 19:00?“, „мляко“ или „наем 450“. Погледни картата и я добави.",
+  "One tap to answer": "Отговор с едно докосване",
+  "Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.": "Попитай за план, задача, пазаруването или разход. Другите отговарят в „Днес“: Да, Промени или Не."
 }

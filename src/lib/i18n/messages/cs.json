@@ -3949,5 +3949,8 @@
   "Can’t answer yet: {names}": "Zatím bez přístupu: {names}",
   "Starting on": "Začátek",
   "What should be on the list?": "Co koupit?",
-  "“{title}”: {answer}. {name} will see it.": "„{title}“: {answer}. {name} to uvidí."
+  "“{title}”: {answer}. {name} will see it.": "„{title}“: {answer}. {name} to uvidí.",
+  "Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.": "Klepni na Přidat a napiš jeden řádek: „Pizza v pátek?“, „mléko“ nebo „nájem 4500“. Zkontroluj kartu a přidej ji.",
+  "One tap to answer": "Odpověď jedním klepnutím",
+  "Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.": "Zeptej se na plán, úkol, nákup nebo výdaj. Ostatní odpoví na obrazovce Dnes: Ano, Změnit nebo Ne."
 }
