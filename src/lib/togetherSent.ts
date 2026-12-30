@@ -1,6 +1,6 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
 import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
-import { MAX_IDEAS, daysOf, decodeTogether, encodeTogether, isOver, joinTogether, marksOf, votesWith, withIdeas, withMarks, withPerson, type Together } from "./domain/together";
+import { MAX_IDEAS, daysOf, decodeTogether, encodeTogether, isOver, joinTogether, marksOf, votesWith, withIdeas, withMarks, withPerson, type Person, type Together } from "./domain/together";
 import { draftKey, type AnswerDraft } from "./domain/answerChips";
 import { lastAhead, nightDay } from "./together";
 
@@ -51,8 +51,8 @@ export interface Made {
   isNew?: true;
   /** made by one of the others, out of an answer from this phone: the last version that was opened here (WCW-252) */
   theirs?: true;
-  /** several answers put together here (WCW-263): the link it began with, and what this phone kept of that one. Until it goes, that one can come back */
-  apart?: { code: string; made?: Made };
+  /** several answers put together here (WCW-263): the link it began with, how many people were in it then, and what this phone kept of the first. Until it goes, that one can come back */
+  apart?: { code: string; n: number; made?: Made };
 }
 const loadMade = (): Made[] => {
   try {
@@ -72,6 +72,9 @@ const saveMade = (all: Made[]) => {
   } catch {}
 };
 export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
+/** The name this phone's owner has in this link: the one they answered the same person under, whatever they call themselves on a link of their own since (WCW-263). */
+export const nameIn = (t: Together, code: string): string | null =>
+  madeHere(code)?.me ?? loadMade().find((m) => m.me && draftKey(decodeTogether(m.code)!) === draftKey(t) && t.people.slice(1).some((p) => same(p.name, m.me!)))?.me ?? null;
 /** `before`: the link it was made from, which it takes the place of. */
 export function noteMade(code: string, before: string, more: Pick<Made, "came" | "me" | "isNew" | "apart"> = {}) {
   const list = loadMade(), was = list.find((m) => m.code === before);
@@ -194,6 +197,23 @@ export function withMyNewest(code: string): string | null {
 }
 
 /**
+ * Everybody in these links (the newest first) with the times they gave last, each as a link of their own with its sender.
+ * A link says who made it: the last one in it with anything new. Whoever else it brings has the times of the link it was
+ * made from, so those don't count as newer than their own answer.
+ */
+function newestOf(every: Together[], first: string[]): Together[] {
+  const seen = new Set<string>(), last = new Map<string, { k: Together; p: Person; own: boolean }>(), id = (n: string) => n.toLowerCase();
+  for (const k of [...every].reverse()) {
+    const said = (p: Person) => JSON.stringify([id(p.name), p.free, (k.ideas ?? []).filter((_, i) => p.votes?.[i])]), news = k.people.slice(1).filter((p) => !seen.has(said(p)));
+    news.forEach((p, i) => {
+      const own = i === news.length - 1;
+      seen.add(said(p));
+      if (own || !last.get(id(p.name))?.own) last.set(id(p.name), { k, p, own });
+    });
+  }
+  return [...new Set([...first, ...every.flatMap((k) => k.people.slice(1).map((p) => p.name))].map(id))].map((n) => { const { k, p } = last.get(n)!; return { ...k, people: [k.people[0], p] }; });
+}
+/**
  * In a group chat everybody taps the first link, so each answer comes back as a link of its own and nobody ever saw all of
  * them together (WCW-263). Who else answered this very link, as far as this phone has seen, and the link that holds them all.
  * Only ever offered: the same times may have gone to two people who don't know of each other (WCW-252). An answer about
@@ -214,43 +234,47 @@ export function othersWhoAnswered(t: Together): Others | null {
   if (t.people.length < 2) return null;
   const sent = entryOf(loadSent(), t), days = daysOf(t);
   const keys = new Set([linkKey(t), ...(sent ? [sent.key, ...(sent.also ?? [])] : [])]);
-  // What was opened first, the newest at the top: an older version of somebody's times doesn't come back in.
-  const made = loadMade(), more = [...(sent ? [...(sent.answers ?? []), sent.code] : []), ...made.map((m) => m.code)].flatMap((c) => {
+  // What came last at the top, also when an older answer is the one on screen: nobody's older times come back in.
+  const made = loadMade(), codes = [...new Set([...(sent ? [...(sent.answers ?? []), sent.code] : []), ...made.map((m) => m.code)])], here = encodeTogether(t);
+  const every = (codes.includes(here) ? codes : [here, ...codes]).flatMap((c) => {
     const k = decodeTogether(c);
     if (!k || k.people.length < 2 || !keys.has(linkKey(k)) || !days.every((d) => daysOf(k).includes(d))) return [];
     return [{ ...k, people: k.people.map((p) => ({ ...p, free: marksOf(withMarks({}, daysOf(k), p.free), days) })) }];
   });
-  const all = joinTogether(t, more), names = all.people.slice(t.people.length).map((p) => p.name);
+  // Whoever is on screen first, and in the order they are there.
+  const all = joinTogether({ ...t, people: t.people.slice(0, 1) }, newestOf(every, t.people.slice(1).map((p) => p.name)));
+  const names = all.people.slice(t.people.length).map((p) => p.name);
   if (!names.length) return null;
-  const every = [t, ...more].flatMap((k) => k.people.slice(1)), once = (list: string[]) => list.filter((n, i) => list.findIndex((x) => same(x, n)) === i);
+  const said = every.flatMap((k) => k.people.slice(1)), once = (list: string[]) => list.filter((n, i) => list.findIndex((x) => same(x, n)) === i);
   return {
     code: encodeTogether(all), names,
-    full: once(every.map((p) => p.name).filter((n) => !all.people.some((q) => same(q.name, n)))),
-    twice: all.people.slice(1).filter((p) => !made.some((m) => m.me && same(m.me, p.name)) && every.some((q) => same(q.name, p.name) && q.free.join() !== p.free.join())).map((p) => p.name),
-    lost: (all.ideas?.length ?? 0) < MAX_IDEAS ? [] : once(more.flatMap((k) => (k.ideas ?? []).filter((_, i) => k.people.some((p) => p.votes?.[i])))).filter((idea) => !all.ideas!.some((x) => same(x, idea))),
+    full: once(said.map((p) => p.name).filter((n) => !all.people.some((q) => same(q.name, n)))),
+    twice: all.people.slice(1).filter((p) => !made.some((m) => m.me && same(m.me, p.name)) && said.some((q) => same(q.name, p.name) && q.free.join() !== p.free.join())).map((p) => p.name),
+    lost: (all.ideas?.length ?? 0) < MAX_IDEAS ? [] : once(every.flatMap((k) => (k.ideas ?? []).filter((_, i) => k.people.some((p) => p.votes?.[i])))).filter((idea) => !all.ideas!.some((x) => same(x, idea))),
   };
 }
 /** All of them in one link, made here out of the one on screen; `me`: this phone's owner in it. */
-export const noteJoined = (code: string, before: string, me?: string) => noteMade(code, before, { ...(me ? { me } : {}), apart: { code: before, ...(madeHere(before) ? { made: madeHere(before)! } : {}) } });
+export const noteJoined = (code: string, before: string, me?: string) => noteMade(code, before, { ...(me ? { me } : {}), apart: { code: before, n: decodeTogether(code)!.people.length, ...(madeHere(before) ? { made: madeHere(before)! } : {}) } });
 /** Whether `takeApart` can still bring back the link before it: nobody else has this one. */
 export const canTakeApart = (m: Made | null): boolean => !!m?.apart && !m.went;
-/** Back to the link before several answers were put together, with one's own times as they are by now. Returns that link's code. */
+/** Back to the link before several answers were put together, with one's own times as they are by now, and whoever was added here since. Returns that link's code. */
 export function takeApart(code: string): string | null {
   const m = madeHere(code);
   if (!m?.apart || m.went) return null;
-  const { code: back, made } = m.apart, rest = loadMade().filter((x) => x.code !== code);
+  const { code: back, made, n } = m.apart, rest = loadMade().filter((x) => x.code !== code);
   // The link as it was put together, and every version of it since.
   const at = m.from?.indexOf(back) ?? -1, gone = [code, ...(m.from ?? []).slice(0, at < 0 ? undefined : at)];
   saveMade(made ? [made, ...rest] : rest);
   save(loadSent().map((s) => ({ ...s, ...(gone.includes(s.code) ? { code: back } : {}), ...(s.answers ? { answers: s.answers.filter((c) => !gone.includes(c)) } : {}) })));
-  // Times changed in between were meant for this one just as well.
-  const all = decodeTogether(code)!, one = decodeTogether(back)!, me = m.me, now = me && all.people.find((p) => same(p.name, me));
-  if (!now || !one.people.some((p) => same(p.name, me))) return back;
-  const said = (all.ideas ?? []).filter((_, i) => now.votes?.[i]), wide = withIdeas(one, said);
-  const next = withPerson(wide, { name: now.name, free: now.free, votes: votesWith(wide.ideas ?? [], [], said) }), c = encodeTogether(next);
+  // Times changed in between were meant for this one just as well, and somebody added in between is nowhere else.
+  const all = decodeTogether(code)!, one = decodeTogether(back)!;
+  const next = all.people.filter((p, i) => i >= n || (m.me && same(p.name, m.me) && one.people.some((q) => same(q.name, p.name)))).reduce((t, p) => {
+    const said = (all.ideas ?? []).filter((_, i) => p.votes?.[i]), wide = withIdeas(t, said);
+    return withPerson(wide, { name: p.name, free: p.free, votes: votesWith(wide.ideas ?? [], [], said) });
+  }, one), c = encodeTogether(next);
   if (c === back) return back;
   noteCorrected(one, next);
-  noteMade(c, back, { me });
+  noteMade(c, back, m.me ? { me: m.me } : {});
   return c;
 }
 /**

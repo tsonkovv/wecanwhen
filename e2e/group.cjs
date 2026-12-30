@@ -3,6 +3,7 @@
 //   never   Nothing is joined by itself, nothing is offered to whoever isn't in it, and other days or another person's link stay out of it.
 //   filled  Whoever answered opens somebody else's answer: their times are filled in, one tap to the result.
 //   newest  Times somebody changed since win over their older ones, in the joined link and in what is filled in; a changed link can still be taken apart; who doesn't fit is named.
+//   last    Somebody added after the answers were put together stays when they come apart; another name on one's own link asks nobody twice; a full link says so first; "someone else" starts empty.
 //   own     After answering: Make my own link, with their times in it; the answer to theirs comes back to them.
 //   card    The card on /t says who answered, and opens their answer.
 //   preview Each kind of link has its own address, words and picture, in five languages; the old address still works, and offline too.
@@ -65,6 +66,8 @@ const dark = (P) => P.p.locator('main .btn:not(.secondary):not(.ghost)').evaluat
 /** Who is in the link on this page. */
 const people = (P) => JSON.parse(Buffer.from(new URL(P.p.url()).hash.slice(2), 'base64url').toString())[+(new URL(P.p.url()).hash[1] === '2') + 1].map((x) => x[0]).join();
 const pathOf = (url) => new URL(url).pathname;
+/** How many times somebody has in the link on this page. */
+const times = (P, who) => { const v = JSON.parse(Buffer.from(new URL(P.p.url()).hash.slice(2), 'base64url').toString()), two = new URL(P.p.url()).hash[1] === '2'; const f = v[two ? 2 : 1].find((x) => x[0] === who)[1]; return two ? [...f].reduce((n, h) => n + parseInt(h, 16).toString(2).replaceAll('0', '').length, 0) : parseInt(f, 36).toString(2).replaceAll('0', '').length; };
 
 /** Alex's phone, with a link about the evenings that has gone out. */
 async function sender(b, opts, who = 'Alex') {
@@ -190,8 +193,6 @@ const STEPS = {
     const [A, link] = await sender(b);
     const S = await phone(b), R = await phone(b), K = await phone(b);
     const sam = await answer(S, link, 'Sam'), robin = await answer(R, link, 'Robin'), kim = await answer(K, link, 'Kim');
-    /** How many times somebody has in the link on this page. */
-    const times = (P, who) => { const v = JSON.parse(Buffer.from(new URL(P.p.url()).hash.slice(2), 'base64url').toString()), two = new URL(P.p.url()).hash[1] === '2'; const f = v[two ? 2 : 1].find((x) => x[0] === who)[1]; return two ? [...f].reduce((n, h) => n + parseInt(h, 16).toString(2).replaceAll('0', '').length, 0) : parseInt(f, 36).toString(2).replaceAll('0', '').length; };
     await open(A, sam);
     await open(A, robin);
     await A.p.keyboard.press('Tab');
@@ -244,7 +245,98 @@ const STEPS = {
     for (const n of ['Ben', 'Cleo', 'Dina', 'Emil', 'Finn', 'Gita', 'Hugo', 'Iva', 'Jan']) await open(G, linkOf([['Alex', '4444444'], [n, '4444444']]));
     ok(/no room for (Ben and Cleo|Cleo and Ben): one link holds up to 8 people/.test(await said(offer(G))), `nine answers: ${await said(offer(G))}`);
     await shot(G, 'full', true);
+    await button(G, 'Put the answers together').click();
+    await button(G, 'Send it to everyone').waitFor();
+    await open(G, B + '/t');
+    ok(/ have answered\. Open your link to see when you’re all free\./.test(await said(G.p.locator('main'))), 'and the card still speaks of all of them');
     await end(G);
+  },
+  async last(b) {
+    const [A, link] = await sender(b);
+    const S = await phone(b), R = await phone(b), M = await phone(b);
+    const sam = await answer(S, link, 'Sam'), robin = await answer(R, link, 'Robin');
+    // Sam, with a link of their own under another name.
+    await button(S, 'Make my own link').click();
+    await S.p.getByLabel('Your name').fill('Samuel');
+    await button(S, 'Get my link').click();
+    const own = await linkIn(S);
+    await button(S, 'Send the link').click();
+    const mia = await answer(M, own, 'Mia');
+
+    // Somebody answers on Alex's phone after the answers went into one link.
+    await open(A, sam);
+    await open(A, robin);
+    await button(A, 'Put the answers together').click();
+    await button(A, 'Send it to everyone').waitFor();
+    await button(A, 'Add someone else on this phone').click();
+    await A.p.getByRole('button', { name: /^Evenings/ }).click();
+    await A.p.getByLabel('Your name').fill('Dana');
+    await button(A, 'Show our overlap').click();
+    await button(A, 'Keep the answers apart').click();
+    await button(A, 'Put the answers together').waitFor();
+    ok(people(A) === 'Alex,Robin,Dana' && /^Sam answered this link too/.test(await said(offer(A))), `taken apart: Dana, added here since, is still in it (${people(A)})`);
+    await button(A, 'Put the answers together').click();
+    await button(A, 'Send it to everyone').click();
+    await A.p.getByText('Sent just now.').waitFor();
+    const all = await linkIn(A);
+    ok(people(A) === 'Alex,Robin,Dana,Sam', `and goes out with all of them (${people(A)})`);
+
+    // A name filled in from an answer isn't the one the phone goes by.
+    await open(S, robin);
+    ok(await S.p.getByLabel('Your name').inputValue() === 'Sam', 'Robin’s answer on Sam’s phone: Sam, as Alex knows them');
+    await button(S, 'Show our overlap').click();
+    await S.p.getByTestId('best-bet').waitFor();
+    await open(S, mia);
+    ok(await names(S) === 'Samuel & Mia' && !(await S.p.getByLabel('Your name').count()), `Mia’s answer to Samuel’s own link: the result (${await names(S)})`);
+    await open(S, all);
+    ok(/^Alex, /.test(await names(S)) && !(await S.p.getByLabel('Your name').count()), `the link with everybody, opened for the first time: the result, Sam is in it (${await names(S)})`);
+    await end(A, S, R, M);
+
+    // Older times that are opened last.
+    const [B2, first] = await sender(b);
+    const T = await phone(b);
+    const old = await answer(T, first, 'Sam');
+    await button(T, 'Edit my times').click();
+    await T.p.getByRole('button', { name: 'Clear' }).click();
+    await T.p.locator('button.ft-cell').nth(6).click();
+    await button(T, 'Show our overlap').click();
+    await button(T, 'Send it back').click();
+    await T.p.getByText('Sent just now.').waitFor();
+    for (const l of [old, await linkIn(T), linkOf([['Alex', '4444444'], ['Robin', '4444444']]), old]) await open(B2, l);
+    await button(B2, 'Put the answers together').click();
+    await button(B2, 'Send it to everyone').waitFor();
+    ok(times(B2, 'Sam') === 1, 'the older answer opened last: Sam’s newest times go in all the same');
+
+    // One tap on Robin's answer, then the phone goes to somebody else.
+    await open(T, linkOf([['Alex', '4444444'], ['Robin', '4444444']]));
+    await T.p.getByTestId('filled-in').waitFor();
+    await T.p.locator('button.ft-cell').nth(2).click();
+    await T.p.waitForFunction(() => /Sam/.test(localStorage.getItem('wcw-together-drafts') || ''));
+    await open(T, old);
+    await button(T, 'Add someone else on this phone').click();
+    await button(T, 'Show our overlap').waitFor();
+    ok(!(await T.p.locator('button.ft-cell[aria-pressed="true"]').count()) && !(await T.p.getByText('Picked up where you left off.').count()) && !/Sam/.test(await T.p.locator('form input, main input').evaluateAll((all) => all.map((e) => e.value).join())), 'someone else on this phone starts with nothing');
+
+    // A link with no room left: for whoever answered already, and for somebody new.
+    const full = linkOf(['Alex', 'Ben', 'Cleo', 'Dina', 'Emil', 'Finn', 'Gita', 'Hugo'].map((n) => [n, '4444444'])), N = await phone(b);
+    await open(T, full);
+    ok(await T.p.getByTestId('best-bet').isVisible() && !(await T.p.getByLabel('Your name').count()), 'a full link shows Sam, who found no room in it, when it works');
+    await open(N, full);
+    ok(await N.p.getByText('This link already has 8 people, the most it can hold.').isVisible(), 'and tells somebody new so before the questions');
+    await shot(N, 'no-room');
+    // Seven different ideas, and room for six.
+    const dinner = { ideas: ['Dinner', 'Drinks', 'Cinema'] };
+    await open(N, linkOf([['Zoe', '4444444', '7']], dinner));
+    await N.p.getByRole('button', { name: /^Evenings/ }).click();
+    await N.p.getByLabel('Your name').fill('Nina');
+    for (const idea of ['Bowling', 'Karaoke']) { await N.p.getByPlaceholder('e.g. Bowling').fill(idea); await N.p.keyboard.press('Enter'); }
+    await button(N, 'Show our overlap').click();
+    await N.p.getByTestId('best-bet').waitFor();
+    await open(N, linkOf([['Zoe', '4444444', '7'], ['Robin', '4444444', 'o']], { ideas: [...dinner.ideas, 'Chess', 'Skating'] }));
+    await N.p.getByTestId('filled-in').waitFor();
+    const main = await said(N.p.locator('main'));
+    ok(/Bowling/.test(main) && !/Karaoke/.test(main), 'ideas are filled in as far as the link has room');
+    await end(B2, T, N);
   },
   async own(b) {
     const [A, link] = await sender(b);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daysOf, decodeTogether, encodeTogether, withIdeas, withPerson, type Person, type Together } from "./domain/together";
-import { answeredBefore, canTakeApart, firstLook, hasAnswered, isFresh, keptLater, knownSince, loadSent, madeHere, noteCorrected, noteFresh, noteJoined, noteKept, noteMade, noteOpened, noteSent, noteWent, othersWhoAnswered, takeApart, waitingAnswer, withMyNewest } from "./togetherSent";
+import { answeredBefore, canTakeApart, firstLook, hasAnswered, isFresh, keptLater, knownSince, loadSent, madeHere, nameIn, noteCorrected, noteFresh, noteJoined, noteKept, noteMade, noteOpened, noteSent, noteWent, othersWhoAnswered, takeApart, waitingAnswer, withMyNewest } from "./togetherSent";
 import { whoAnswered } from "./domain/togetherSent";
 
 const storage = () => {
@@ -497,6 +497,64 @@ describe("a group answers one link, each with a link of their own (WCW-263)", ()
     expect(answeredBefore(second)).toMatchObject({ taps: on7(6), votes: [], added: [] });
     // Other days, somebody else's link, or one they are in: asked as ever, or not at all.
     for (const t of [{ ...sams, week: "2026-12-27" }, linkOf([["Zoe", [6]]]), mine]) expect(answeredBefore(t)).toBeNull();
+  });
+  it("somebody added here after the answers were put together stays when they come apart", () => {
+    sent();
+    for (const t of [sam, robin]) noteOpened(t, code(t));
+    const all = othersWhoAnswered(robin)!.code;
+    noteJoined(all, code(robin), "Ana");
+    noteOpened(decodeTogether(all)!, all);
+    const wide = withIdeas(decodeTogether(all)!, ["Bowling"]), more = withPerson(wide, { name: "Dana", free: on7(2), votes: [true] });
+    noteMade(code(more), all);
+    noteOpened(more, code(more));
+    const back = decodeTogether(takeApart(code(more))!)!;
+    expect(back.people.map((p) => p.name)).toEqual(["Ana", "Robin", "Dana"]);
+    expect([back.people[2].free, back.ideas, back.people[2].votes]).toEqual([on7(2), ["Bowling"], [true]]);
+    // And they come along when the answers are put together again.
+    expect(names(othersWhoAnswered(back)!.code)).toBe("Ana,Robin,Dana,Sam");
+  });
+  it("the newest times go in from whichever answer it is put together", () => {
+    sent();
+    const newer = plus(ana, "Sam", 2);
+    for (const t of [sam, newer, robin, sam]) noteOpened(t, code(t));
+    for (const t of [sam, newer, robin]) expect(decodeTogether(othersWhoAnswered(t)!.code)!.people.find((p) => p.name === "Sam")!.free).toEqual(on7(2));
+    // Whoever is on screen keeps their place in it.
+    expect(decodeTogether(othersWhoAnswered(sam)!.code)!.people.map((p) => p.name)).toEqual(["Ana", "Sam", "Robin"]);
+  });
+  it("times that only came along in somebody else's answer aren't newer than one's own", () => {
+    const newer = plus(ana, "Sam", 2), onOld = plus(sam, "Robin", 6), free = (t: Together, n: string) => decodeTogether(othersWhoAnswered(t)!.code)!.people.find((p) => p.name === n)!.free;
+    // Robin answered on Sam's first answer; that one was opened here before, or never.
+    for (const before of [[sam, newer, kim], [newer, kim]]) {
+      vi.stubGlobal("localStorage", storage());
+      sent();
+      for (const t of [...before, onOld]) noteOpened(t, code(t));
+      for (const t of [onOld, newer, kim]) expect([before.length, free(t, "Sam")]).toEqual([before.length, on7(2)]);
+      // Changed in a link with others in it: Sam made that one.
+      const again = { ...onOld, people: onOld.people.map((p) => (p.name === "Sam" ? { ...p, free: on7(14) } : p)) };
+      noteOpened(again, code(again));
+      for (const t of [again, onOld, newer]) expect(free(t, "Sam")).toEqual(on7(14));
+    }
+  });
+  it("a name put right after the answers were put together doesn't stand in the first link twice", () => {
+    const more = plus(sam, "Robin", 6);
+    noteMade(code(plus(robin, "Leo", 6)), code(robin), { me: "Robin" });
+    noteMade(code(more), code(sam), { me: "Robin", isNew: true });
+    const c = othersWhoAnswered(more)!.code;
+    noteJoined(c, code(more), "Robin");
+    const t = decodeTogether(c)!, bob = { ...t, people: t.people.map((p) => (p.name === "Robin" ? { ...p, name: "Bob" } : p)) };
+    noteMade(code(bob), c, { me: "Bob" });
+    expect(names(takeApart(code(bob)))).toBe("Ana,Sam,Robin");
+  });
+  it("whoever answered under one name is that person in the link with everybody, whatever they are called on their own", () => {
+    noteMade(code(sam), code(ana), { me: "Sam", isNew: true });
+    noteWent(code(sam), "shared");
+    const own = linkOf([["Samuel", [6]]]), all = plus(sam, "Robin", 6);
+    noteMade(code(own), "", { me: "Samuel" });
+    expect(nameIn(all, code(all))).toBe("Sam");
+    expect(nameIn(own, code(own))).toBe("Samuel");
+    // Not in a link they aren't in, nor in one somebody else sent.
+    expect(nameIn(robin, code(robin))).toBeNull();
+    expect(nameIn(linkOf([["Zoe", [6]], ["Sam", [6]]]), "")).toBeNull();
   });
   it("whoever answered is known when they make a link of their own, its sender isn't", () => {
     expect(hasAnswered()).toBe(false);
