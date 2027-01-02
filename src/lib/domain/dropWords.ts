@@ -58,6 +58,9 @@ export const EITHER = wordTest(`pizza pizzu pizzy pizze pizzę coffee beer beers
 /** Food that is bought, and at an hour is what we eat then: "pasta tonight 8pm". */
 export const DISH = wordTest(`pasta noodles spaghetti gnocchi steak* chicken salmon tacos tortillas wraps lasagna lasagne těstovin* špaget* gnocchi kuře losos* knedlík* makaron* pierogi kurczak* łosoś stek* макарони`);
 
+/** The hour after it is when it has to be here, not when it begins: "pasta by 6pm". */
+export const BY = /(?<![\p{L}\d])(?:by|before|until|till|do|pred|przed|до|перед|преди)\s*$/u;
+
 /** Something people go to, come to or do together. */
 export const EVENT = wordTest(`
 dinner lunch breakfast brunch supper drinks pub bar cinema movie movies film theatre theater concert gig show festival party bday anniversary wedding bbq barbecue picnic trip holiday holidays getaway visit date
