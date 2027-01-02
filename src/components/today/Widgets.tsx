@@ -16,6 +16,7 @@ import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -57,6 +58,10 @@ import { BALANCE_SCOPE } from "@/lib/costsText";
 import { formatLocale, list, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
+import { haptic } from "@/lib/prefs";
+import { openWeekPicture } from "@/lib/shareCards";
+import { pictureSpaces } from "@/lib/weekPicture";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -428,7 +433,16 @@ function Timeline({ s, now, today, proAsk }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
-    <Section id="week" title={tr("Timeline")} action={<Button variant="ghost" label={tr("Paint my days")} href="/app/paint" />}>
+    <Section
+      id="week"
+      title={tr("Timeline")}
+      action={(
+        <HStack gap={1} vAlign="center">
+          {WEEK_PICTURE && pictureSpaces(s).length > 0 && <IconButton variant="ghost" size="md" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture(); }} />}
+          <Button variant="ghost" label={tr("Paint my days")} href="/app/paint" />
+        </HStack>
+      )}
+    >
       <TimelineCard
         s={s}
         now={now}

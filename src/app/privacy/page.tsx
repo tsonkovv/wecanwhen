@@ -8,6 +8,7 @@ import { posthogLive } from "@/lib/domain/posthog";
 import { DROP_IT_IN } from "@/lib/domain/dropFlag";
 import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
 import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
 import { WAVE1_COUNT_ON } from "@/lib/domain/waveCount";
 import { MEAL_COUNT_ON } from "@/lib/domain/mealFlag";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
@@ -15,6 +16,14 @@ import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
+
+/** What Wave 1 counts, as far as this build has it. */
+const WAVE1_COUNTED = [
+  "a line you typed was read and shown as a card", "the card was added", "a question from another person was answered",
+  ...(LOW_BATTERY ? ["a lighter day was suggested or taken"] : []),
+  ...(TOGETHER_SCORE ? ["something you ticked off added to a week’s points"] : []),
+  ...(WEEK_PICTURE ? ["a picture of a week was shared or saved"] : []),
+];
 
 // T-004 / T-015: written against what the code does on main (Supabase EU, email-code sign-in,
 // device-only storage without an account, Free Together in the URL fragment, local .ics import,
@@ -111,6 +120,15 @@ export default function Privacy() {
         Only the members of a space can see what is in it. Availability is shared as free or busy, never what you are
         doing. We do not read your contacts or your calendars.
       </p>
+      {WEEK_PICTURE && (
+        <p>
+          Anyone in a space can make a picture of its week and share it with people outside the space. It shows when
+          everybody is free, when somebody is busy, on how many days a shift of each kind begins (worked out from the
+          hours that are marked), and on which days there are plans. It never says who is busy, though people who know
+          you may be able to tell. A plan’s title is on it only if the person sharing it picks that plan, and then as
+          it was written. The picture is made on their device and is never sent to us.
+        </p>
+      )}
       <p>
         If you add someone else’s name or details to a space, please make sure they are happy with that. They can
         write to us at {mail} to ask about it.
@@ -222,8 +240,7 @@ export default function Privacy() {
       )}
       {FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (
         <p>
-          We count, the same way, that a line you typed was read and shown as a card, that the card was added{LOW_BATTERY || TOGETHER_SCORE ? "," : ", and"} that a
-          question from another person was answered{LOW_BATTERY && `,${TOGETHER_SCORE ? "" : " and"} that a lighter day was suggested or taken`}{TOGETHER_SCORE && ", and that something you ticked off added to a week’s points"}. Never what you typed: it is read on your device.
+          We count, the same way, that {WAVE1_COUNTED.slice(0, -1).join(", that ")}, and that {WAVE1_COUNTED.at(-1)}. Never what you typed: it is read on your device.
         </p>
       )}
       {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (
