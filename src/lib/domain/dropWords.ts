@@ -55,6 +55,9 @@ export const GROCERY_PAIR = /(?<![\p{L}\d])(ice cream|toilet paper|loo roll|kitc
 export const EITHER = wordTest(`pizza pizzu pizzy pizze pizzę coffee beer beers wine tea sushi burger burgers cake káva kávu kafe pivo piva pivko víno vína dort dorty kawa kawę kawy kawka kawkę piwo piwa piwko wino wina tort ciasto kebab kebaba
 кава каву пиво вино піца піцу кафе бира пица gin rum vodka whisky`);
 
+/** Food that is bought, and at an hour is what we eat then: "pasta tonight 8pm". */
+export const DISH = wordTest(`pasta noodles spaghetti gnocchi steak* chicken salmon tacos tortillas wraps lasagna lasagne těstovin* špaget* gnocchi kuře losos* knedlík* makaron* pierogi kurczak* łosoś stek* макарони`);
+
 /** Something people go to, come to or do together. */
 export const EVENT = wordTest(`
 dinner lunch breakfast brunch supper drinks pub bar cinema movie movies film theatre theater concert gig show festival party bday anniversary wedding bbq barbecue picnic trip holiday holidays getaway visit date

@@ -117,7 +117,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ? [{
         version: "0.9.0",
         highlights: [
-          ...(TOGETHER_SCORE ? [{ route: "/app", target: "day-together", title: msg("Today together"), body: msg("Everything shared today is on one card. Tick it off and the week’s points go up for all of you.") }] : []),
+          ...(TOGETHER_SCORE ? [{ route: "/app", target: "day-together", company: true, title: msg("Today together"), body: msg("Everything shared today is on one card. Tick it off and the week’s points go up for all of you.") }] : []),
           ...(LOW_BATTERY ? [{ route: "/app", target: "low-battery", title: msg("Take it easy today"), body: msg("Tired? See what can wait and ask for a shorter evening. Nothing changes before your yes.") }] : []),
         ],
       }]

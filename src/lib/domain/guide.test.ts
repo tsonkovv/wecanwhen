@@ -91,6 +91,15 @@ describe("stored state and steps", () => {
     expect(planGuide({ state, freshUser: false, notes: news, uses })).toBeNull();
     expect(planGuide({ state, freshUser: false, notes: news })).toEqual({ kind: "whatsNew", notes: news.slice(0, 1) });
   });
+
+  it("says nothing of what is only there with somebody else, until somebody has joined", () => {
+    const news: ReleaseNote[] = [{ version: "0.9.0", highlights: [{ ...h("together"), company: true }, h("easy")] }];
+    const titles = (uses: (f: string) => boolean) => whatsNewSteps(news, { uses }).map((x) => x.title);
+    expect(titles((f) => f !== "company")).toEqual(["easy"]);
+    expect(titles(() => true)).toEqual(["together", "easy"]);
+    const card = RELEASE_NOTES.flatMap((n) => n.highlights).find((x) => x.target === "day-together");
+    if (card) expect(card.company).toBe(true);
+  });
 });
 
 describe("content", () => {

@@ -45,6 +45,17 @@ describe("what people said about a plan (WCW-261)", () => {
     expect(streakState(both, "2027-01-23").weeks).toBe(2);
   });
 
+  it("an evening this phone noted before answers were everybody's stays true once the plan moved on and somebody else answers for the new one", () => {
+    const later = plan({ start: FRI + 7 * DAY, end: FRI + 7 * DAY + 7_200_000 }), device: KeptLog = { p: { a: "kept", day: "2027-01-15" } }, was = planWas(later, dayOf);
+    const both = log([said("kept", FRI + 8 * DAY, { by: "ana", was })], [later], device);
+    expect(both).toEqual({ "p|2027-01-15": { a: "kept", day: "2027-01-15" }, p: { a: "kept", day: "2027-01-22" } });
+    expect(streakState(both, "2027-01-23").weeks).toBe(2);
+    // ...but a note beside an answer of my own is that answer, before its day was put right
+    expect(log([said("kept", FRI + 8 * DAY, { was })], [later], device)).toEqual({ p: { a: "kept", day: "2027-01-22" } });
+    // ...and what was said about that very day, or an earlier one, counts instead of the note
+    expect(log([said("missed", FRI + DAY, { by: "ana" })], [plan()], device)).toEqual({ p: { a: "missed", day: "2027-01-15" } });
+  });
+
   it("a plan that is gone keeps its answer; one I can't come to is not my evening", () => {
     expect(log([said("kept", FRI + DAY)], [])).toEqual({ p: { a: "kept", day: "2027-01-15" } });
     expect(log([said("kept", FRI + DAY)], [plan({ rsvp: { me: "no" } })])).toEqual({});

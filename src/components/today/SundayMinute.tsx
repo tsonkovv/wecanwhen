@@ -127,8 +127,8 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text type="supporting" color="secondary" textWrap="pretty">{tr("Every Sunday, one minute here to pick one plan for the week with your people. No alerts.")}</Text>
                 </VStack>
                 <HStack gap={2} wrap="wrap">
-                  <Button variant="primary" label={tr("Yes, every Sunday")} onClick={() => { haptic("tap"); setPrefs({ sundayMinute: true }); }} />
-                  <Button variant="secondary" label={tr("No thanks")} onClick={() => { haptic("soft"); setPrefs({ sundayMinute: false }); }} />
+                  <Button variant="primary" className="wrap-label" label={tr("Yes, every Sunday")} onClick={() => { haptic("tap"); setPrefs({ sundayMinute: true }); }} />
+                  <Button variant="secondary" className="wrap-label" label={tr("No thanks")} onClick={() => { haptic("soft"); setPrefs({ sundayMinute: false }); }} />
                 </HStack>
               </>
             )}
@@ -139,7 +139,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text weight="semibold">{weekday === 0 ? tr("Your Sunday minute") : tr("Your weekly minute")}</Text>
                   {backLine && <Text type="supporting" color="secondary" textWrap="pretty">{backLine}</Text>}
                 </VStack>
-                <HStack gap={2} wrap="wrap">
+                <HStack gap={2} wrap="wrap" className="sunday-row">
                   <Button variant="primary" label={tr("Next")} onClick={() => { haptic("tap"); setScreen("pick"); }} />
                   <Button variant="secondary" className="wrap-label" label={isNext ? tr("Pause next week") : tr("Pause this week")} onClick={() => { haptic("soft"); setScreen("paused"); pauseWeek(addDays(today, 1)); }} />
                 </HStack>
@@ -158,11 +158,11 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text weight="semibold">{tr("One plan for this week")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">{line ? `${line} ${tr("Make it the plan for this week?")}` : tr("Pick one plan for this week. Find a time, or let everyone vote.")}</Text>
                 </VStack>
-                <HStack gap={2} wrap="wrap">
+                <HStack gap={2} wrap="wrap" className="sunday-row">
                   {next
-                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", planIn(s, next.space.id, next.window)); }} />
-                    : <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
-                  <Button variant="secondary" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => { countFunnelStep("sunday_planned"); add("poll", spaceId ? { spaceId } : undefined); }} />
+                    ? <Button variant="primary" className="wrap-label" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", planIn(s, next.space.id, next.window)); }} />
+                    : <Button variant="primary" className="wrap-label" label={tr("Find time")} href="/app/find-time" />}
+                  <Button variant="secondary" className="wrap-label" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => { countFunnelStep("sunday_planned"); add("poll", spaceId ? { spaceId } : undefined); }} />
                 </HStack>
               </>
             )}
@@ -173,7 +173,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                   <Text weight="semibold">{tr("This week has a plan")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}{streakLine ? ` · ${streakLine}` : ""}</Text>
                 </VStack>
-                {WEEK_PICTURE && pictureSpaces({ ...s, activeSpaceId: ahead[0].spaceId }).length > 0 && <HStack><Button variant="secondary" className="wrap-label" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(addDays(today, 1)), spaceId: ahead[0].spaceId }); }} /></HStack>}
+                {WEEK_PICTURE && pictureSpaces({ ...s, activeSpaceId: ahead[0].spaceId }).length > 0 && <HStack className="sunday-row"><Button variant="secondary" className="wrap-label" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(addDays(today, 1)), spaceId: ahead[0].spaceId }); }} /></HStack>}
               </>
             )}
           </VStack>

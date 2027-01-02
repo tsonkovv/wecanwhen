@@ -328,16 +328,14 @@
      its own words, so "Costs" keeps its link beside it on the narrowest phone (WCW-223). */
   .section-head-main { flex: 1 1 9rem; min-width: 0; max-width: max-content; }
 
-  /* A row's second line (MetaLine.tsx): parts wrap whole. The box starts one dot's width early and
-     that strip is cut away, so the dot of a part that starts a line is out of sight. */
+  /* A row's second line (MetaLine.tsx): a part that doesn't fit takes a line of its own, and breaks inside only when
+     that is still too short for it (large text). The box starts one dot's width early and that strip is cut away, so
+     the dot of a part that starts a line is out of sight, and every line of a part starts where its first word does. */
   .meta-line { display: flex; flex-wrap: wrap; margin-inline-start: -.85em; clip-path: inset(-4px -4px -4px .85em); }
-  .meta-part { min-width: 0; }
-  .meta-part.is-whole { white-space: nowrap; }
+  .meta-part { position: relative; min-width: 0; }
   .meta-part:first-child { margin-inline-start: .85em; }
-  .meta-dot { display: inline-block; width: .85em; text-align: center; white-space: pre-wrap; }
-  /* A long part breaks inside: its second line starts where its first word does, not in the strip that is cut away. */
-  .meta-part:not(.is-whole, :first-child) { padding-inline-start: .85em; }
-  .meta-part:not(.is-whole) > .meta-dot { margin-inline-start: -.85em; }
+  .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  .meta-dot { position: absolute; inset-inline-start: 0; width: .85em; text-align: center; white-space: pre-wrap; } /* beside the words: no line breaks after it */
   /* The way back (BackLink.tsx), over a screen's title. Its words start where the title does; the
      44 px of thumb room reach up into the page's own top padding. */
   .back-link { display: flex; margin-block: -12px -4px; }

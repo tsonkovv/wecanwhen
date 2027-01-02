@@ -371,6 +371,22 @@ async function quick(b) {
   const c = await tight(p);
   await shot(p, 'long-name');
   ok(!c.length, `a long name on a button and a link in the list fit 320 px ${c.join(' | ')}`);
+
+  // Two windows: the offer stands open in the second one when the day is made lighter in the first.
+  await press('Undo');
+  await pill(p).waitFor();
+  const q2 = await ctx.newPage();
+  await q2.clock.install({ time: new Date(await p.evaluate(() => Date.now())) });
+  await q2.goto(`${B}/app`);
+  await pill(q2).click();
+  await card(q2).getByRole('button', { name: 'Make it lighter' }).waitFor();
+  await pill(p).click();
+  await lighter(p);
+  await card(q2).getByText('You’re taking it easy today').waitFor();
+  await q2.waitForTimeout(700);
+  await card(q2).getByRole('button', { name: 'Undo', exact: true }).click();
+  await until(async () => await pill(q2).count() === 1 && !(await card(q2).count()), 'Undo in the second window: the button is back there, not the offer it had open before');
+  await pill(p).waitFor();
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }

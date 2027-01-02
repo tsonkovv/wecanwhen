@@ -226,7 +226,7 @@ export function LowBattery({ s, now }: { s: State; now: number }) {
     if (!low) return;
     letTapSettle();
     const late = stillAsked(low), stay = putBack(low, Date.now());
-    dropLow(Date.now(), late); setLevel(LOW); haptic("soft");
+    dropLow(Date.now(), late); setOpen(false); setLevel(LOW); haptic("soft");
     showToast({ body: stay.length ? tr("Back as it was. This stays: {plans}", { plans: list(stay.map((e) => `${e.title}, ${oneLine(fmtDayShort(e.start))} ${fmtTimeRange(e.start, e.end)}`)) }) : tr("Back as it was"), uniqueID: "undo" });
   });
 

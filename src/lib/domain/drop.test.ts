@@ -135,6 +135,10 @@ describe("Drop it in: ways of saying it that went wrong once", () => {
   });
   it.each([["pizza 68 zł płacił Petr", "pl", "Pizza", "p2"], ["večeře 780 platila Ania", "cs", "Večeře", "p4"], ["zakupy 120 zapłaciła Ania", "pl", "Zakupy", "p4"], ["vecere za 1 350 platil Petr", "cs", "Vecere", "p2"], ["pizza 20 paid by Sam", "en", "Pizza", "p1"]])(
     "%s: who paid isn't part of the name", (line, lang, title, who) => expect(on(line, lang)).toMatchObject({ kind: "expense", title, who }));
+  it.each([["pasta tonight 8pm", "en", "20:00"], ["steak saturday at 7", "en", "19:00"], ["roast chicken sunday 1pm", "en", "13:00"], ["těstoviny dnes v 19", "cs", "19:00"], ["špagety v pátek 18:30", "cs", "18:30"], ["makaron dziś o 20", "pl", "20:00"], ["pierogi w niedzielę o 14", "pl", "14:00"]])(
+    "%s: a dish with an hour is a meal, and the hour isn't lost", (line, lang, from) => expect(on(line, lang)).toMatchObject({ kind: "event", sure: true, from }));
+  it.each([["pasta", "en"], ["pasta Fri", "en"], ["buy pasta tonight 8pm", "en"], ["pasta, milk tonight 8pm", "en"], ["milk 8pm", "en"], ["steak 12.50 Fri", "en"], ["pasta na zuby v 19", "cs"], ["koupit těstoviny v 19", "cs"], ["makaron", "pl"]])(
+    "%s: without one, or said so, it is still shopping", (line, lang) => expect(on(line, lang).kind).toBe("shopping"));
   it("things to buy for a day are a list, also with a drink among them", () => {
     expect(on("voda, chipsy, víno na pátek")).toMatchObject({ kind: "shopping", items: ["Voda", "Chipsy", "Víno"] });
     expect(on("piwo i chipsy na sobotę", "pl")).toMatchObject({ kind: "shopping", items: ["Piwo", "Chipsy"] });

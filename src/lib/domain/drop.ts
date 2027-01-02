@@ -7,7 +7,7 @@
  * Pure: no framework, no clock of its own (pass `today` and `now`).
  */
 import { dayAndMonth, fold, monthIn, monthOf, MONTH_NAME, nextDayOfMonth, PART_HOURS, readWhen, type Part, type When, type WordLang } from "./dayWords";
-import { AND, ANYONE, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, CHORE, COST, DO, DUE, EITHER, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, INVITE, isInfinitive, LATE, MORNING, NEW, OR, PAID, PAID_BESIDE, PAID_LEAD, PARTY, PLACE, REQUEST, SLOTS, WITH } from "./dropWords";
+import { AND, ANYONE, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, CHORE, COST, DISH, DO, DUE, EITHER, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, INVITE, isInfinitive, LATE, MORNING, NEW, OR, PAID, PAID_BESIDE, PAID_LEAD, PARTY, PLACE, REQUEST, SLOTS, WITH } from "./dropWords";
 import { parseAmountMinor, type Currency } from "./money";
 import { parseQuickPlan, parseQuickTask, plusDays, removeSpans, type RepeatPick } from "./quickEntry";
 
@@ -504,6 +504,10 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   if (parts.length > 1 && !read.from && !asks && !social && !hasEvent && parts.every((x) => isBuyable(x, ctx)) && parts.some((x) => words(fold(x)).some((w) => GROCERY(w) && !EITHER(w)))) return out("shopping", true, { items: asItems(read.title), usual: undefined });
   if (hasEvent || (either && (read.date || asks || social)) || (goes && rest.length > 1)) return read.repeat && !read.from ? asTask(false) : out("event", true);
   if (read.repeat) return asTask(!!rest.length);
+
+  // "pasta tonight 8pm": a dish with an hour. "steak 12.50 Fri" has a price there.
+  const hour = read.spans.find((x) => x.kind === "time");
+  if (hour && read.from && parts.length === 1 && rest.some((w) => DISH(w)) && !GROCERY_PAIR.test(fold(read.title)) && !/^\s*\d{1,2}\.\d{2}\s*$/.test(line.slice(hour.start, hour.end))) return out("event", true);
 
   /* ---- a list ---- */
   const plain = list(foldKeep(read.title.replace(/^[^:,]{2,30}:\s+/u, "")));
