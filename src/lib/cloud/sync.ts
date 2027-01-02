@@ -922,16 +922,23 @@ async function apply(c: SupabaseClient, op: Op) {
     case "event": {
       const mine = item as CalEvent;
       // "Yes" to Saturday isn't a yes to the Sunday somebody has moved it to since: the download that follows asks again.
-      const answer = async () => {
+      const answer = async (id = mine.id) => {
         if (mine.rsvp?.[LOCAL_ME]) {
-          const [there] = (check(await c.from("events").select("starts_at, ends_at").eq("id", op.id)).data ?? []) as Pick<EventRow, "starts_at" | "ends_at">[];
+          const [there] = (check(await c.from("events").select("starts_at, ends_at").eq("id", id)).data ?? []) as Pick<EventRow, "starts_at" | "ends_at">[];
           if (!there || Date.parse(there.starts_at) !== mine.start || Date.parse(there.ends_at) !== mine.end) return;
         }
-        await syncResponse(c, mine, me);
+        await syncResponse(c, { ...mine, id }, me);
       };
       // Only my answer: the plan stays as it is there. When it is gone, so is the question.
       if (op.edit && op.answer) { await answer(); break; }
       const row = eventRow(item as never);
+      const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
+      // Somebody closed the poll with the same answer on their phone: theirs is the plan, and my yes is for that one
+      // (WCW-267). Unless I have written something into mine since.
+      if (!op.edit && won?.start === mine.start && !mine.note) {
+        const theirs = await planOfClosed(c, poll!.id, won.id);
+        if (theirs && theirs !== mine.id) { if (mine.rsvp?.[LOCAL_ME]) await answer(theirs); return; }
+      }
       const r = await write(row);
       // The poll it was made from is gone: the plan stands without it.
       if (isWithoutParent(r)) check(await write({ ...row, from_poll_id: null }));
@@ -941,7 +948,6 @@ async function apply(c: SupabaseClient, op: Op) {
       else if (op.fields.includes(MY_ANSWER)) await answer();
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
       // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
-      const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
       if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === mine.start)) {
         check(await c.from("polls").update({ event_id: row.id }).eq("id", poll!.id).eq("confirmed_option_id", won.id).is("event_id", null));
       }
@@ -1054,7 +1060,17 @@ async function apply(c: SupabaseClient, op: Op) {
       break;
     }
     case "note": check(await write(noteRow(item as never))); break;
-    case "settlement": check(await write(settlementRow(item as never, me))); break;
+    case "settlement": {
+      const row = settlementRow(item as never, me);
+      if (op.nth) {
+        const { id: _id, ...what } = row;
+        void _id;
+        const like = check(await Object.entries(what).reduce((q, [k, v]) => q.eq(k, v), c.from(table).select("id"))).data as { id: string }[];
+        if (like.length >= op.nth && !like.some((x) => x.id === row.id)) return; // the other one has it already: the download that follows brings it
+      }
+      check(await write(row));
+      break;
+    }
     case "expense": {
       // It corrects a cost that is gone: somebody deleted or corrected that one meanwhile.
       if (op.corrects && !(await isThere(c, table, op.corrects))) return;
@@ -1097,12 +1113,14 @@ async function apply(c: SupabaseClient, op: Op) {
       // An event still waiting to upload can't be pointed at yet: the event's upload sets the link, where there is
       // none. So the one to a plan from before goes now, or the new plan would never get its place (WCW-251).
       // Nor can one that was deleted here before it ever went up: the database would refuse the closing with it.
+      // Closed with the same answer by somebody else already: then their plan is its plan (WCW-267).
+      const isClosing = poll.confirmed_option_id && (!ch || (ch.decision && !(await planOfClosed(c, poll.id, poll.confirmed_option_id))));
       const isUp = s.events.some((e) => e.id === poll.event_id) && !queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({
         space_id: poll.space_id, // always the same: a vote alone is a sign of life too, and the weekly numbers read that from the poll's own row
         ...(!ch || ch.question ? { question: poll.question } : {}),
         ...(!ch || ch.date ? { closes_on: poll.closes_on } : {}),
-        ...(poll.confirmed_option_id && (!ch || ch.decision) ? { confirmed_option_id: poll.confirmed_option_id, event_id: isUp ? poll.event_id : null } : {}),
+        ...(isClosing ? { confirmed_option_id: poll.confirmed_option_id, event_id: isUp ? poll.event_id : null } : {}),
       }).eq("id", poll.id));
       // Opened again: only what was closed here, never a closing somebody else made meanwhile, with their own plan (WCW-253).
       if (!poll.confirmed_option_id) for (const x of op.opened ?? []) {
@@ -1128,6 +1146,12 @@ async function apply(c: SupabaseClient, op: Op) {
       break;
     }
   }
+}
+
+/** The plan in the account of a poll that is closed there with this answer, if it has one. Not one I am just taking away. */
+async function planOfClosed(c: SupabaseClient, pollId: string, optionId: string): Promise<string | undefined> {
+  const [poll] = (check(await c.from("polls").select("event_id").eq("id", pollId).eq("confirmed_option_id", optionId)).data ?? []) as { event_id: string | null }[];
+  return poll?.event_id && !queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "del") ? poll.event_id : undefined;
 }
 
 /**

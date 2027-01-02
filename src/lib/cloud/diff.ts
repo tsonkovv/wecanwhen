@@ -3,7 +3,7 @@
  * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
  */
 import { changedBudget, type BudgetChange } from "../domain/budget";
-import type { Budget, CalEvent, Poll, ShopItem, State, Task } from "../store";
+import type { Budget, CalEvent, Poll, Settlement, ShopItem, State, Task } from "../store";
 import { eventRow, LOCAL_ME, shopRow, taskRow, type CloudData } from "./mapping";
 
 export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate" | "ask";
@@ -66,6 +66,11 @@ export interface Op {
    * for a budget set or removed, or in a change from an older version, all of it does.
    */
   budget?: BudgetChange;
+  /**
+   * payments only: with this one, so many of the same amount between the same two people on the same day were known here.
+   * When as many are in the account already, the other person has written this one down too, and it counts once (WCW-267).
+   */
+  nth?: number;
   /** The account refused it before, and it gets another try (WCW-245). Until it goes up nobody else can see it, the same as while it was held back. */
   again?: boolean;
   /**
@@ -174,6 +179,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
         ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
+        ...(kind === "settlement" && !was ? { nth: (after as Settlement[]).filter((y) => isSamePayment(x as Settlement, y)).length } : {}),
         ...(kind === "budget" && was ? { budget: changedBudget(was as Budget, x as Budget) } : {}),
         ...(kind === "event" && was && onlyThis("rsvp", was as CalEvent, x as CalEvent) ? { answer: true } : {}),
         ...(kind === "task" && was && !(x as Task).done && onlyThis("assignee", was as Task, x as Task) ? { assigned: (was as Task).assignee ? { from: (was as Task).assignee } : {} } : {}),
@@ -185,6 +191,8 @@ export function diffState(prev: State, next: State): Op[] {
   }
   return ops;
 }
+
+const isSamePayment = (x: Settlement, y: Settlement) => (["spaceId", "from", "to", "currency", "amountMinor", "date"] as const).every((k) => x[k] === y[k]);
 
 /** An answer the poll had before is gone from it now. */
 function droppedOption(before: { options: { id: string }[] }, after: { options: { id: string }[] }) {

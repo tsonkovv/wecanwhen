@@ -1950,6 +1950,186 @@ describe("sync engine (WCW-036)", () => {
     availability: [{ id: A1, spaceId: FLAT, memberId: ROBIN, start: at, end: at + 3_600_000, status: "free" }],
     budgets: [{ id: FLAT, spaceId: FLAT, currency: "EUR", monthlyMinor: 90_000, updatedAt: 0 }],
   };
+  describe("two phones do the same thing, each without knowing of the other (WCW-267)", () => {
+    const paid = { spaceId: S, from: "me", to: JAMIE, currency: "EUR" as const, amountMinor: 2_000, date: "2026-12-14" };
+    const theirs = { id: X, space_id: S, from_member: MY, to_member: JAMIE, currency: "EUR", amount_minor: 2_000, settled_on: "2026-12-14" };
+    const Y = "00000000-0000-0000-0000-0000000000f2";
+    const ids = () => [db.rows("settlements").map((r) => r.id), store.getState().settlements.map((x) => x.id)];
+    async function couple() {
+      db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: null, display_name: "Jamie", role: "member" });
+      await boot(linked({ tasks: [] }));
+    }
+
+    it("a payment written down on both counts once", async () => {
+      await couple();
+      store.actions.addSettlement(paid);
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow();
+      expect([ids(), outbox()]).toEqual([[[X], [X]], []]);
+    });
+    it("a second one of the same amount on the same day, by somebody who has seen the first, is a second payment", async () => {
+      await couple();
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow();
+      const second = store.actions.addSettlement(paid);
+      await sync.syncNow();
+      expect(ids().map((x) => x.sort())).toEqual([[second, X].sort(), [second, X].sort()]);
+    });
+    it("two that are really two, one of them written down on the other phone as well: two", async () => {
+      await couple();
+      online(false);
+      store.actions.addSettlement(paid);
+      const second = store.actions.addSettlement(paid);
+      db.rows("settlements").push({ ...theirs });
+      await backOnline();
+      expect(ids()[0]).toEqual([X, second]);
+      expect(ids()[1]).toHaveLength(2);
+    });
+    it("both of them on both phones: two as well", async () => {
+      await couple();
+      online(false);
+      store.actions.addSettlement(paid);
+      store.actions.addSettlement(paid);
+      db.rows("settlements").push({ ...theirs }, { ...theirs, id: Y });
+      await backOnline();
+      expect(ids()[0]).toEqual([X, Y]);
+    });
+    it.each([
+      ["another amount", { amount_minor: 2_001 }], ["another day", { settled_on: "2026-12-13" }], ["another currency", { currency: "CZK" }],
+      ["the other way round", { from_member: JAMIE, to_member: MY }], ["another space", { space_id: FLAT }], ["from somebody else", { from_member: ROBIN }], ["to somebody else", { to_member: ROBIN }],
+    ])("%s is another payment", async (_, other) => {
+      await couple();
+      const mine = store.actions.addSettlement(paid);
+      db.rows("settlements").push({ ...theirs, ...other });
+      await sync.syncNow();
+      expect(ids()[0]).toEqual([X, mine]);
+    });
+    it("the answer to my own got lost: the next try finds it there, and it stays one", async () => {
+      await couple();
+      let lost = true;
+      db.hook = (c) => {
+        if (c.table !== "settlements" || c.action !== "upsert" || !lost) return;
+        lost = false;
+        db.rows("settlements").push({ ...(c.payload as Row) });
+        return { error: { message: "TypeError: Failed to fetch" }, status: 0 };
+      };
+      const mine = store.actions.addSettlement(paid);
+      await sync.syncNow().catch(() => {});
+      await vi.advanceTimersByTimeAsync(60_000);
+      await sync.syncNow();
+      expect([ids(), outbox()]).toEqual([[[mine], [mine]], []]);
+    });
+    it("while mine waits, a download brings theirs: still one", async () => {
+      await couple();
+      let busy = true;
+      db.hook = (c) => (busy && c.table === "settlements" && c.action === "upsert" ? { error: { message: "busy" }, status: 503 } : undefined);
+      store.actions.addSettlement(paid);
+      await sync.syncNow().catch(() => {});
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow(); // it waits before the next try, and downloads meanwhile
+      expect(store.getState().settlements).toHaveLength(2);
+      busy = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([ids(), outbox()]).toEqual([[[X], [X]], []]);
+    });
+    it("all of a space that goes up for the first time: two equal payments stay two", async () => {
+      makesSpaces(db);
+      await boot(withData({ spaces: [{ ...space, id: OWN }, flat], settlements: [A1, X1].map((id) => ({ ...paid, id, spaceId: FLAT, to: ROBIN })) }));
+      expect(db.rows("settlements").map((r) => r.id).sort()).toEqual([A1, X1].sort());
+    });
+    it("deleted by mistake and brought back by Undo: it is there", async () => {
+      await couple();
+      const a = store.actions.addSettlement(paid);
+      await sync.syncNow();
+      const was = store.getState().settlements[0];
+      store.actions.deleteSettlement(a);
+      await sync.syncNow();
+      store.actions.restore("settlements", was);
+      await sync.syncNow();
+      expect(ids()).toEqual([[a], [a]]);
+    });
+
+    const P2 = "00000000-0000-0000-0000-0000000000f3";
+    /** A poll about two days that is open on this phone. The other one closes it, and its plan is P2. */
+    async function openPoll() {
+      await boot(linked({ tasks: [] }));
+      const start = Date.parse("2026-12-18T18:00:00Z"), day = 86_400_000, hour = 3_600_000;
+      const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + hour }, { label: "Sat", start: start + day, end: start + day + hour }]);
+      await sync.syncNow();
+      const [fri, sat] = store.getState().polls[0].options;
+      online(false);
+      const closeThere = (o: typeof fri, plan: object = {}) => {
+        db.rows("events").push({ id: P2, space_id: S, title: "Dinner", starts_at: new Date(o.start!).toISOString(), ends_at: new Date(o.end!).toISOString(), all_day: false, note: null, from_poll_id: pollId, ...plan });
+        db.tables.polls = db.rows("polls").map((p) => ({ ...p, confirmed_option_id: o.id, event_id: P2 }));
+      };
+      return { pollId, fri, sat, closeThere };
+    }
+    const plans = () => [db.rows("events").map((e) => e.id), store.getState().events.map((e) => e.id), [db.rows("polls")[0].event_id], [store.getState().polls[0].eventId]];
+
+    it("a poll closed with the same answer on both has one plan", async () => {
+      const { pollId, fri, closeThere } = await openPoll();
+      store.actions.confirmPoll(pollId, fri.id);
+      closeThere(fri);
+      await backOnline();
+      expect(plans()).toEqual([[P2], [P2], [P2], [P2]]);
+      expect(db.rows("polls")[0].confirmed_option_id).toBe(fri.id);
+    });
+    it("and my yes to it is a yes to that one, unless they have moved it since", async () => {
+      const { pollId, fri, sat, closeThere } = await openPoll();
+      store.actions.confirmPoll(pollId, fri.id);
+      store.actions.answerEvent(store.getState().events[0].id, "going");
+      closeThere(fri);
+      await backOnline();
+      expect(db.rows("event_responses")).toEqual([{ space_id: S, event_id: P2, member_id: MY, answer: "going" }]);
+      expect(store.getState().events).toMatchObject([{ id: P2, rsvp: { me: "going" } }]);
+      store.actions.reopenPoll(pollId);
+      await sync.syncNow();
+      db.tables.event_responses = [];
+      online(false);
+      store.actions.confirmPoll(pollId, fri.id);
+      store.actions.answerEvent(store.getState().events[0].id, "going");
+      closeThere(fri, { starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
+      await backOnline();
+      expect([plans()[0], db.rows("event_responses")]).toEqual([[P2], []]);
+    });
+    it("with another answer on each: the later one counts, with its plan", async () => {
+      const { pollId, fri, sat, closeThere } = await openPoll();
+      store.actions.confirmPoll(pollId, sat.id);
+      const mine = store.getState().events[0].id;
+      closeThere(fri);
+      await backOnline();
+      expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: mine }]);
+      expect(db.rows("events").map((e) => e.id)).toContain(mine);
+    });
+    it("what I have written into my plan since is not thrown away", async () => {
+      const { pollId, fri, closeThere } = await openPoll();
+      store.actions.confirmPoll(pollId, fri.id);
+      const mine = store.getState().events[0];
+      store.actions.put("events", { ...mine, note: "Bring wine" });
+      closeThere(fri);
+      await backOnline();
+      expect(db.rows("events").map((e) => [e.id, e.note])).toEqual([[P2, null], [mine.id, "Bring wine"]]);
+      expect(db.rows("polls")[0].event_id).toBe(P2);
+    });
+    it("closed there, and its plan deleted again: mine is the plan", async () => {
+      const { pollId, fri } = await openPoll();
+      store.actions.confirmPoll(pollId, fri.id);
+      const mine = store.getState().events[0].id;
+      db.tables.polls = db.rows("polls").map((p) => ({ ...p, confirmed_option_id: fri.id, event_id: null }));
+      await backOnline();
+      expect(plans()).toEqual([[mine], [mine], [mine], [mine]]);
+    });
+    it("opened again and closed with the same day, all offline: its new plan takes the place of the old one", async () => {
+      const { pollId, fri } = await closedOnFriday();
+      online(false);
+      store.actions.reopenPoll(pollId);
+      store.actions.confirmPoll(pollId, fri.id);
+      const mine = store.getState().events[0].id;
+      await backOnline();
+      expect(plans()).toEqual([[mine], [mine], [mine], [mine]]);
+    });
+  });
+
   /** The account runs two shared spaces already, all there is room for on Free. */
   const isFull = () => ["Family", "Crew"].forEach((name, i) => {
     db.rows("spaces").push({ id: `00000000-0000-4000-8000-0000000000a${i + 1}`, name, kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" });
