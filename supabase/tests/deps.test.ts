@@ -6,8 +6,12 @@ import type { StripeGateway } from "../functions/_shared/billing";
 
 const DB = process.env.WCW_TEST_DATABASE_URL;
 const list = vi.fn(async () => ({ data: [{ invoice: { id: "in_1" } }] }));
-const subscriptions = { list: vi.fn(async () => ({ data: [{ id: "sub_1" }] })) };
-const sessions = { create: vi.fn(async () => ({ url: "https://checkout.stripe.test/c/1" })) };
+const subscriptions = { list: vi.fn(async () => ({ data: [{ id: "sub_1" }] })), search: vi.fn(async () => ({ data: [{ id: "sub_2" }] })) };
+const sessions = {
+  create: vi.fn(async () => ({ id: "cs_1", url: "https://checkout.stripe.test/c/1" })),
+  list: vi.fn(async () => ({ data: [{ id: "cs_1" }] })),
+  expire: vi.fn(async () => ({})),
+};
 vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; subscriptions = subscriptions; checkout = { sessions }; } }));
 vi.mock("npm:@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
 async function gateway() {
@@ -31,6 +35,16 @@ it("a checkout counts only this customer's plans, and its description goes on th
   expect(sessions.create).toHaveBeenLastCalledWith(expect.objectContaining({ subscription_data: { metadata, description: "WeCanWhen Pro, space 2" } }), { idempotencyKey: "k1" });
   await stripe.createCheckoutSession(p, "k2");
   expect(sessions.create).toHaveBeenLastCalledWith(expect.objectContaining({ subscription_data: { metadata } }), { idempotencyKey: "k2" });
+});
+
+it("one checkout per space: lists this customer's sessions, closes one by its id, and finds a space's plans whoever pays (WCW-272)", async () => {
+  const stripe = await gateway();
+  expect(await stripe.checkoutSessionsOf("cus_1")).toEqual([{ id: "cs_1" }]);
+  expect(sessions.list).toHaveBeenCalledWith({ customer: "cus_1", limit: 100 });
+  await stripe.expireCheckoutSession("cs_1");
+  expect(sessions.expire).toHaveBeenCalledWith("cs_1");
+  expect(await stripe.subscriptionsForSpace("11111111-2222-4333-8444-555555555555")).toEqual([{ id: "sub_2" }]);
+  expect(subscriptions.search).toHaveBeenCalledWith({ query: "metadata['wcw_space_id']:'11111111-2222-4333-8444-555555555555'", limit: 100 });
 });
 
 it.skipIf(!DB)("every database call uses the function's own argument names (Supabase calls by name)", async () => {

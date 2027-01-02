@@ -48,6 +48,16 @@ export const stripe: StripeGateway = {
   async subscriptionsOf(customerId) {
     return (await stripeClient.subscriptions.list({ customer: customerId, limit: 100 })).data as unknown as StripeSubscriptionLike[];
   },
+  async subscriptionsForSpace(spaceId) {
+    const r = await stripeClient.subscriptions.search({ query: `metadata['wcw_space_id']:'${spaceId}'`, limit: 100 });
+    return r.data as unknown as StripeSubscriptionLike[];
+  },
+  async checkoutSessionsOf(customerId) {
+    return (await stripeClient.checkout.sessions.list({ customer: customerId, limit: 100 })).data as unknown as StripeCheckoutSessionLike[];
+  },
+  async expireCheckoutSession(id) {
+    await stripeClient.checkout.sessions.expire(id);
+  },
   async retrieveCheckoutSession(id) {
     return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price"] })) as unknown as StripeCheckoutSessionLike;
   },
@@ -95,10 +105,10 @@ export const stripe: StripeGateway = {
     );
     if (p.ui === "elements") {
       if (!s.client_secret) throw new Error("checkout session has no client secret");
-      return { clientSecret: s.client_secret };
+      return { id: s.id, clientSecret: s.client_secret };
     }
     if (!s.url) throw new Error("checkout session has no url");
-    return { url: s.url };
+    return { id: s.id, url: s.url };
   },
   async createGiftCheckoutSession(p, idempotencyKey) {
     // No space yet: the gift is stored by the webhook and redeemed later by code.

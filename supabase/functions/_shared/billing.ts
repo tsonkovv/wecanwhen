@@ -122,10 +122,14 @@ export interface StripeSubscriptionLike {
   description?: string | null;
   items: { data: Array<{ current_period_end: number; price: StripePriceLike }> };
 }
-/** A Checkout Session in payment mode (lifetime), with its line items expanded. */
+/** A Checkout Session; the line items only when they were asked for. */
 export interface StripeCheckoutSessionLike {
   id: string;
   mode: string;
+  /** open, complete or expired */
+  status: string | null;
+  /** The space it pays for. A gift has no space yet and carries its buyer. */
+  client_reference_id: string | null;
   payment_status: string;
   customer: string | { id: string } | null;
   payment_intent: string | { id: string } | null;
@@ -214,13 +218,19 @@ export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
   /** The customer's subscriptions that haven't ended. */
   subscriptionsOf(customerId: string): Promise<StripeSubscriptionLike[]>;
+  /** Every subscription bought for a space, whoever pays. Stripe's search can run a minute behind. */
+  subscriptionsForSpace(spaceId: string): Promise<StripeSubscriptionLike[]>;
   cancelSubscriptionNow(id: string): Promise<void>;
   /** The invoices a payment paid. Stripe's charges and payments don't name their invoice any more (API 2025-03-31). */
   invoicesPaidBy(paymentIntentId: string): Promise<Record<string, unknown>[]>;
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
+  /** The customer's newest Checkout Sessions, each in the state it is in now. */
+  checkoutSessionsOf(customerId: string): Promise<StripeCheckoutSessionLike[]>;
+  /** Closes an open one: nobody can pay it any more. */
+  expireCheckoutSession(id: string): Promise<void>;
   priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey | GiftLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
-  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url?: string; clientSecret?: string }>;
+  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ id: string; url?: string; clientSecret?: string }>;
   /** flow "payment_method_update" opens Stripe's card page directly (WCW-D117 Update card). */
   createPortalSession(customerId: string, returnUrl: string, flow?: PortalFlow): Promise<{ url: string }>;
   createGiftCheckoutSession(p: GiftCheckoutParams, idempotencyKey: string): Promise<{ url: string }>;
@@ -314,12 +324,32 @@ export interface WebhookDeps {
   now?: () => Date;
 }
 
-async function reconcile(subId: string, d: WebhookDeps): Promise<string> {
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** A subscription the customer still has: it hasn't ended, and its first payment went through. */
+const isRunning = (s: StripeSubscriptionLike) => !["canceled", "incomplete_expired", "incomplete"].includes(s.status);
+
+/**
+ * Two people can still pay for one space at the same time: a checkout only closes
+ * the same payer's other ones. Nothing is refunded by itself, a person does that (WCW-272).
+ */
+async function logSecondPlan(spaceId: string, newId: string, d: WebhookDeps): Promise<void> {
+  try {
+    const others = (await d.stripe.subscriptionsForSpace(spaceId)).filter((s) => s.id !== newId && isRunning(s));
+    if (others.length) console.error(`space ${spaceId} is paid for twice: ${newId} started while ${others.map((s) => s.id).join(", ")} runs. Refund and cancel one of them in Stripe.`);
+  } catch (e) {
+    console.error(`space ${spaceId}: could not check whether ${newId} is its second plan: ${messageOf(e)}`);
+  }
+}
+
+async function reconcile(subId: string, d: WebhookDeps, justBought = false): Promise<string> {
   const syncedAt = (d.now ?? (() => new Date()))(); // taken BEFORE the read: older reads lose
   const sub = await d.stripe.retrieveSubscription(subId);
   const snap = snapshotFromSubscription(sub, syncedAt);
   if (!snap) return "ignored:not_pro_price";
-  return d.store.applySubscription(snap);
+  const outcome = await d.store.applySubscription(snap);
+  if (justBought && outcome === "applied" && snap.space_id && isRunning(sub)) await logSecondPlan(snap.space_id, sub.id, d);
+  return outcome;
 }
 
 /* ------------------------------------------------------------------ lifetime (one-time) */
@@ -436,7 +466,7 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       if (obj.mode === "payment") return reconcileLifetime(obj.id as string, d);
       if (obj.mode !== "subscription" || !obj.subscription) return "ignored:not_subscription";
       const id = typeof obj.subscription === "string" ? obj.subscription : (obj.subscription as { id: string }).id;
-      return reconcile(id, d);
+      return reconcile(id, d, true);
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
@@ -568,26 +598,46 @@ async function withErrors(req: Request, config: BillingConfig, fn: () => Promise
   }
 }
 
-/** A subscription the customer still has: it hasn't ended, and its first payment went through. */
-const isRunning = (s: StripeSubscriptionLike) => !["canceled", "incomplete_expired", "incomplete"].includes(s.status);
-
 /**
  * Tells one payer's plans apart in Stripe's portal (WCW-272). Only a number:
  * a space's name or kind is private and never goes to Stripe.
  */
 const planName = (n: number) => `WeCanWhen Pro, space ${n}`;
 
-/** The number for the customer's next plan, or null when Stripe can't say: the checkout then opens without a description. */
-async function nextPlanNumber(customer: string, d: UserDeps): Promise<number | null> {
+/** The next number that none of the payer's plans carries: after an earlier one ended, counting alone could repeat one. */
+function nextPlanNumber(plans: StripeSubscriptionLike[]): number {
+  let n = plans.length + 1;
+  while (plans.some((s) => s.description === planName(n))) n++;
+  return n;
+}
+
+/** The payer's plans as Stripe has them now, or null when it can't say: the checkout then opens without a description. */
+async function plansOf(customer: string, d: UserDeps): Promise<StripeSubscriptionLike[] | null> {
   try {
-    const plans = (await d.stripe.subscriptionsOf(customer)).filter(isRunning);
-    let n = plans.length + 1;
-    while (plans.some((s) => s.description === planName(n))) n++; // an earlier plan ended, so the count alone would repeat a number
-    return n;
+    return (await d.stripe.subscriptionsOf(customer)).filter(isRunning);
   } catch (e) {
-    console.error(`checkout opens without a description, counting the customer's plans failed: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`checkout opens without a description, reading the customer's plans failed: ${messageOf(e)}`);
     return null;
   }
+}
+
+/** Opens a checkout and closes the space's earlier ones, so that only one of them can be paid (WCW-272). */
+async function openOnlyCheckout(p: CheckoutSessionParams, idempotencyKey: string, d: UserDeps) {
+  const session = await d.stripe.createCheckoutSession(p, idempotencyKey);
+  let all: StripeCheckoutSessionLike[];
+  try {
+    all = await d.stripe.checkoutSessionsOf(p.customer);
+  } catch (e) {
+    console.error(`space ${p.spaceId}: an earlier checkout may still be open, listing them failed: ${messageOf(e)}`);
+    return session;
+  }
+  for (const s of all) {
+    if (s.status !== "open" || s.client_reference_id !== p.spaceId || s.id === session.id) continue;
+    await d.stripe.expireCheckoutSession(s.id).catch((e) => console.error(`space ${p.spaceId}: checkout ${s.id} may still be open, closing it failed: ${messageOf(e)}`));
+  }
+  // Within its minute the key answers with the first session, even after another plan has closed it.
+  const closed = all.some((s) => s.id === session.id && s.status === "expired");
+  return closed ? d.stripe.createCheckoutSession(p, `${idempotencyKey}-${crypto.randomUUID()}`) : session;
 }
 
 /**
@@ -619,11 +669,14 @@ export function checkoutHandler(d: UserDeps) {
         customer = await d.store.linkCustomer(ok.user_id, created);
       }
       const mode = isLifetimeLookupKey(key) ? "payment" : "subscription";
-      const nth = mode === "subscription" ? await nextPlanNumber(customer, d) : null;
+      const plans = mode === "subscription" ? await plansOf(customer, d) : null;
+      // Paid a moment ago, and Stripe's event hasn't reached the database yet: it must not be paid for again (WCW-272).
+      if (plans?.some((s) => s.metadata.wcw_space_id === ok.space_id)) throw new BillingError(409, "This space already has Pro", "not_eligible");
+      const nth = plans && nextPlanNumber(plans);
       // Double taps within the same minute reuse one Checkout Session.
       const minute = Math.floor((d.now ?? (() => new Date()))().getTime() / 60_000);
       const space = encodeURIComponent(ok.space_id);
-      const session = await d.stripe.createCheckoutSession(
+      const session = await openOnlyCheckout(
         {
           mode,
           customer,
@@ -640,6 +693,7 @@ export function checkoutHandler(d: UserDeps) {
         },
         // Stripe refuses a key that comes back with other parameters, so the kind of session and the plan's number are in it.
         `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}${nth ? `-${nth}` : ""}`,
+        d,
       );
       if (input.ui === "elements") {
         if (!session.clientSecret) throw new BillingError(502, "Checkout could not be opened", "stripe_no_secret");

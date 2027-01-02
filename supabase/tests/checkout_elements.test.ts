@@ -22,8 +22,9 @@ function setup() {
     subscriptionsOf: async () => [],
     createCheckoutSession: async (p: CheckoutSessionParams, key: string) => {
       calls.push({ p, key });
-      return p.ui === "elements" ? { clientSecret: "cs_test_a1_secret_b2" } : { url: "https://checkout.stripe.com/c/pay/cs_test_a1" };
+      return { id: "cs_test_a1", ...(p.ui === "elements" ? { clientSecret: "cs_test_a1_secret_b2" } : { url: "https://checkout.stripe.com/c/pay/cs_test_a1" }) };
     },
+    checkoutSessionsOf: async () => [],
   } as unknown as StripeGateway;
   const store = {
     getCustomer: async () => "cus_1",
