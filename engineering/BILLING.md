@@ -49,7 +49,7 @@ Live keys are refused unless `BILLING_LIVE_MODE=true` is set on the functions. B
 2. Open `https://<project-ref>.supabase.co/functions/v1/billing-setup?token=<that text>` once. Copy the `whsec_…` it shows into the secret `STRIPE_WEBHOOK_SECRET`.
 3. Delete `WCW_SETUP_TOKEN` (the link then answers 404).
 
-A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds), and Read on: Invoices (refunds, WCW-265: without it a refund ends nothing, the event fails and Stripe gives up after three days), PaymentIntents and Charges (lifetime passes and gifts, WCW-272: without them such a purchase fails in the webhook and nobody gets Pro). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
+A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds), and Read on: Invoices (refunds, WCW-265: without it a refund ends nothing, the event fails and Stripe gives up after three days), PaymentIntents and Charges (lifetime passes and gifts, WCW-272: without them such a purchase fails in the webhook and nobody gets Pro; refunds, WCW-273: without them a refund fails). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
 4. When both founders approve live money: `BILLING_LIVE_MODE=true`, `WCW_PRICE_LADDER=on` (the client's `LADDER_ON` must match, or the page shows other prices than Stripe charges), then `NEXT_PUBLIC_BILLING_ENABLED=true` and the Release workflow.
 
 ## Gift Pro (WCW-165, WCW-D100)
@@ -62,11 +62,12 @@ A standard secret key (`sk_live_…`, Developers → API keys → Standard keys)
 
 ## Operations
 - Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription, only for the space that payment paid for; the customer's other spaces keep Pro. Partial refunds change nothing.
+- A full refund with outcome `ignored:period_still_paid` changed nothing, because another payment of the same subscription that isn't refunded covers that day (a charge taken twice, or an older month given back; WCW-D170). If the person wanted to stop, refund that payment too, which ends Pro. Between a renewal date and the renewal's payment nothing covers the day yet, so a refund then ends Pro.
 - A full refund with outcome `rejected:refund_unmatched` changed nothing: the payment paid no subscription we know, or more than one. Look the payment up in Stripe. If it was for Pro, cancel that subscription there (**Cancel immediately**); the webhook then ends Pro for its space.
 - Did a refund end the wrong Pro before WCW-265 was live? Look at once, when it goes live, and compare each row with the payment in Stripe (`revoke_reason` names the charge): `select * from private.space_subscriptions where revoke_reason like 'refund:%' and stripe_customer_id in (select stripe_customer_id from private.space_subscriptions group by 1 having count(*) > 1);`
 - `ignored:refunded`: a lifetime pass or gift was refunded in full before its purchase reached us, so it was never stored. Nothing to do.
 - Somebody cancelled in the portal before WCW-272 was live and still reads "renews": edit any metadata of that subscription in Stripe, the event it sends puts it right.
-- Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%';`
+- Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%' or outcome = 'ignored:period_still_paid';`
 - Two live subscriptions on one space (two payment pages were open at once): `select space_id from private.space_subscriptions where status in ('active','trialing','past_due') group by 1 having count(*) > 1;` → refund and cancel the newer one.
 - **Who looks, and when:** the last two checks run in the Friday audit (brain, `00-Orchestrator/Cadence.md`) and after every deploy of `stripe-webhook`. What they find goes to Emilov (payments). A `rejected:` event can mean that somebody paid and has no Pro: that one is looked at the same day.
 
@@ -81,7 +82,7 @@ If we keep nothing, refund in full: then steps 2 and 3 happen by themselves. A f
 ### A charge was taken twice
 `/terms#refunds`: always refunded in full.
 - **Two subscriptions for one space:** refund the newer one in full. It ends by itself, and the other one keeps Pro on. Check with the query in step 3 above.
-- **Two payments for one subscription:** a full refund of either ends Pro, although the other stands, until WCW-273 is live. Deploy that first; the refund has 14 days.
+- **Two payments for one subscription:** refund one of them in full. Pro and the subscription stay, because the other one covers the time (WCW-273; until that is deployed a full refund of either ends Pro).
 
 ### Before refunding somebody who pays for two spaces
 Until `stripe-webhook` with WCW-265 is deployed, a full refund ends Pro in their **newest** space, whichever one was refunded. Look first whether they have two: `select space_id, status, stripe_subscription_id from private.space_subscriptions where stripe_customer_id = '<cus_…>' and status in ('active','trialing','past_due');` More than one row: wait for the deploy.
