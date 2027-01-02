@@ -80,8 +80,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: 'Back to all choices' }).click();
   await pollHeading.waitFor({ state: 'hidden' });
   ok(await chooser.isVisible(), 'Back slides the form away and shows the choices again');
+  // The words wait behind the choices (WCW-268), so a swipe is held back there too, and again in the form.
+  const by = await settled(chooser);
+  await drag(200, [by, by + 260]);
+  ok(await chooser.isVisible(), 'after Back a swipe on the choices doesn’t throw the entry away either');
   await openPoll();
-  ok((await p.getByRole('textbox').first().inputValue()) === '', 'a reopened form starts empty');
+  ok((await p.getByRole('textbox').first().inputValue()) === 'Where to?', 'the same choice again shows what was typed');
+  await drag(200, [y, y + 260]);
+  ok(await pollHeading.isVisible(), 'and is still not swiped away');
+  await p.getByRole('button', { name: 'Back to all choices' }).click();
+  await pollHeading.waitFor({ state: 'hidden' });
+  await settled(chooser);
+  await p.getByRole('dialog').filter({ has: chooser }).getByRole('button', { name: 'Close' }).click();
+  await chooser.waitFor({ state: 'hidden' });
+  ok(true, 'the choices have an X then, like every sheet a swipe doesn’t close');
+  await openPoll();
+  ok((await p.getByRole('textbox').first().inputValue()) === '', 'closed and opened again, the form starts empty');
   await drag(200, [y, y + 260]);
   await pollHeading.waitFor({ state: 'hidden', timeout: 2000 });
   ok(true, 'and swipes away again until something is typed');

@@ -122,6 +122,59 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   await p.getByRole('button', { name: 'Add poll with 3 options' }).click();
   await p.waitForURL(/\/app\/space/);
   ok(await p.getByText('Tacos').count() >= 1, 'poll saved with the pasted options');
+
+  // Back is one tap away from the X (WCW-268): the form opened last waits behind "Add something" as it was left, until
+  // something is added or the sheet is closed. Another kind starts empty.
+  await p.goto(B + '/app');
+  const sheets = p.locator('dialog[open]');
+  // So many sheets, and the top one at rest: a tap into one that still slides chooses nothing.
+  const rest = async (n) => {
+    await p.waitForFunction((n) => document.querySelectorAll('dialog[open]').length === n, n);
+    for (let was, at; n && (!at || was !== at);) { was = at; await p.waitForTimeout(120); at = JSON.stringify(await sheets.last().getByRole('heading').first().boundingBox()); }
+  };
+  const plus = async () => { await p.locator('nav .add').click(); await rest(1); };
+  const pick = async (tile) => { await sheets.getByText(tile, { exact: true }).click(); await rest(2); return sheets.last(); };
+  const back = async () => { await sheets.last().getByRole('button', { name: 'Back to all choices' }).click(); await rest(1); };
+  const words = (form, name) => form.getByRole('textbox', { name, exact: true }).inputValue();
+  await plus();
+  let form = await pick('Plan');
+  await form.getByRole('textbox', { name: 'What' }).fill('Dinner with Ana');
+  await form.getByRole('group', { name: 'Quick days' }).getByRole('button', { name: 'Tomorrow' }).click();
+  await back();
+  const behind = await p.evaluate(() => {
+    const ids = [...document.querySelectorAll('dialog [id]')].map((e) => e.id);
+    return { twice: ids.filter((x, i) => ids.indexOf(x) !== i), hasFocus: !!document.activeElement.closest('dialog:not([open])') };
+  });
+  ok(!(await p.getByRole('textbox', { name: 'What', exact: true }).count()) && !(await p.getByRole('heading', { name: 'New plan' }).count()) && !behind.hasFocus && !behind.twice.length, `behind the choices the form can't be seen, read out or typed in (${JSON.stringify(behind)})`);
+  form = await pick('Plan');
+  ok(await words(form, 'What') === 'Dinner with Ana' && await form.getByRole('button', { name: 'Tomorrow', pressed: true }).count() === 1, `Back and the same choice again: the words and the day are still there (“${await words(form, 'What')}”)`);
+  await back();
+  form = await pick('Task');
+  ok(await words(form, 'Task') === '', 'another choice starts empty');
+  await form.getByRole('textbox', { name: 'Task' }).fill('Water the plants');
+  await back();
+  form = await pick('Task');
+  ok(await words(form, 'Task') === 'Water the plants', `and keeps its own words over Back (“${await words(form, 'Task')}”)`);
+  await form.getByRole('textbox', { name: 'Task' }).fill('Water the plants');
+  await form.getByRole('button', { name: 'Add task' }).click();
+  await rest(0);
+  const watered = () => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).tasks.filter((t) => t.title === 'Water the plants').length);
+  await plus();
+  form = await pick('Task');
+  ok(await words(form, 'Task') === '' && await watered() === 1, 'added once, and the next one starts empty');
+  await form.getByRole('textbox', { name: 'Task' }).fill('Buy stamps');
+  await form.getByRole('button', { name: 'Close' }).click();
+  await rest(0);
+  await plus();
+  form = await pick('Task');
+  ok(await words(form, 'Task') === '', 'Close throws the words away');
+  await form.getByRole('textbox', { name: 'Task' }).fill('Buy stamps');
+  await back();
+  await p.keyboard.press('Escape');
+  await rest(0);
+  await plus();
+  form = await pick('Task');
+  ok(await words(form, 'Task') === '', 'and so does closing the choices after Back');
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

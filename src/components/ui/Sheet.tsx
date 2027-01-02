@@ -46,13 +46,16 @@ export function useLeaving(isOpen: boolean, ms = LEAVING_MS): boolean {
   return leaving;
 }
 
-export type SheetProps = Extract<BottomSheetProps, { isOpen: boolean }>;
+export type SheetProps = Extract<BottomSheetProps, { isOpen: boolean }> & {
+  /** This opening goes on with what is in the sheet, which the caller went on drawing while it was closed (WCW-268). */
+  resumes?: boolean;
+};
 
-export function BottomSheet({ children, isOpen, ...rest }: SheetProps) {
+export function BottomSheet({ children, isOpen, resumes = false, ...rest }: SheetProps) {
   const leaving = useLeaving(isOpen);
-  // Every opening starts afresh, also one so quick that the last content is still on its way out.
+  // Any other opening starts afresh, also one so quick that the last content is still on its way out.
   const [opening, setOpening] = useState({ isOpen, n: 0 });
-  if (opening.isOpen !== isOpen) setOpening({ isOpen, n: opening.n + (isOpen ? 1 : 0) });
+  if (opening.isOpen !== isOpen) setOpening({ isOpen, n: opening.n + (isOpen && !resumes ? 1 : 0) });
   return (
     <AstryxBottomSheet {...rest} isOpen={isOpen}>
       <Reflow isOpen={isOpen}>

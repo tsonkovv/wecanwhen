@@ -49,6 +49,10 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
   const [more, setMore] = useState<{ nonce: number; opts: AddOptions } | null>(null);
   const opts = more?.nonce === nonce ? more.opts : given;
   const [typedFor, setTypedFor] = useState<number | null>(null);
+  // The form opened last from "Add something" stays as it is in its closed sheet: a tap on Back costs no words (WCW-268).
+  // `from`: what it was opened with. The same again goes on with it (`again`), anything else starts a new one.
+  const [last, setLast] = useState<{ nonce: number; kind: AddKind; from: string; again: boolean; typed: boolean } | null>(null);
+  const kept = last?.nonce === nonce ? last : null;
   // A toast left from the last add goes when the chooser opens (form sheets clear their own).
   useEffect(() => {
     if (step === "pick") dismissToasts();
@@ -108,7 +112,15 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
 
   // One long word ("Запланувати") and every tile's word steps down a size, so they still match.
   const longWord = visibleKinds(prefs).some((k) => !k.wide && tr(k.label).length > 9);
-  const pick = (k: AddKind) => { haptic("select"); setMore(null); setStackedFor(nonce); setStep(k); };
+  const openForm = (kind: AddKind, o?: AddOptions) => {
+    // Whether the others get asked isn't in the form: with that changed on the card it is still the same line.
+    const from = JSON.stringify({ ...o, ask: undefined }), again = kept?.kind === kind && kept.from === from;
+    setLast({ nonce, kind, from, again, typed: again && kept.typed });
+    setMore(o ? { nonce, opts: { ...given, ...o } } : null);
+    setStackedFor(nonce);
+    setStep(kind);
+  };
+  const pick = (k: AddKind) => { haptic("select"); openForm(k); };
   const tiles = (
     <>
       <Grid columns={3} gap={2}>
@@ -127,7 +139,7 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
   return (
     <>
       {DROP_IT_IN ? (
-        <KeptSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4} purpose={typedFor === nonce ? "form" : "info"}>
+        <KeptSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4} purpose={typedFor === nonce || kept?.typed ? "form" : "info"}>
           <VStack gap={4}>
             <SheetHead title={tr("Add something")} onClose={() => setStep(null)} />
             {(step === "pick" || stacked) && <DropIn
@@ -136,16 +148,17 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
               opts={given}
               onTyped={(typed) => setTypedFor(typed ? nonce : null)}
               onDone={done}
-              onMore={(k, o) => { setMore({ nonce, opts: { ...given, ...o } }); setStackedFor(nonce); setStep(k); }}
+              onMore={openForm}
             >
               {tiles}
             </DropIn>}
           </VStack>
         </KeptSheet>
       ) : (
-        <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4}>
+        <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4} purpose={kept?.typed ? "form" : "info"}>
           <VStack gap={4}>
-            <Heading level={2}>{tr("Add something")}</Heading>
+            {/* With typed words waiting behind it a swipe doesn't close it, so it needs the X. */}
+            {kept?.typed ? <SheetHead title={tr("Add something")} onClose={() => setStep(null)} /> : <Heading level={2}>{tr("Add something")}</Heading>}
             {tiles}
           </VStack>
         </BottomSheet>
@@ -153,7 +166,7 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
       {ADD_KINDS.map((k) => {
         const title = editingKind(opts, k.k) === k.k ? tr(EDIT_TITLE[k.k]) : k.k === "expense" && opts.split ? tr("Split a bill") : tr(k.title);
         return (
-        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={title} height="hug" padding={4}>
+        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={title} height="hug" padding={4} resumes={kept?.again} onEdited={() => { if (kept) setLast({ ...kept, typed: true }); }}>
           <VStack gap={4}>
             {/* One header everywhere: title, X at the end. A form pushed over "Add something" also
                 gets a back chevron to it; a form opened straight from a screen has nothing behind it. */}
@@ -165,7 +178,7 @@ export default function AddSheets({ step, setStep, opts: given, nonce }: { step:
               <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
             {step === k.k && opts.ask && <HStack gap={2} vAlign="center"><Icon icon={glyph("users")} size="sm" color="secondary" /><Text type="supporting" color="secondary">{tr("When you add it, it goes out as a question.")}</Text></HStack>}
-            {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} onLeave={() => setStep(null)} />}
+            {(step === k.k || (step === "pick" && kept?.kind === k.k)) && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} onLeave={() => setStep(null)} />}
           </VStack>
         </FormSheet>
         );
