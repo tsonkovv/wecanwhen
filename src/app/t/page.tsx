@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTools } from "@/components/landing/PageTools";
 import { FreeTogether } from "@/components/together/FreeTogether";
 import { BRAND } from "@/lib/brand";
 import "./together.css";
@@ -9,7 +10,7 @@ import "../site.css";
 export const metadata: Metadata = {
   title: "When are we free? · Free Together",
   description: `Got a link? Tap when you’re usually free and see your overlap. Answer in 10 seconds, no account, no app. By ${BRAND.name}.`,
-  alternates: { canonical: "/t" },
+  alternates: { canonical: "/t", types: { "text/markdown": "/t.md" } },
   openGraph: {
     type: "website",
     url: "/t",
@@ -22,5 +23,5 @@ export const metadata: Metadata = {
 };
 
 export default function FreeTogetherPage() {
-  return <FreeTogether />;
+  return <><PageTools /><FreeTogether /></>;
 }

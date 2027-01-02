@@ -37,6 +37,7 @@ export const LEGAL = {
   /** Date these texts take effect, e.g. "16 December 2026". */
   effectiveDate: null as string | null,
   /** Set true only after a lawyer has read both pages. */
+  // With true, the X-Robots-Tag block in public/.htaccess goes too (htaccess.test.mjs says so).
   lawyerReviewed: false,
 };
 

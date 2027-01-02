@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { CostsCard } from "@/components/landing/AppCards";
 import { PageView } from "@/components/growth/PageView";
 
@@ -16,6 +17,7 @@ export default function SplitTripCosts() {
   return (
     <LegalPage title="A group trip, from “we should go” to who owes what." intro={<>
         <PageView step="page_trips" />
+        <SearchPageJsonLd path="/split-trip-costs" metadata={metadata} />
         <p className="lp-lead">
           Group trips usually need three apps: one to agree on dates, a chat to find out who’s actually coming, and
           another to split the bill afterwards. {BRAND.name} keeps the dates, the people and the money together.
