@@ -558,6 +558,17 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(await isPro(space)).toBe(true);
     });
 
+    it("a refund that overtakes the purchase still ends Pro, and the late purchase doesn't bring it back", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      const sub = fake.pay(fake.sessions.at(-1)!.p); // paid at Stripe, and we haven't heard of it yet
+      expect((await deliver(refundOf(fake.payInvoice(sub.id)))).body.outcome).toBe("revoked");
+      expect(fake.cancelled).toEqual([sub.id]);
+      expect((await deliver(subEvent("customer.subscription.created", sub.id))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(false);
+    });
+
     it("a full refund that matches no subscription changes nothing and is logged (WCW-265)", async () => {
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
@@ -565,6 +576,8 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const subId = await buyPro(owner, space);
       const otherSub = await buyPro(owner, other);
       const customer = (await store.getCustomer(owner))!;
+      const pro = fake.subs.get(subId)!; // the same Stripe account can sell something else
+      fake.subs.set("sub_not_ours", { ...pro, id: "sub_not_ours", items: { data: [{ ...pro.items.data[0], price: { ...pro.items.data[0].price, lookup_key: "something_else" } }] } });
       const ofSub = (id: string) => ({ parent: { subscription_details: { subscription: id } } });
       const paid = (pi: string, ...invoices: Record<string, unknown>[]) => {
         fake.invoices.set(pi, invoices);
@@ -575,7 +588,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
         for (const charge of [
           paid("pi_no_invoice"),
           paid("pi_one_off_invoice", { id: "in_x", parent: null }),
-          paid("pi_unknown_sub", ofSub("sub_not_ours")),
+          paid("pi_not_our_sub", ofSub("sub_not_ours")),
           paid("pi_two_subs", ofSub(subId), ofSub(otherSub)),
           { ...paid("pi_x"), payment_intent: null },
           { ...paid("pi_guest"), customer: null },

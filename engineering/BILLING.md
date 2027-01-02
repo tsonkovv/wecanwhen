@@ -43,7 +43,7 @@ Live keys are refused unless `BILLING_LIVE_MODE=true` is set on the functions. B
 2. Open `https://<project-ref>.supabase.co/functions/v1/billing-setup?token=<that text>` once. Copy the `whsec_…` it shows into the secret `STRIPE_WEBHOOK_SECRET`.
 3. Delete `WCW_SETUP_TOKEN` (the link then answers 404).
 
-A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
+A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds), and Read on: Invoices (refunds, WCW-265: without it a refund ends nothing, the event fails and Stripe gives up after three days). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
 4. When both founders approve live money: `BILLING_LIVE_MODE=true`, `WCW_PRICE_LADDER=on` (the client's `LADDER_ON` must match, or the page shows other prices than Stripe charges), then `NEXT_PUBLIC_BILLING_ENABLED=true` and the Release workflow.
 
 ## Gift Pro (WCW-165, WCW-D100)

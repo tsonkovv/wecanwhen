@@ -450,6 +450,8 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       if (pi && (await d.store.revokeLifetimeForRefund(pi, reason))) return "revoked:lifetime";
       if (pi && (await d.store.revokeGiftForRefund(pi, reason))) return "revoked:gift";
       const subId = pi && (await subscriptionPaidBy(pi, d));
+      // The refund can arrive before the purchase: store the subscription first, or the late purchase turns Pro on again.
+      if (subId) await reconcile(subId, d);
       // No match: nothing changes, and a person looks at it (engineering/BILLING.md, Operations).
       if (!subId || !(await d.store.revokeSubscriptionForRefund(subId, reason))) return "rejected:refund_unmatched";
       const sub = await d.stripe.retrieveSubscription(subId);
