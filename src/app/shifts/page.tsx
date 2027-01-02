@@ -6,6 +6,7 @@ import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { RotaOverlap } from "@/components/landing/RotaOverlap";
 import { CountView } from "@/components/landing/CountView";
 import { ROTATIONS } from "@/lib/domain/rotation";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
 import { mdPath } from "@/lib/site/infoPages";
 
 // WCW-050 / WCW-D63: landing page for shift-worker couples. Indexed and linked from the
@@ -52,7 +53,7 @@ export default function Shifts() {
       </section>
       <section>
         <h2>Only free or busy is shared</h2>
-        <p>Your rota pattern isn’t saved anywhere: it only fills in your week. People in your space see free or busy, never where you work or what the shift is. Importing your work calendar reads only the times, never the titles.</p>
+        <p>Your rota pattern isn’t saved anywhere: it only fills in your week. People in your space see free or busy, never where you work or {WEEK_PICTURE ? "what you call the shift" : "what the shift is"}. Importing your work calendar reads only the times, never the titles.</p>
       </section>
       <section>
         <h2>Free</h2>

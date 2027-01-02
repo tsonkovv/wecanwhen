@@ -194,6 +194,15 @@ async function weeks(b) {
   await done(x, 'weeks');
 }
 
+/** The public page for shift workers, and its copy for AI apps, promise only what the picture keeps: it counts "Night shift" by the hours. */
+async function promise(b, now, before) {
+  const p = await (await quiet(b, { locale: 'en-GB' })).newPage();
+  await p.goto(`${B}/shifts`);
+  for (const [what, text] of [['/shifts', await p.locator('main').innerText()], ['its copy for AI apps', await (await fetch(`${B}/md/shifts.markdown`)).text()]]) ok(text.includes(now) && !text.includes(before), `${what} says: ${now}`);
+  await p.context().close();
+}
+const CALLED = 'never where you work or what you call the shift.', IS = 'never where you work or what the shift is.';
+
 /** Opened a second time it starts afresh: nothing from the last time goes out by accident. */
 async function again(b) {
   let x = await open(b, devices['iPhone 13'], { all: true }), p = x.p;
@@ -512,8 +521,8 @@ async function language(b, lang) {
 (async () => {
   // A machine without a language set would save every file with a “–” or a “č” in its name as “download”.
   const b = await chromium.launch({ ...WIDEST, env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const parts = { calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, news, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
-  if (process.env.WEEK_OFF) await off(b);
+  const parts = { promise: (x) => promise(x, CALLED, IS), calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, news, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
+  if (process.env.WEEK_OFF) { await off(b); await promise(b, IS, CALLED); }
   else for (const [name, run] of Object.entries(parts)) if (!process.env.WEEK_ONLY || process.env.WEEK_ONLY.split(',').includes(name)) await run(b);
   await b.close();
   console.log(process.env.WEEK_OFF ? '\n✓ the picture of a week stays hidden' : '\n✓ the picture of a week');
