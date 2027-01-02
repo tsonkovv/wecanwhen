@@ -1,3 +1,4 @@
+import { PageTools } from "@/components/landing/PageTools";
 import { FreeTogether } from "@/components/together/FreeTogether";
 import { LINK_KINDS, type LinkKind } from "@/lib/domain/togetherPath";
 import { togetherMetadata } from "@/lib/shareMeta";
@@ -15,5 +16,5 @@ export async function generateMetadata({ params }: { params: Promise<{ kind: str
 }
 
 export default function FreeTogetherOfAKind() {
-  return <FreeTogether />;
+  return <><PageTools /><FreeTogether /></>;
 }

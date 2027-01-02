@@ -2,8 +2,9 @@
 /**
  * Serves a static build the way public/.htaccess makes Apache on Hostinger
  * serve it: clean URLs (/app/calendar -> app/calendar.html), 404.html for
- * unknown paths, dotfiles denied, and the same cache headers. Used by the e2e
- * tests and local smoke tests; not used in production.
+ * unknown paths, dotfiles denied, the Markdown copies for AI agents (WCW-264), and
+ * the same cache headers. Used by the e2e tests and local smoke tests; not used in
+ * production. scripts/htaccess.test.mjs asks it and a real Apache the same questions.
  * Usage: node scripts/serve-static.mjs out [port]
  */
 import { createServer } from "node:http";
@@ -14,6 +15,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".js": "application/javascript", ".mjs": "application/javascript",
   ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff",
+  ".markdown": "text/markdown; charset=utf-8",
 };
 
 const SECURITY = {
@@ -22,6 +24,16 @@ const SECURITY = {
   "X-Frame-Options": "DENY",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
+
+const LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
+const LINK_HOME = `${LINK}, </index.md>; rel="alternate"; type="text/markdown"`;
+
+/** The same four questions as the RewriteConds in public/.htaccess: is text/markdown asked for, and not behind text/html? */
+export const wantsMarkdown = (accept = "") =>
+  /text\/markdown/i.test(accept) &&
+  !/text\/markdown\s*;\s*q=0(\.0*)?\s*(,|$)/i.test(accept) &&
+  !/text\/html\s*(;\s*q=1[^,]*)?,.*text\/markdown/i.test(accept) &&
+  !/text\/markdown\s*;\s*q=0.*,\s*text\/html\s*(;\s*q=1[^,]*)?(,|$)/i.test(accept);
 
 /** `delay` (tests only): path -> milliseconds to hold the answer back, to stand in for a slow network. */
 export function startServer(root, port = 0, { delay } = {}) {
@@ -41,6 +53,10 @@ export function startServer(root, port = 0, { delay } = {}) {
       if (name === "sw.js") Object.assign(headers, { "Cache-Control": "no-cache, no-store, must-revalidate", "Service-Worker-Allowed": "/" });
       else if (/\.(html|txt|webmanifest)$/.test(name) || name === "version.json") headers["Cache-Control"] = "no-cache";
       else if (path.startsWith("/_next/static/")) headers["Cache-Control"] = "public, max-age=31536000, immutable";
+      else if (name.endsWith(".markdown")) headers["Cache-Control"] = "no-store";
+      else if (/^(server-card|facts)\.json$/.test(name)) Object.assign(headers, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "Content-Type", "Cache-Control": "public, max-age=3600" });
+      if (/\.(html|markdown)$/.test(name)) headers.Vary = "Accept";
+      if (name.endsWith(".html") && status === 200) headers.Link = name === "index.html" ? LINK_HOME : LINK;
       res.writeHead(status, headers);
       res.end(req.method === "HEAD" ? undefined : readFileSync(file));
     };
@@ -59,6 +75,18 @@ export function startServer(root, port = 0, { delay } = {}) {
     if (legal) {
       res.writeHead(302, { ...SECURITY, Location: `/${legal[2]}` });
       return res.end();
+    }
+    // Markdown copies (WCW-264): /about.md, and the page's own address when text/markdown is asked for.
+    const copy = (page) => join(root, "md", `${page}.markdown`);
+    if (/\.md$/i.test(path)) {
+      const file = copy(path.slice(1, -3));
+      if (isFile(file)) return send(200, file);
+      res.writeHead(403, SECURITY);
+      return res.end("Forbidden");
+    }
+    if (wantsMarkdown(req.headers.accept)) {
+      const file = copy(path.replace(/^\/|\/$/g, "") || "index");
+      if (isFile(file)) return send(200, file);
     }
     if (path === "/" || path === "") return send(200, join(root, "index.html"));
     if (isFile(target)) return send(200, target);
