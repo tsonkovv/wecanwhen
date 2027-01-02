@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { PollCard } from "@/components/landing/AppCards";
 import { PageView } from "@/components/growth/PageView";
 
@@ -16,6 +17,7 @@ export default function PlanWithFriends() {
   return (
     <LegalPage title="Find a day the whole group can actually make." intro={<>
         <PageView step="page_groups" />
+        <SearchPageJsonLd path="/plan-with-friends" metadata={metadata} />
         <p className="lp-lead">
           “When are you all free?” is the message that kills most plans. Twelve replies later, someone’s away that week
           and nobody booked anything. Here’s the shorter way.

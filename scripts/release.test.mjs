@@ -80,6 +80,18 @@ describe("release stamp and guard", () => {
     for (const s of ["docs/x.md", "supabase/migrations", ".git/config", "app.js.map", "secret-like", "manifest id"]) expect(p).toContain(s);
   });
 
+  it("lets Markdown copies into md/ and the one mcp.php, and reads them for secrets (WCW-264)", () => {
+    const ok = site({ "md/index.markdown": "# Home", "md/cs/about.markdown": "# O nás", "md/index.json": "[]", "md/facts.json": "{}", "llms.txt": "# WeCanWhen", ".well-known/mcp/server-card.json": "{}", "mcp.php": "<?php" });
+    stamp(ok, { version: "1.0.0", commit: "x" });
+    expect(checkRelease(ok).problems).toEqual([]);
+
+    const key = `sk_live_${"a".repeat(20)}`;
+    const bad = site({ "about.markdown": "# About", "docs/plan.markdown": "plan", "md/notes.md": "notes", "md/x.php": "<?php", "md/leak.markdown": key, "mcp.php": `<?php // ${key}` });
+    stamp(bad, { version: "1.0.0", commit: "x" });
+    const p = checkRelease(bad).problems.join("\n");
+    for (const s of ["unexpected file type: about.markdown", "docs/plan.markdown", "forbidden path in public build: md/notes.md", "unexpected file type: md/x.php", "in md/leak.markdown", "in mcp.php"]) expect(p).toContain(s);
+  });
+
   it("copies of the real public/ assets pass when stamped", () => {
     const d = site();
     cpSync(new URL("../public/.htaccess", import.meta.url), join(d, ".htaccess"));

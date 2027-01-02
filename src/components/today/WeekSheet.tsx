@@ -99,7 +99,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
           <Text type="supporting" color="secondary" textWrap="pretty">
             {isPaused ? tr("Only for you: what you all tick off still counts for the others.") : last > 0 ? trn(last, "Last week: {n} point", "Last week: {n} points") : tr("Every Monday starts a new week.")}
           </Text>
-          {WEEK_PICTURE && pictureSpaces(s).length > 0 && <HStack><Button variant="secondary" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); onOpenChange(false); openWeekPicture({ week: startOfWeek(today) }, onBack); }} /></HStack>}
+          {WEEK_PICTURE && pictureSpaces(s).length > 0 && <HStack><Button variant="secondary" className="wrap-label" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); onOpenChange(false); openWeekPicture({ week: startOfWeek(today) }, onBack); }} /></HStack>}
         </VStack>
         <VStack gap={2}>
           <Heading level={3}>{tr("How it counts")}</Heading>
@@ -123,8 +123,8 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
           <EightWeeks st={run} />
           <HStack>
             {isPaused
-              ? <Button variant="secondary" label={tr("Carry on this week")} icon={<Icon icon={glyph("repeat")} />} onClick={() => { haptic("tap"); resumeWeek(today); }} />
-              : <Button variant="secondary" label={tr("Pause this week")} icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("soft"); pauseWeek(today); }} />}
+              ? <Button variant="secondary" className="wrap-label" label={tr("Carry on this week")} icon={<Icon icon={glyph("repeat")} />} onClick={() => { haptic("tap"); resumeWeek(today); }} />
+              : <Button variant="secondary" className="wrap-label" label={tr("Pause this week")} icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("soft"); pauseWeek(today); }} />}
           </HStack>
         </VStack>
         <Switch label={tr("Show the score on Today")} description={tr("Off hides the number and the days. What to tick off stays.")} labelPosition="start" labelSpacing="spread" value={showsScore(prefs)} onChange={(v) => { haptic("tap"); setPrefs({ score: v }); }} />

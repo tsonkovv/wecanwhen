@@ -7,6 +7,8 @@ import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
 import { INSTALL_AFTER_AHA } from "@/lib/domain/install";
 import { APP_VERSION } from "@/lib/diagnostics";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { hasSomebody } from "@/lib/domain/people";
 import { getPrefs, isOn, type Feature } from "@/lib/prefs";
 import { getState, useAppState } from "@/lib/store";
 import { firstPlanMade } from "@/lib/funnel";
@@ -31,7 +33,7 @@ const tourRun = (): Run => {
   const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
-const uses = (f: string) => isOn(getPrefs(), f as Feature);
+const uses = (f: string) => (f === "company" ? hasSomebody(getState().spaces, cloudEnabled) : isOn(getPrefs(), f as Feature));
 const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses });
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
 const newsRun = (notes: ReleaseNote[], steps = changes(notes), count = steps.length): Run => ({

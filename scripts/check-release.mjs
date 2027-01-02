@@ -11,6 +11,8 @@ import { join, extname } from "node:path";
 import { listFiles } from "./lib/files.mjs";
 
 const required = ["index.html", "app.html", "404.html", "offline.html", "manifest.webmanifest", "sw.js", "version.json", ".htaccess", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+// What the MCP server answers from (WCW-264). Asked for only beside mcp.php: a rollback checks older versions, without it.
+const withMcp = ["llms.txt", "md/facts.json", "md/index.json", "md/index.markdown", ".well-known/mcp/server-card.json"];
 const allowedExt = new Set([".html", ".txt", ".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".svg", ".ico", ".webmanifest", ".woff2", ".woff", ".json", ""]);
 const forbiddenName = /(^|\/)(docs|operations|product|engineering|history|scripts|src|e2e|supabase|\.github|\.claude|\.git|node_modules)(\/|$)|\.(md|mdx|ts|tsx|map|env|pem|key|lock|ya?ml|zip|sql)$|(^|\/)\.env|(^|\/)(CLAUDE|AGENTS|README|RELEASE-STATUS)\b/i;
 const secretLike = [
@@ -32,14 +34,17 @@ export function checkRelease(dir) {
   const files = listFiles(dir);
   const names = new Set(files.map((f) => f.rel));
   for (const r of required) if (!names.has(r)) problems.push(`missing required file: ${r}`);
+  if (names.has("mcp.php")) for (const r of withMcp) if (!names.has(r)) problems.push(`mcp.php needs ${r}`);
 
   for (const f of files) {
     if (forbiddenName.test(f.rel)) problems.push(`forbidden path in public build: ${f.rel}`);
     const ext = extname(f.rel).toLowerCase();
     // sitemap.xml (WCW-193, Search Console): the one XML file, at the root only, scanned like text below.
-    if (!allowedExt.has(ext) && f.rel !== "sitemap.xml") problems.push(`unexpected file type: ${f.rel}`);
+    // For AI agents (WCW-264), also scanned: the pages' Markdown copies, in md/ only, and mcp.php, the one PHP file.
+    const named = f.rel === "sitemap.xml" || f.rel === "mcp.php" || /^md\/([\w-]+\/)*[\w-]+\.markdown$/.test(f.rel);
+    if (!allowedExt.has(ext) && !named) problems.push(`unexpected file type: ${f.rel}`);
     if (f.size > 2_000_000) problems.push(`file over 2 MB: ${f.rel}`);
-    if ([".html", ".txt", ".js", ".css", ".json", ".webmanifest", ".xml", ""].includes(ext) && f.size < 5_000_000) {
+    if ([".html", ".txt", ".js", ".css", ".json", ".webmanifest", ".xml", ".markdown", ".php", ""].includes(ext) && f.size < 5_000_000) {
       const text = readFileSync(f.path, "utf8");
       for (const re of secretLike) if (re.test(text)) problems.push(`secret-like content (${re}) in ${f.rel}`);
       for (const re of internalMarkers) if (re.test(text)) problems.push(`internal document reference (${re}) in ${f.rel}`);

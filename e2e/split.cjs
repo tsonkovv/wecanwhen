@@ -38,8 +38,16 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-
 const home = async (p) => (await saved(p)).spaces.find((x) => x.id === 'h1').members.map((m) => m.name).join(', ');
 const costs = async (p, id = 'h1') => { await p.goto(`${B}/app/space?id=${id}&tab=money`); await p.locator('main').getByRole('button', { name: 'Add a cost' }).waitFor(); };
 const formOf = (p) => p.getByRole('dialog').filter({ has: p.getByRole('textbox', { name: /^What for/ }) }).last();
-/** Once it stands where it stays: while a sheet slides in, or rows in it make room, a tap can go beside it. */
-const stands = async (x) => { for (let last = '', i = 0; i < 40; i++) { const now = JSON.stringify(await x.boundingBox()); if (now === last) break; last = now; await new Promise((r) => setTimeout(r, 70)); } return x; };
+/** Once it stands where it stays: while a sheet slides in, or rows in it make room, a tap can go beside it. Counted in the page's own frames, and while something still moves it doesn't stand: on a busy machine two looks 70 ms apart can fall into the same frame. */
+const stands = (x) => x.evaluate(async (el) => {
+  const moves = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 2000);
+  for (let last = '', still = 0, i = 0; still < 3 && i < 240; i++) {
+    await new Promise(requestAnimationFrame);
+    const now = JSON.stringify(el.getBoundingClientRect());
+    still = now === last && !moves() ? still + 1 : 0;
+    last = now;
+  }
+}).then(() => x);
 const tap = async (x) => { await x.waitFor(); await (await stands(x)).tap(); };
 const formUp = async (p) => { const f = formOf(p); await f.waitFor(); await stands(f.getByRole('textbox', { name: /^What for/ })); return f; };
 const question = (f) => f.getByRole('group', { name: 'Split the bill?' });
