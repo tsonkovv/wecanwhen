@@ -2640,7 +2640,7 @@
   "I keep a calendar app: bring it in after setup": "У мене є календар: завантажу його після налаштування",
   "Hidden. Import a calendar any time from Find time.": "Приховано. Календар можна будь-коли завантажити в «Знайти час».",
   "Already use a calendar or a rota?": "Уже маєш календар або графік?",
-  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Завантаж свій зайнятий час з Google, Apple, Outlook або файлу графіка. Зберігаємо лише час, ніколи що саме.",
+  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Завантаж свій зайнятий час з Google, Apple, Outlook або файлу графіка. Зберігаємо лише час, ніколи не те, чим він зайнятий.",
   "Bring in my calendar": "Завантажити мій календар",
   "Deleted {n} imported times. Your own times are untouched.": {
     "one": "Видалено {n} завантажений запис. Твої власні не змінено.",
