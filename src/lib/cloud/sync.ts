@@ -822,7 +822,6 @@ async function isThere(c: SupabaseClient, table: string, id: string): Promise<bo
  * read: when somebody was quicker, it looks again. Returns the row that has to go up as a whole instead, if any.
  */
 async function joinIntoBudget(c: SupabaseClient, b: Budget, change: BudgetChange): Promise<Partial<BudgetRow> | null> {
-  if (!change.amount && !change.lines.length && !change.goals.length) return null;
   for (let tries = 1; ; tries++) {
     const there = (check(await c.from("space_budgets").select("*").eq("space_id", b.id)).data as BudgetRow[])[0];
     if (!there || !("categories" in there)) return budgetRow(b);
@@ -1062,12 +1061,10 @@ async function apply(c: SupabaseClient, op: Op) {
     case "note": check(await write(noteRow(item as never))); break;
     case "settlement": {
       const row = settlementRow(item as never, me);
-      if (op.nth) {
-        const { id: _id, ...what } = row;
-        void _id;
-        const like = check(await Object.entries(what).reduce((q, [k, v]) => q.eq(k, v), c.from(table).select("id"))).data as { id: string }[];
-        if (like.length >= op.nth && !like.some((x) => x.id === row.id)) return; // the other one has it already: the download that follows brings it
-      }
+      const { id: _id, ...what } = row;
+      void _id;
+      const like = check(await Object.entries(what).reduce((q, [k, v]) => q.eq(k, v), c.from(table).select("id"))).data as { id: string }[];
+      if (op.nth && like.length >= op.nth) return; // the other one has written it down too: the download that follows brings theirs
       check(await write(row));
       break;
     }

@@ -133,7 +133,7 @@ export const MY_ANSWER = "rsvp";
 const ROWS: { [K in ItemKind]?: (x: never) => object } = { event: eventRow, task: (t: Task) => taskRow(t, {}), shopping: (x: ShopItem) => shopRow(x) };
 /** What says nothing on its own: when the first changed, the others go along. An only-me to-do is never somebody else's job. */
 const ALONG: Record<string, string[]> = {
-  starts_at: ["ends_at", "all_day"], ends_at: ["starts_at", "all_day"], all_day: ["starts_at", "ends_at"], done: ["done_at"], done_at: ["done"], is_private: ["assignee_id"],
+  starts_at: ["ends_at", "all_day"], ends_at: ["starts_at", "all_day"], all_day: ["starts_at", "ends_at"], done: ["done_at"], is_private: ["assignee_id"],
 };
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
@@ -179,7 +179,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
         ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
-        ...(kind === "settlement" && !was ? { nth: (after as Settlement[]).filter((y) => isSamePayment(x as Settlement, y)).length } : {}),
+        ...(kind === "settlement" ? { nth: (after as Settlement[]).filter((y) => isSamePayment(x as Settlement, y)).length } : {}),
         ...(kind === "budget" && was ? { budget: changedBudget(was as Budget, x as Budget) } : {}),
         ...(kind === "event" && was && onlyThis("rsvp", was as CalEvent, x as CalEvent) ? { answer: true } : {}),
         ...(kind === "task" && was && !(x as Task).done && onlyThis("assignee", was as Task, x as Task) ? { assigned: (was as Task).assignee ? { from: (was as Task).assignee } : {} } : {}),
