@@ -5,7 +5,7 @@
  * backend (T07/T08); the shapes below mirror the planned tables so data can
  * be uploaded later.
  */
-import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
+import { categoryKey, changedBudget, cleanCategories, cleanGoals, joinBudget, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetAskSeen } from "./askSeen";
 import { forgetAsk } from "./dropAsk";
@@ -1123,15 +1123,20 @@ export const actions = {
     update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
   /** Sets the space's monthly budget (0 clears it, goals included). Everyone in the space sees the same one. */
-  setBudget(spaceId: string, currency: Currency, monthlyMinor: number, categories?: BudgetCategory[]) {
+  /** `opened`: the budget the sheet was opened with. What was changed in it since counts, the rest stays as somebody made it meanwhile (WCW-268). */
+  setBudget(spaceId: string, currency: Currency, monthlyMinor: number, categories?: BudgetCategory[], opened?: Budget) {
     const cats = categories ? cleanCategories(categories) : undefined;
     const total = cats?.length ? cats.reduce((n, c) => n + c.plannedMinor, 0) : monthlyMinor;
     if (!Number.isSafeInteger(total) || total < 0 || total > 100_000_000_00) throw new ActionError(tr("Enter a budget between 0 and 100,000,000."));
     update((s) => {
       const was = s.budgets.find((x) => x.spaceId === spaceId);
+      const mine = { currency, monthlyMinor: total, categories: cats, goals: opened?.goals };
+      // Another budget altogether by now, or made one here: then it is the sheet's, whole.
+      const change = opened && was && changedBudget(opened, was) && changedBudget(opened, mine);
+      const next = change ? { ...was, ...joinBudget(was, mine, change).part } : mine;
       // Goals stay with the lines that stay; an amount in another currency is another goal.
-      const goals = was?.goals && (total > 0 && was.currency === currency ? cleanGoals(was.goals, cats ?? []) : []);
-      return { budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}), ...(goals ? { goals } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)] };
+      const goals = was?.goals && (next.monthlyMinor > 0 && was.currency === currency ? cleanGoals(was.goals, next.categories ?? []) : []);
+      return { budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: next.monthlyMinor, updatedAt: Date.now(), ...(next.categories?.length ? { categories: next.categories } : {}), ...(goals ? { goals } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)] };
     });
   },
   /**

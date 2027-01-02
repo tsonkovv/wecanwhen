@@ -19,8 +19,10 @@ export function BudgetSheet({ sp, currency, saved, isOpen, onClose, onFirst }: {
   const [draft, setDraft] = useState<BudgetDraft>(() => draftFrom(saved?.categories, saved?.monthlyMinor ?? 0, sp.kind));
   // A fresh draft each time it opens (while rendering, not in an effect).
   const [wasOpen, setWasOpen] = useState(isOpen);
+  const [opened, setOpened] = useState(saved);
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
+    setOpened(saved);
     if (isOpen) setDraft(draftFrom(saved?.categories, saved?.monthlyMinor ?? 0, sp.kind));
   }
   const read = readDraft(draft);
@@ -28,7 +30,7 @@ export function BudgetSheet({ sp, currency, saved, isOpen, onClose, onFirst }: {
   const save = () => {
     if (!read.ok) return; // the line shows what can't be read
     try {
-      actions.setBudget(sp.id, currency, read.monthlyMinor, read.categories);
+      actions.setBudget(sp.id, currency, read.monthlyMinor, read.categories, opened);
       haptic("success");
     } catch { return; }
     onClose();

@@ -188,6 +188,30 @@ async function editing(b, reduced) {
   else ok(rolls.length > 0 && rolls.every((x) => x === 'transform::before'), `a changed figure rolls its digits, and only the strip moves (${rolls.length})`);
   const saved = (await data(p)).budgets.find((x) => x.spaceId === home);
   ok(saved.monthlyMinor === 175000 && saved.categories.map((c) => c.name).join() === 'Rent,Bills,Groceries,Fun', `${tag}the budget is the sum of its lines`);
+  if (!reduced) {
+    // The sheet open here while somebody changes the budget, in a second window (WCW-268): of each only what was changed.
+    const other = await ctx.newPage();
+    await other.clock.setFixedTime(new Date('2026-12-24T10:00:00+01:00'));
+    await other.goto(`${B}/app/budget?space=${home}`);
+    const sheetOn = async (page) => {
+      await page.getByRole('button', { name: 'Edit budget' }).tap();
+      await page.getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Change the budget' }).tap();
+      await page.getByRole('dialog', { name: 'Monthly budget' }).getByRole('textbox', { name: /Amount/ }).first().waitFor();
+      return page.getByRole('dialog', { name: 'Monthly budget' });
+    };
+    const mine = await sheetOn(p), theirs = await sheetOn(other);
+    await mine.getByRole('textbox', { name: /Amount/ }).nth(3).fill('80');
+    await theirs.getByRole('textbox', { name: /Amount/ }).first().fill('1200');
+    await theirs.getByRole('button', { name: 'Remove Bills' }).click();
+    await theirs.getByRole('button', { name: 'Save budget' }).click();
+    await theirs.waitFor({ state: 'hidden' });
+    await hero.getByText(/€1,/).first().waitFor();
+    await mine.getByRole('button', { name: 'Save budget' }).click();
+    await mine.waitFor({ state: 'hidden' });
+    const both = (await data(p)).budgets.find((x) => x.spaceId === home);
+    ok(both.categories.map((c) => `${c.name} ${c.plannedMinor / 100}`).join() === `Rent 1200,Groceries ${saved.categories[2].plannedMinor / 100},Fun 80` && both.monthlyMinor === both.categories.reduce((n, c) => n + c.plannedMinor, 0), `a budget changed meanwhile keeps that, and gets what was changed here (${both.categories.map((c) => c.name + ' ' + c.plannedMinor / 100).join(', ')})`);
+    await other.close();
+  }
   ok(!errors.length, `${tag}no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }

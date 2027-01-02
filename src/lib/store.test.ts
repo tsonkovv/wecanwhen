@@ -681,6 +681,33 @@ describe("costs on budget lines, and spend goals (WCW-227)", () => {
     expect(budget()!.goals).toHaveLength(2);
   });
 
+  it("the open budget sheet saves only what was changed in it: what somebody made different meanwhile stays (WCW-268)", async () => {
+    const { actions, budget, sp } = await setup();
+    const [rent, food, own] = lines, trips = { id: "t", name: "Trips", plannedMinor: 20_000 };
+    actions.setBudget(sp, "EUR", 0, lines);
+    actions.setGoals(sp, [{ id: "1", line: "own", capMinor: 4_000 }]);
+    const opened = budget()!;
+    // Meanwhile: more rent, a new category, no dog, a goal.
+    actions.setBudget(sp, "EUR", 0, [{ ...rent, plannedMinor: 95_000 }, food, trips]);
+    actions.setGoals(sp, [{ id: "2", capMinor: 130_000 }]);
+    actions.setBudget(sp, "EUR", 0, [rent, { ...food, plannedMinor: 45_000 }, own], opened);
+    expect(budget()).toMatchObject({ monthlyMinor: 160_000, categories: [{ ...rent, plannedMinor: 95_000 }, { ...food, plannedMinor: 45_000 }, trips], goals: [{ id: "2", capMinor: 130_000 }] });
+    // Nothing changed in it: nothing changes.
+    actions.setBudget(sp, "EUR", 0, lines, opened);
+    expect(budget()).toMatchObject({ monthlyMinor: 160_000, categories: [{ plannedMinor: 95_000 }, { plannedMinor: 45_000 }, trips] });
+  });
+
+  it("removed in the sheet is removed, and a sheet saved after somebody removed the budget is the new one (WCW-268)", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    const opened = budget()!;
+    actions.setBudget(sp, "EUR", 0, [{ ...lines[0], plannedMinor: 95_000 }, lines[1]]);
+    actions.setBudget(sp, "EUR", 0, lines.map((c) => ({ ...c, plannedMinor: 0 })), opened);
+    expect(budget()!.monthlyMinor).toBe(0);
+    actions.setBudget(sp, "EUR", 0, [lines[0], { ...lines[1], plannedMinor: 45_000 }], opened);
+    expect(budget()).toMatchObject({ monthlyMinor: 135_000, categories: [lines[0], { ...lines[1], plannedMinor: 45_000 }] });
+  });
+
   it("an amount in another currency is another goal: they go when the currency changes", async () => {
     const { actions, budget, sp } = await setup();
     actions.setBudget(sp, "EUR", 0, lines);
