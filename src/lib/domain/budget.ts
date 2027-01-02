@@ -358,7 +358,7 @@ export function joinBudget(theirs: Plan, mine: Plan, change: BudgetChange): { mo
   let lines = theirs.categories ?? [];
   if (lines.length && change.lines.length) {
     const kept = lines.flatMap((c) => (change.lines.includes(c.id) ? now.get(c.id) ?? [] : c));
-    lines = out.categories = cleanCategories([...kept, ...change.added.flatMap((id) => now.get(id) ?? [])]);
+    lines = out.categories = cleanCategories([...kept, ...(mine.categories ?? []).filter((c) => change.added.includes(c.id))]);
     out.monthlyMinor = lines.reduce((n, c) => n + c.plannedMinor, 0);
   } else if (!lines.length && change.amount) out.monthlyMinor = mine.monthlyMinor;
   const isMine = (g: SpendGoal) => change.goals.includes(goalFor(g));

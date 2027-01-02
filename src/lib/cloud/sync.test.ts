@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { othersWithAccount } from "../domain/people";
-import { emptyState, type State } from "../store";
-import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
+import { emptyState, type State, type Task } from "../store";
+import { diffState, enqueue, mergePending, remapSpace, sortForFlush, type Op } from "./diff";
 import { askRow, availabilityRow, expenseArgs, mealRow, mealTemplateRow, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
@@ -286,6 +286,12 @@ describe("diff and outbox", () => {
     expect(ops).toContainEqual({ kind: "space", id: S, op: "put" });
     expect(ops).toContainEqual({ kind: "member", id: JAMIE, op: "put", spaceId: S });
     expect(ops).toContainEqual({ kind: "task", id: "t1", op: "put" });
+  });
+
+  it("two joined changes read the same whichever of them a window had: or two windows write them over each other again and again (WCW-267)", () => {
+    const poll = { kind: "poll", id: "p", op: "put", edit: true } as const, first: Op = { ...poll, prune: true, n: "1" }, second: Op = { ...poll, again: true, n: "2" };
+    const [joined] = enqueue([first], [second]), read = (mine: Op) => JSON.stringify(enqueue([mine], [joined])[0]);
+    expect([read(first), read(second)]).toEqual([JSON.stringify(joined), JSON.stringify(joined)]);
   });
 });
 
@@ -3450,6 +3456,35 @@ describe("two windows on one device (WCW-233)", () => {
     expect([stored(), waiting()]).toEqual([["Bread", "Milk"], 2]);
     await tick(3000);
     expect([up(), list(b), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  describe("two windows change the same thing at the very same moment (WCW-267)", () => {
+    const X = "00000000-0000-4000-8000-0000000000e1";
+    const item = { id: X, spaceId: HOME, title: "Milk", qty: "1 l", done: false, createdAt: 0 };
+    const food = { id: "food", name: "Food", plannedMinor: 40000 }, fun = { id: "fun", name: "Fun", plannedMinor: 10000 };
+    const plan = { id: HOME, spaceId: HOME, updatedAt: 0, currency: "EUR", monthlyMinor: 50000, categories: [food, fun] };
+    const poll = { id: X, spaceId: HOME, question: "Film?", createdAt: 0, options: [{ id: "o1", label: "Fri", votes: [] }, { id: "o2", label: "Sat", votes: [] }] };
+    const task = { id: X, spaceId: HOME, title: "Bins", done: false, createdAt: 0, assignee: "robin" };
+    const mine = (w: Win) => w.store.latestState();
+    it.each<[string, object, (w: Win) => void, (w: Win) => void, object]>([
+      ["a grocery item", { shopping: [item] }, (w) => w.store.actions.toggleShopping(X), (w) => w.store.actions.editShopping({ ...mine(w).shopping[0], qty: "2 l" }), { fields: ["done", "done_at", "edited_at", "qty"] }],
+      ["a budget's amount and a goal", { budgets: [{ ...plan, categories: undefined }] }, (w) => w.store.actions.setGoals(HOME, [{ id: "g1", capMinor: 1000 }]), (w) => w.store.actions.setBudget(HOME, "EUR", 60000), { budget: { amount: true, goals: [""] } }],
+      ["a budget's two categories", { budgets: [plan] }, (w) => w.store.actions.setBudget(HOME, "EUR", 0, [food, { ...fun, plannedMinor: 5000 }]), (w) => w.store.actions.setBudget(HOME, "EUR", 0, [{ ...food, plannedMinor: 50000 }, fun]), { budget: { lines: ["food", "fun"] } }],
+      ["a poll", { polls: [poll] }, (w) => w.store.actions.toggleVote(X, "o1"), (w) => w.store.actions.editPoll(X, "Cinema?", poll.options.map((o) => ({ from: o.id, label: o.label }))), { change: { question: true, voters: ["me"] } }],
+      ["whose to-do it is", { tasks: [task] }, (w) => w.store.actions.putTask({ ...task, assignee: "me" }), (w) => { const t: Task = { ...task }; delete t.assignee; w.store.actions.putTask(t); }, { assigned: { from: "robin" } }],
+    ])("%s: they agree on what waits, instead of writing it over each other again and again", async (_what, data, here, there, waits) => {
+      storage.set(DATA, JSON.stringify({ ...JSON.parse(storage.get(DATA)!), ...data }));
+      offline();
+      const a = await openWindow(), b = await openWindow();
+      meanwhile = { key: OUTBOX, act: () => { aMomentLater(); there(a); } };
+      here(b);
+      await tick(50);
+      const saves = vi.spyOn(storage, "set");
+      await tick(200);
+      expect(saves).not.toHaveBeenCalled();
+      expect(JSON.stringify(a.store.getState())).toBe(JSON.stringify(b.store.getState()));
+      expect(outbox().find((o) => o.id === X || o.id === HOME)).toMatchObject(waits);
+    });
   });
 
   it("something added while the other window's upload is on its way stays on the list, and goes up too", async () => {

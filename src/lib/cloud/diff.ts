@@ -234,7 +234,12 @@ function pollChange(was: Poll, now: Poll): PollChange {
   };
 }
 
-const both = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+/**
+ * Two windows that join the same two changes must write the same words, whichever of them comes first: or each puts its own
+ * over the other's as soon as it hears of it, again and again (WCW-267). So lists and names go in one order.
+ */
+const both = (a: string[], b: string[]) => [...new Set([...a, ...b])].sort();
+const inOrder = <T extends object>(x: T) => Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) as T;
 
 /** The budget line someone put a cost on. */
 const lineOf = (x: object | undefined) => (x as { category?: string } | undefined)?.category;
@@ -279,19 +284,20 @@ function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
   const next: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.answer) delete next.answer; // the plan itself still has to go up
-  if (was.op === "put") { if (was.assigned && o.assigned) next.assigned = was.assigned; else delete next.assigned; } // from whom it was when somebody else last saw it
+  // from whom it was when somebody else last saw it: the earlier change says so, whichever of the two a window comes to first
+  if (was.op === "put") { if (was.assigned && o.assigned) next.assigned = (was.n && o.n && was.n >= o.n ? o : was).assigned; else delete next.assigned; }
   if (was.op === "put" && !was.edit) delete next.edit; // new, and not up yet: a new name makes it no older
   if (was.opened) next.opened = [...was.opened, ...(o.opened ?? [])].filter((x, i, all) => all.findIndex((y) => y.option === x.option && y.plan === x.plan) === i);
   // Closed and then voted on, both still waiting: it is closed all the same. On top of something new, or of a change from an older version, all of it goes up.
   if (was.op === "put") {
-    if (was.change && o.change) next.change = { ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) };
+    if (was.change && o.change) next.change = inOrder({ ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) });
     else delete next.change;
     if (was.fields && o.fields) next.fields = both(was.fields, o.fields);
     else delete next.fields;
-    if (was.budget && o.budget) next.budget = { ...was.budget, ...o.budget, lines: both(was.budget.lines, o.budget.lines), added: both(was.budget.added, o.budget.added), goals: both(was.budget.goals, o.budget.goals) };
+    if (was.budget && o.budget) next.budget = inOrder({ ...was.budget, ...o.budget, lines: both(was.budget.lines, o.budget.lines), added: both(was.budget.added, o.budget.added), goals: both(was.budget.goals, o.budget.goals) });
     else delete next.budget;
   }
-  return next;
+  return inOrder(next);
 }
 
 export function sortForFlush(queue: Op[]): Op[] {
