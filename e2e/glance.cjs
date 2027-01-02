@@ -43,10 +43,12 @@ const give = (p, { plans = [], todos = [], votes = [] }) => p.evaluate(({ plans,
   localStorage.setItem('wcw-data-v1', JSON.stringify(s));
 }, { plans, todos, votes });
 
-async function today(p, { home, crew }) {
+async function today(p, { home, crew, own }) {
   const line = async () => { await p.goto(B + '/app'); await p.waitForSelector('main .today-widget'); return p.locator('.page-head-main').first().innerText(); };
-  await give(p, { plans: [[home, 'Dinner', '2026-12-23', '19:00', '21:00']], todos: [[home, 'Bins', '2026-12-23'], [home, 'Call the vet', '2026-12-23']], votes: [[crew, 'Which evening?', '2026-12-28']] });
+  await give(p, { plans: [[own, 'Dinner', '2026-12-23', '19:00', '21:00']], todos: [[own, 'Bins', '2026-12-23'], [own, 'Call the vet', '2026-12-23']], votes: [[crew, 'Which evening?', '2026-12-28']] });
   ok(/Today at 19:00: Dinner\. 2 tasks for today\.$/.test(await line()), 'Today: the next plan and your to-dos, under the greeting, two facts at most');
+  await give(p, { plans: [[home, 'Dinner', '2026-12-23', '19:00', '21:00']], todos: [[home, 'Bins', '2026-12-23']] });
+  ok(!/Dinner|task|Nothing planned/.test(await line()) && await p.getByTestId('day-together').getByText('Bins', { exact: true }).count() === 1, `what Today together shows isn’t said above it as well (${(await p.locator('.page-head-main').first().innerText()).replace(/\n/g, ' ')})`);
   await give(p, { plans: [[home, 'Dinner', '2026-12-24', '19:00', '21:00']], votes: [[crew, 'Which evening?', '2026-12-28']] });
   ok(/1 poll is waiting for your vote\.$/.test(await line()), 'a vote people wait for, on a day with nothing else');
   await give(p, { plans: [[home, 'Dinner', '2026-12-24', '19:00', '21:00']] });

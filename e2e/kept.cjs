@@ -1,7 +1,9 @@
 // Kept plans (WCW-159): after a shared plan has passed, Today asks once "Did it happen?".
 // Yes: a celebration and the kept count; No: no guilt, one tap to a new time with the same title.
+// Runs with the accounts build (scripts/e2e-cloud.mjs): once somebody has joined, "Today together" asks instead (day-together.cjs).
 //   BASE_URL=http://localhost:3000 node e2e/kept.cjs
 const { chromium, devices } = require('playwright');
+const { namesOnly } = require('./names-only.cjs');
 const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
@@ -18,11 +20,11 @@ const addPast = (p, title, hoursAgo) => p.evaluate(([title, h]) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
+  await namesOnly(ctx);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app');
-  await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('main .today-widget');
   ok(!(await p.getByTestId('kept-prompt').count()), 'no question while no shared plan has passed');
 

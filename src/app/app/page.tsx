@@ -178,6 +178,8 @@ export default function TodayPage() {
   // With one system for the week (WCW-261) its run stands in "Today together" once somebody has joined, and the stamps on your profile.
   const run = <StreakRow key={`streak ${today}`} s={s} now={now} today={today} />; // anew each day, like the weekly card below
   const streaks = TOGETHER_SCORE ? !joined.size && run : <><LogStreak s={s} today={today} />{run}</>;
+  // While nobody has joined, the invite stands first: on a small phone its button slipped under the tab bar (WCW-270).
+  const easy = LOW_BATTERY && hasAnything && <LowBattery s={s} now={now} />;
   return (
     <VStack gap={6}>
       <PageHeader
@@ -193,12 +195,13 @@ export default function TodayPage() {
           </HStack>
         }
       />
-      {LOW_BATTERY && hasAnything ? <VStack gap={3}><SpaceFilter s={s} /><LowBattery s={s} now={now} /></VStack> : <SpaceFilter s={s} />}
+      {easy && !toFill ? <VStack gap={3}><SpaceFilter s={s} />{easy}</VStack> : <SpaceFilter s={s} />}
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
       {/* What the others asked, before anything the app would like to tell (WCW-259). */}
       {DROP_IT_IN && <AskedCard s={s} now={now} but={low?.plans.map((p) => p.ask)} />}
       {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill)} isSignedIn={!!s.cloud} />}
+      {toFill && easy}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}
       {(!toFill || hasCompany(toFill.members)) && <ImportPrompt markedTime={hasMarkedTime(s.availability, ME)} />}

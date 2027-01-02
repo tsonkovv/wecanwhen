@@ -81,7 +81,7 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
   ok(/Start a streak/.test(await streak.innerText()) && !/in a row/.test(await streak.innerText()) && /0 of 6 stamps/.test(await streak.innerText()), 'your streak and stamps are on your profile, and one day is no streak yet');
   await streak.tap();
   await p.getByTestId('log-sheet').waitFor();
-  ok(await p.getByTestId('log-sheet').locator('.ls-stamps li').count() === 6, 'it opens the same card as on Today');
+  ok(await p.getByTestId('log-sheet').locator('.ls-stamps li').count() === 6, 'it opens the card with all six stamps');
   await p.getByRole('button', { name: 'Close' }).tap();
   await p.getByTestId('log-sheet').waitFor({ state: 'hidden' });
 

@@ -15,8 +15,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app');
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('main .today-widget');
-  // Empty the lists so Today shows its empty states.
-  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; s.polls = []; s.expenses = []; s.events = []; localStorage.setItem(k, JSON.stringify(s)); });
+  // Empty the lists so Today shows its empty states. Nobody else is in the spaces yet: with somebody there, what is
+  // added moves to "Today together" at once (WCW-261, day-together.cjs).
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; s.polls = []; s.expenses = []; s.events = []; s.availability = s.availability.filter((a) => a.memberId === 'me'); for (const x of s.spaces) x.members = x.members.filter((m) => m.id === 'me'); localStorage.setItem(k, JSON.stringify(s)); });
   await p.reload();
   await p.waitForSelector('main .today-widget');
 

@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
+const { namesOnly } = require('./names-only.cjs');
 const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
@@ -13,6 +14,7 @@ const NEVER = /broke|broken|lost your|přeruš|ztrati/i;
 
 async function open(b, opts, locale, keptDays) {
   const ctx = await quiet(b, { ...opts, locale, timezoneId: 'Europe/Prague', permissions: ['clipboard-read', 'clipboard-write'] });
+  await namesOnly(ctx);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -20,12 +22,8 @@ async function open(b, opts, locale, keptDays) {
   await p.clock.setFixedTime(new Date('2026-12-22T10:00:00+01:00'));
   await p.goto(B + '/app');
   const t = (k) => (locale.startsWith('cs') ? (typeof CS[k] === 'string' ? CS[k] : k) : k);
-  await p.getByRole('button', { name: t('Just exploring? Try it with demo data') }).click();
   await p.waitForSelector('main .today-widget');
   await p.evaluate((days) => {
-    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
-    s.events = [];
-    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
     localStorage.setItem('wcw-kept', JSON.stringify(Object.fromEntries(days.map((d, i) => ['k' + i, { a: 'kept', day: d }]))));
   }, keptDays);
   await p.reload();
@@ -76,7 +74,7 @@ async function frozenAndRepair(b, opts, locale, tag) {
   const row = p.getByTestId('streak');
   await row.waitFor();
   ok(await row.getAttribute('data-frozen') === 'true', `${tag}: last week quiet → covered, not broken`);
-  ok(await row.getByText(t('Last week was quiet, so your streak waited. Keep one plan this week and it carries on.')).isVisible(), `${tag}: says the streak waited`);
+  ok(await row.getByText(t('No plan was kept last week, so your streak waited. Keep one this week and it carries on.')).isVisible(), `${tag}: says the streak waited`);
   ok((await row.locator('.streak-week[data-mark="covered"]').count()) === 1, `${tag}: the covered week is marked`);
   await shot(p, row, `streak-frozen-${tag}`);
   await planLastNight(p);

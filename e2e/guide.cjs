@@ -2,6 +2,8 @@
 // spotlights the real tab-bar items, can be skipped and replayed from Settings, and an
 // update shows its highlights once. Also: reduced motion, desktop layout, 320 px in five languages.
 //   BASE_URL=http://localhost:3000 node e2e/guide.cjs
+const fs = require('fs');
+const path = require('path');
 const { chromium, devices } = require('playwright');
 const { WIDEST } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
@@ -88,24 +90,25 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
 
   // 3. An update: highlights newer than the last seen version show once, and can open their page.
   await p.evaluate(() => localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '0.0.1' })));
-  await p.goto(B + '/app');
+  await p.goto(B + '/app/calendar');
   await news.waitFor({ timeout: 5000 });
   ok(true, 'an update shows What’s new on the next start');
   await news.getByRole('button', { name: 'Show me' }).click();
-  // The newest first (0.7.4), then what the release before brought (0.7.0).
-  for (const [target, title] of [
-    ['add', 'A name is enough to split a bill'],
-    ['nav-budget', 'Your own budget categories'],
-    ['add', 'A receipt for a split bill'],
-    ['nav-budget', 'A category for every cost'],
-  ]) {
-    ok(await holeOn(p, `[data-tour="${target}"]`) && await news.getByRole('heading', { name: title }).isVisible(), `newest first: “${title}” spotlights where it starts`);
+  // The newest five of the notes that are about something this build has, in their order, each on the thing it is about.
+  const notes = [...fs.readFileSync(path.join(__dirname, '../src/lib/guideContent.ts'), 'utf8').split('export const RELEASE_NOTES')[1].matchAll(/\{([^{}]*?)title: msg\("([^"]+)"\)/g)]
+    .map(([, where, title]) => ({ title, route: /route: "([^"]+)"/.exec(where)?.[1], target: /target: "([^"]+)"/.exec(where)?.[1] }));
+  let last = -1, moved = 0;
+  for (let i = 0; i < 5; i++) {
+    await p.waitForTimeout(600);
+    const title = (await news.getByRole('heading').innerText()).trim(), at = notes.findIndex((n) => n.title === title), { route, target } = notes[at] ?? {};
+    ok(at > last, `newest first: “${title}” (${at + 1} of ${notes.length})`);
+    last = at;
+    if (route) { await p.waitForURL((u) => u.pathname === route); moved++; }
+    if (target) ok(await holeOn(p, `[data-tour="${target}"]`), `“${title}” ${route ? `opens ${route} and ` : ''}spotlights where it starts`);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${title.toLowerCase().replace(/[^a-z]+/g, '-')}.png` });
-    await news.getByRole('button', { name: 'Next' }).click();
+    if (i < 4) await news.getByRole('button', { name: 'Next' }).click();
   }
-  await p.waitForURL(/\/app\/budget/);
-  ok(await holeOn(p, '[data-tour="spend-goals"]') && await news.getByRole('heading', { name: 'Spend goals' }).isVisible(), 'a highlight opens its page and spotlights the change (without Pro: where it would be)');
-  if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-spend-goals.png` });
+  ok(moved > 0, 'a highlight opens its page');
   ok(await news.getByRole('button', { name: 'Done' }).isVisible(), 'however long the app was away, five changes are the most');
   await p.keyboard.press('Escape');
   await p.goto(B + '/app');

@@ -131,25 +131,15 @@ async function answers(p) {
 }
 
 async function lists(p) {
-  // Between two people the one payment stands with the balance (WCW-226); in a group the way to them leads down.
+  // Between two people the one payment stands with the balance (WCW-226); in a group they stand under the costs.
   await p.locator('.space-tabs .astryx-tab', { hasText: 'Costs' }).tap(); await p.waitForTimeout(500);
   const top = p.getByTestId('costs-summary');
   ok(await top.getByRole('button', { name: 'Mark paid' }).count() === 1 && await p.getByRole('button', { name: 'Mark paid' }).count() === 1 && await p.locator('[id^="settle-"]').count() === 0, 'two people: the balance and what to do about it, once, on top');
   const crew = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.members.length > 2).id);
   await p.goto(`${B}/app/space?id=${crew}&tab=money`); await p.waitForTimeout(700);
-  await p.getByRole('button', { name: 'Settle up' }).first().tap(); await p.waitForTimeout(900);
-  const settle = await p.locator('[id^="settle-"]').first().boundingBox();
-  const view = p.viewportSize();
-  ok(settle.y > 0 && settle.y < view.height, 'Settle up brings the payments that would even things out into view');
-  await p.waitForTimeout(1600);
-  await p.emulateMedia({ reducedMotion: 'reduce' });
-  const fill = () => p.locator('[id^="settle-"]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
-  const plain = await fill();
-  await p.getByRole('button', { name: 'Settle up' }).first().tap(); await p.waitForTimeout(500);
-  const found = await fill();
-  await p.waitForTimeout(1700);
-  ok(found !== plain && await fill() === plain, 'and lights them for a moment, with less motion too');
-  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  // Nobody is asked to settle (WCW-217): the payments that would even things out stand under the costs, for whoever wants them.
+  ok(await p.getByRole('button', { name: 'Settle up' }).count() === 0 && await p.locator('[id^="settle-"]').count() === 1
+    && await p.getByRole('heading', { name: 'Even out now, if you like' }).count() === 1, 'a group: what would even things out is under the costs, and nothing on top asks for it');
   // A row's second line: no dot at the start of a line, no word left alone.
   await p.goto(B + '/app'); await p.waitForSelector('.meta-line'); await p.waitForTimeout(700);
   const stray = await p.evaluate(() => [...document.querySelectorAll('.meta-line')].filter((l) => l.getClientRects().length).flatMap((l) => { const edge = l.getBoundingClientRect().left + parseFloat(getComputedStyle(l).fontSize) * 0.85; return [...l.querySelectorAll('.meta-dot')].filter((d) => { const r = d.getBoundingClientRect(); return r.left < edge - 2 && r.right > edge + 1; }).map(() => l.textContent); }));

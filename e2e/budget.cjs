@@ -2,7 +2,7 @@
 // compare, each line with its own months, spending by day, who paid what and the costs
 // themselves; without Pro the costs, their total and where you stand (WCW-D130), and what a
 // budget adds. Its short card on Today opens it (WCW-077, WCW-D76). Then a group order split by
-// what each person had with delivery shared, and the pay-back reminder.
+// what each person had with delivery shared; nobody is reminded of money.
 // Two builds, one file: a NEXT_PUBLIC_PRO_PREVIEW=1 build runs the Pro part (CI: scripts/e2e-pro.mjs).
 //   BASE_URL=http://localhost:3000 node e2e/budget.cjs
 const { chromium, devices } = require('playwright');
@@ -373,7 +373,7 @@ async function setupAsksNothing(b) {
   await p.context().close();
 }
 
-async function orderAndReminder(b) {
+async function order(b) {
   const { ctx, p, errors, home } = await open(b);
   // Group order: by what each had, delivery shared by the people who ordered.
   await p.goto(B + '/app/add?type=expense');
@@ -393,14 +393,11 @@ async function orderAndReminder(b) {
   const pizza = (await data(p)).expenses.find((e) => e.title === 'Pizza night' && e.totalMinor === 2600);
   ok(pizza && pizza.shares.map((x) => x.amountMinor).join(',') === '1425,1175', `saved shares add up to the bill (${pizza && JSON.stringify(pizza.shares)})`);
 
-  // Reminder: a plain message through your own chat. Never a payment.
+  // Nobody is reminded of money (WCW-217): the next cost evens it out.
   await p.goto(`${B}/app/space?id=${home}&tab=money`);
-  await p.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
-  await p.getByRole('button', { name: 'Remind' }).first().click();
-  await p.getByText(/copied/).first().waitFor();
-  const said = await p.evaluate(() => navigator.clipboard.readText());
-  ok(/^Home: your part comes to €[\d,.]+ \(latest: Pizza night\)\. Mark it paid in WeCanWhen/.test(said), `reminder text is ready to paste (${said})`);
-  ok(!errors.length, `order and reminder: no page errors ${errors.join(' | ')}`);
+  await p.getByTestId('costs-summary').getByRole('button', { name: 'Mark paid' }).waitFor();
+  ok(await p.getByRole('button', { name: 'Remind' }).count() === 0, 'the balance has no Remind');
+  ok(!errors.length, `order: no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }
 
@@ -421,7 +418,7 @@ async function orderAndReminder(b) {
     await sideBySide(b);
   } else {
     await free(b);
-    await orderAndReminder(b);
+    await order(b);
     await setupAsksNothing(b);
   }
   await Promise.all(LANGS.map((lang) => narrow(b, lang, pro)));

@@ -94,6 +94,7 @@ async function off(b) {
   ok(!(await card(p).count()) && !(await score(p).count()) && !(await p.getByText(/today together|points? together/i).count()), 'a normal build says nothing of it');
   ok(await p.getByTestId('kept-prompt').isVisible() && await p.getByRole('checkbox', { name: TITLES[0] }).isVisible(), 'and asks about the plan and lists the tasks as before');
   await p.goto(`${B}/app/settings`);
+  await p.getByRole('switch', { name: 'Logging streak' }).waitFor();
   ok(await p.getByRole('switch', { name: 'Logging streak' }).count() === 1 && !(await p.getByRole('switch', { name: 'Show the score on Today' }).count()), 'Settings too');
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();

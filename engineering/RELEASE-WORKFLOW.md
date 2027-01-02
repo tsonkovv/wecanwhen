@@ -10,8 +10,9 @@ The architecture is unchanged (ADR-005): `main` holds everything, `release` hold
 ## Pieces
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every PR, every push to `main` (fewer checks while the repository is private: *Going private* below) | lint · unit tests · stamped static build · release guard · typecheck · migration guard · **e2e** (core journey, offline, installed launch, PWA update and rollback), in five parts side by side, each on its own machine · smoke + browser check against the build · **preview artifact** + screenshots |
-| `release.yml` | founder: *Run workflow* | next version from tags → the same gate again → publish the exact tested build to `release`, tag `vX.Y.Z` → private **GitHub Release** with notes and the site archive → wait until wecanwhen.app serves it → HTTP smoke test and real-browser check |
+| `ci.yml` | every PR, every push to `main` (fewer checks while the repository is private: *Going private* below) | lint · unit tests · stamped static build · release guard · typecheck · migration guard · **e2e** (core journey, offline, installed launch, PWA update and rollback), in seven parts side by side, each on its own machine (`browser-tests.yml`) · smoke + browser check against the build · **preview artifact** + screenshots |
+| `release.yml` | founder: *Run workflow* | next version from tags → the same gate again, the browser tests side by side from the same file as a pull request → publish the exact tested build to `release`, tag `vX.Y.Z` → private **GitHub Release** with notes and the site archive → wait until wecanwhen.app serves it → HTTP smoke test and real-browser check |
+| `two-phones.yml` | PRs that touch the sync, the store or the database, or on demand | starts a throwaway Supabase with the branch's migrations and lets two made-up people share a space in two browsers: sync and invites, costs, the budget, Drop it in, Take it easy, Today together. Here: `npm run e2e:sync:local` (needs Docker) |
 | `rollback.yml` | founder: *Run workflow* | restores an earlier tag's exact files on `release` as a new commit → live check |
 | `production-monitor.yml` | every 6 h, or on demand | smoke-tests wecanwhen.app; opens a `production-alert` issue on failure, closes it when healthy |
 
@@ -21,7 +22,7 @@ Scripts (`npm run …` where listed): `build:release` (next build → `stamp-rel
 1. Merge approved PRs to `main` (CI green, including e2e).
 2. List everything merged since the live version, not only your own work: `git log --first-parent --oneline "$(curl -s https://wecanwhen.app/version.json | jq -r .commit)"..origin/main`. A yes for the release covers that whole list, so name all of it when you ask and when you report, the website included.
 3. Founder: **Actions → Release to release branch → Run workflow** on `main`. Leave *bump* on `patch` (or pick `minor`/`major`, or type an exact version). The optional one-line note is **public** (it goes into `RELEASE.txt`); the full notes are generated privately.
-4. The run tests everything again (about 35 minutes), publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
+4. The run tests everything again (about as long as a pull request's checks, because it is the same file run the same way; the first release after WCW-270 shows the real time), publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
 5. Put it on the site: Hostinger holds a Git clone of `release`, so run *Deploy website Git repository* (Hostinger connector `hosting_git_deploy-website-repository`: domain, this repository's HTTPS address, branch `release`, no directory). It pulls within seconds. Then run *Production monitor*.
 6. With `wait_for_live` on, the *live* job waits up to 15 minutes for https://wecanwhen.app/version.json to report the new version, then runs the smoke test and the browser check. Green = done.
 7. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → data still there, and the new version's number at the foot of Settings. If “A new version of WeCanWhen is ready” shows (the app was still open, or the connection slow), tap **Update** first.
@@ -34,6 +35,11 @@ If the pull is not possible, deploy the archive (*Manual deploy*) instead.
 - The version is built into the app (the button at the top right of Today → Diagnostics), into `/version.json` and into the service worker.
 - `package.json` `version` is informational; it is not used for releases.
 
+### Features that are on by a switch
+Drop it in, Take it easy, Today together and the new costs are in the site because `release.yml` turns their switches on. `npm run build:release` does the same on every machine (`scripts/lib/shipped.mjs`; a test fails when the two lists differ), so what you build and test here is what visitors get.
+- **A new one goes live:** in one pull request, its switch in `release.yml`, in `browser-tests.yml` (accounts and Pro) and in `scripts/lib/shipped.mjs`. `scripts/release-switches.test.mjs` names what is missing.
+- **Taking one back:** set the repository variable of the same name to `off` and release. The on-device suites keep testing it switched on, so they can't stop that release. That nothing of it shows is tested on every pull request: `node scripts/shipped.mjs --off npm run build:release && npm run e2e -- --off`.
+
 ### Release notes
 Generated by `scripts/release-meta.mjs notes` from `main`'s history since the previous release (PR titles), grouped into changes, fixes and internal. Each note also states whether the service worker logic changed, whether the on-device data schema changed, and which database migrations are new. They live only in the private GitHub Release, never on the website.
 
@@ -41,7 +47,7 @@ Generated by `scripts/release-meta.mjs notes` from `main`'s history since the pr
 Before releasing a version with changes people can see, add an entry at the top of `RELEASE_NOTES` in `src/lib/guideContent.ts` with the version you are about to release (use the `minor` bump or an exact version so the number matches) and two to four highlights. Each device shows entries it hasn't shown yet once, after it updates, and the Settings button on Today → *What's new* replays the newest. A highlight about a part people can switch off carries its `feature`, so it stays away from those who did. How to point a highlight at a screen is described in that file (WCW-034, WCW-D50).
 
 ## Preview deployments
-Every CI run uploads the built site as **site-preview-&lt;sha&gt;** (14 days, private to the repository) and the e2e screenshots as **e2e-screenshots-0** to **-4**, one per part. To look at a PR: download, unzip into `out/`, `node scripts/serve-static.mjs out 3000`, open http://localhost:3000 (same clean URLs and headers as Hostinger).
+Every CI run uploads the built site as **site-preview-&lt;sha&gt;** (14 days, private to the repository) and the e2e screenshots as **e2e-screenshots-0** to **-6**, one per part. To look at a PR: download, unzip into `out/`, `node scripts/serve-static.mjs out 3000`, open http://localhost:3000 (same clean URLs and headers as Hostinger).
 Hosted previews would need a second public site (for example a Hostinger subdomain such as `preview.wecanwhen.app` with password protection and `noindex`). That is a founder decision (WCW-D38); no other provider is used.
 
 ## Hostinger: automatic deployment
@@ -124,8 +130,8 @@ The repository has been public since 2026-12-13 although WCW-D16 says private. I
 While it is private (WCW-D148):
 - GitHub Free pays for 2,000 minutes a month for all private repositories together, the brain's nightly database backup included. When they are used up, nothing starts any more until the next month: no release, no backup. See what is left under the account's Settings → Billing.
 - A pull request runs `verify` (about 3 minutes), and `database` (about 2) only when it touches the database. A push to `main` runs nothing.
-- Every browser test runs in *Release* (about 50 minutes), before anything is published. A failure there costs a whole run, so run `npm run e2e` before you merge a change to UI, service worker or data code, and write the result in the PR.
-- To run everything on GitHub for one branch (about 51 minutes): Actions → CI → *Run workflow* → the branch.
+- Every browser test runs in *Release* before anything is published: about 65 counted minutes, spread over seven machines. A failure there costs a whole run, so run `npm run e2e` before you merge a change to UI, service worker or data code, and write the result in the PR.
+- To run everything on GitHub for one branch (about 70 counted minutes): Actions → CI → *Run workflow* → the branch.
 - Secret scanning and push protection by GitHub are for public repositories only on the Free plan. Nothing secret goes into the repository, private or not.
 
 ## One-time setup (founder)

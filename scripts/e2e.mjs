@@ -35,6 +35,7 @@
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
  *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days of somebody with an account are theirs, and votes and answers are always one's own (WCW-256) (320 px in five languages)
  *      e2e/own-answers.cjs  WCW-256, in scripts/e2e-cloud.mjs: with accounts on, nobody is answered for; the plan's card
+ *      e2e/poll-suggest.cjs  WCW-145: anyone adds an answer to an open poll, or another time to a date poll, and it carries their vote
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages
@@ -42,14 +43,12 @@
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
- *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
  *      e2e/agreed.cjs   WCW-252: a time that is offered works for everybody, and an agreed one never changes quietly: busy hours before saving, the clash card, a moved plan's answers, a swapped shift, the saved rota
  *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
  *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
- *      e2e/streak.cjs   WCW-199: forgiving weekly streak on Today, covered week + repair, milestone, one-tap thanks, EN/CS
- *      e2e/log-streak.cjs  WCW-223: days in a row you logged something, a new stamp, days off, off Today and back, 320 px in five languages
+ *      e2e/log-profile.cjs  WCW-223: days in a row you logged something, on your profile: what counts, a new stamp, days off, 320 px in five languages; log-streak.cjs has the row on Today of a build without Today together (--off)
  *      e2e/empty-examples.cjs  Empty lists in a space: one example added in one tap
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
@@ -70,12 +69,13 @@
  *      e2e/install-aha.cjs  WCW-205: Home Screen only after an overlap/kept plan, each browser its own steps, Not now, offline Today (EN/CS)
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
- *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
- *      e2e/drop.cjs      Drop it in (WCW-259) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
+ *      what isn't on for visitors yet stays hidden (scripts/lib/shipped.mjs); the features themselves run in scripts/e2e-meals.mjs
  *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view; WCW-251: screens left open follow the clock, ticks and the next time together follow the calendar (5 languages at 320 px)
  *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again; WCW-251: a link works until its last time, an unsent answer is one step back, two links of a day are two (5 languages at 320 px)
  *      e2e/small-phone.cjs  WCW-249: every shift in view on Paint your days, the name before the ideas and pinned column heads on /t, dates on the quick answers, a kept week that knows what it is for, the week over New Year (5 languages at 320 px)
- * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
+ * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/4" runs the second of four (scripts/lib/parts.mjs).
+ * The build has the features visitors have (`npm run build:release`). The way back from them is checked with --off, on a
+ * build without them: `node scripts/shipped.mjs --off npm run build:release && npm run e2e -- --off`.
  * With --list it only names the suites it would run.
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
@@ -83,9 +83,10 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readPart, shareOut } from "./lib/parts.mjs";
+import { HIDDEN, SHIPPED } from "./lib/shipped.mjs";
 import { startServer } from "./serve-static.mjs";
 
-const listOnly = process.argv.includes("--list");
+const listOnly = process.argv.includes("--list"), onlyOff = process.argv.includes("--off");
 const { part, parts } = readPart(process.env.E2E_PART);
 const partOf = shareOut(parts);
 if (!listOnly && !existsSync("out/index.html")) {
@@ -99,7 +100,7 @@ if (!base && !listOnly) ({ server, url: base } = await startServer("out"));
 let failed = 0, ran = 0;
 // Async spawn: the server above runs in this process and must keep serving.
 const run = (file, args = [], env = {}) => {
-  if (partOf(file) !== part) return 0;
+  if (partOf(file) !== part || (onlyOff && !Object.keys(env).length)) return 0;
   ran++;
   if (listOnly) return console.log(file);
   const from = Date.now();
@@ -155,6 +156,7 @@ failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;
 console.log("\n▶ Decided polls share as a card");
 failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
+failed += (await run("e2e/poll-suggest.cjs")) ? 1 : 0;
 console.log("\n▶ A split bill as a receipt");
 failed += (await run("e2e/receipt.cjs")) ? 1 : 0;
 failed += (await run("e2e/split.cjs")) ? 1 : 0;
@@ -169,14 +171,12 @@ console.log("\n▶ Today cards");
 failed += (await run("e2e/today.cjs")) ? 1 : 0;
 console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
-failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
 failed += (await run("e2e/agreed.cjs")) ? 1 : 0;
 failed += (await run("e2e/loop.cjs")) ? 1 : 0;
 failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/recap.cjs")) ? 1 : 0;
-failed += (await run("e2e/streak.cjs")) ? 1 : 0;
-failed += (await run("e2e/log-streak.cjs")) ? 1 : 0;
+failed += (await run("e2e/log-profile.cjs")) ? 1 : 0;
 failed += (await run("e2e/empty-examples.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");
@@ -211,16 +211,16 @@ failed += (await run("e2e/help.cjs")) ? 1 : 0;
 console.log("\n▶ Home Screen install, played");
 failed += (await run("e2e/install-demo.cjs")) ? 1 : 0;
 failed += (await run("e2e/install-aha.cjs")) ? 1 : 0;
-console.log("\n▶ WeCanEat stays hidden in a normal build");
-failed += (await run("e2e/meals.cjs", [], { MEALS_OFF: "1" })) ? 1 : 0;
-console.log("\n▶ Drop it in stays hidden in a normal build");
-failed += (await run("e2e/drop.cjs", [], { DROP_OFF: "1" })) ? 1 : 0;
-console.log("\n▶ Low-battery day stays hidden in a normal build");
-failed += (await run("e2e/low-battery.cjs", [], { LOW_OFF: "1" })) ? 1 : 0;
-console.log("\n▶ Today together stays hidden in a normal build");
-failed += (await run("e2e/day-together.cjs", [], { DAY_OFF: "1" })) ? 1 : 0;
-console.log("\n▶ The picture of a week stays hidden in a normal build");
-failed += (await run("e2e/week-picture.cjs", [], { WEEK_OFF: "1" })) ? 1 : 0;
+// What isn't on for visitors yet stays hidden; with --off, on a build without any of the features they have, those do.
+for (const [what, file, off, name] of HIDDEN) {
+  if (onlyOff !== (name in SHIPPED)) continue;
+  console.log(`\n▶ ${what} stays hidden while it is off`);
+  failed += (await run(file, [], { [off]: "1" })) ? 1 : 0;
+}
+if (onlyOff) {
+  console.log("\n▶ Without Today together the days in a row stand on Today again");
+  failed += (await run("e2e/log-streak.cjs", [], { ON_TODAY: "1" })) ? 1 : 0;
+}
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : `\n✓ e2e suites passed (${ran}${parts > 1 ? `, part ${part} of ${parts}` : ""})`);
 process.exit(failed ? 1 : 0);
