@@ -52,7 +52,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="30 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="2 January 2027" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -149,9 +149,10 @@ export default function Privacy() {
       <p>
         On <Link href="/t">Free Together</Link> you tap the times you are free and share a link. Your name, your free
         times, and any ideas and votes you add are written into the part of the link after the “#”, which browsers
-        never send to a server. We do not receive or store them. Anyone you send the link to can read what is in it, so
-        share it only with the people you mean. Your browser remembers your name and the links and answers you
-        made there, on your device only, so you can carry on where you left off.
+        never send to a server. We do not receive or store them, unless you tap “Keep it in {BRAND.name}” and use an
+        account: then the names and free times go into a space in your account. Anyone you send the link to can read
+        what is in it, so share it only with the people you mean. Your browser remembers your name and the links and
+        answers you made or opened there, on your device only, so you can carry on where you left off.
       </p>
 
       <h2>Photos</h2>
@@ -300,7 +301,7 @@ export default function Privacy() {
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
         when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings, when you work and your town or area,
-        the days you logged something{LOW_BATTERY && ", the days you took it easy"}{(LOW_BATTERY || TOGETHER_SCORE) && ", the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused, the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
+        the days you logged something{LOW_BATTERY && ", the days you took it easy"}{(LOW_BATTERY || TOGETHER_SCORE) && ", the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused, the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name and the links and answers you made or opened on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>
