@@ -6,8 +6,8 @@ No card data touches WeCanWhen. **Live billing, production deploys and spending 
 ## How it works
 | Piece | Where | Does |
 |---|---|---|
-| `billing-checkout` | `supabase/functions/` | Verifies the user's JWT, asks Postgres *as that user* whether they may upgrade the space (owner/admin, shared, not archived, not already Pro, not already sponsoring another space), maps plan+currency to an allowlisted Stripe lookup key, returns a hosted Checkout URL. |
-| `stripe-webhook` | `supabase/functions/` | Verifies `Stripe-Signature`, de-duplicates by event id, **re-reads the subscription from Stripe** and upserts it (so late/out-of-order events converge), revokes + cancels on a full refund. Non-2xx makes Stripe retry. |
+| `billing-checkout` | `supabase/functions/` | Verifies the user's JWT, asks Postgres *as that user* whether they may upgrade the space (owner/admin, shared, not archived, not already Pro; one person can pay for several spaces, each with its own subscription, WCW-200), maps plan+currency to an allowlisted Stripe lookup key, returns a hosted Checkout URL. |
+| `stripe-webhook` | `supabase/functions/` | Verifies `Stripe-Signature`, de-duplicates by event id, **re-reads the subscription from Stripe** and upserts it (so late/out-of-order events converge). On a full refund it asks Stripe which invoice the refunded payment paid, and revokes + cancels only that invoice's subscription (WCW-265). Non-2xx makes Stripe retry. |
 | `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). Body `{"flow":"payment_method_update"}` opens it straight on the card form (Update card, WCW-D117). |
 | Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 14 days from the first failed renewal (WCW-D117: Stripe's default retry window; was 7); never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
 
@@ -55,6 +55,7 @@ A standard secret key (`sk_live_…`, Developers → API keys → Standard keys)
 - Refund a gift: full refund in Stripe. Unused: the code stops working. Used: Pro from it ends now.
 
 ## Operations
-- Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription; partial refunds change nothing.
+- Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription, only for the space that payment paid for; the customer's other spaces keep Pro. Partial refunds change nothing.
+- A full refund with outcome `rejected:refund_unmatched` changed nothing: the payment paid no subscription we know, or more than one. Look the payment up in Stripe. If it was for Pro, cancel that subscription there (**Cancel immediately**); the webhook then ends Pro for its space.
 - Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%';`
 - Two live subscriptions on one space (should not happen; checkout blocks it): `select space_id from private.space_subscriptions where status in ('active','trialing','past_due') group by 1 having count(*) > 1;` → refund and cancel the newer one.
