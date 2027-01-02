@@ -38,13 +38,13 @@ const pick = (p, name) => p.getByRole('button', { name, exact: true }).or(p.getB
 /** The number as it is read out, or 0 when the week has none yet. */
 const points = async (p) => Number(/^\d+/.exec(await score(p).getAttribute('aria-label'))?.[0] ?? 0);
 const row = (p, title) => card(p).getByRole('checkbox', { name: title });
-/** Letters that lie in the strip a quiet second line cuts away at its start (MetaLine). */
+/** Letters that lie outside what a quiet second line shows: in the strip cut away at its start, or past its end (MetaLine). */
 const cut = (p) => p.evaluate(() => [...document.querySelectorAll('.meta-line')].filter((el) => el.offsetParent).flatMap((el) => {
-  const from = el.getBoundingClientRect().left + 0.85 * parseFloat(getComputedStyle(el).fontSize), walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), bad = [];
+  const room = el.getBoundingClientRect(), from = room.left + 0.85 * parseFloat(getComputedStyle(el).fontSize), to = room.right + 2, walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), bad = [];
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     if (n.parentElement.closest('.meta-dot')) continue;
     const range = document.createRange(); range.selectNodeContents(n);
-    if ([...range.getClientRects()].some((r) => r.width > 1 && r.left < from - 1)) bad.push(n.data.slice(0, 40));
+    if ([...range.getClientRects()].some((r) => r.width > 1 && (r.left < from - 1 || r.right > to))) bad.push(n.data.slice(0, 40));
   }
   return bad;
 }));
@@ -446,6 +446,16 @@ async function fits(b, lang, width = 320, textSize = undefined) {
   await score(p).click();
   await sheet(p).waitFor();
   await check('the sheet');
+  if (textSize && width === 320) { // the word that says which week is the last one on the button
+    const pause = sheet(p).getByRole('button').last();
+    await pause.click();
+    await check('the sheet of a paused week');
+    await p.keyboard.press('Escape');
+    await sheet(p).waitFor({ state: 'hidden' });
+    await check('the card of a paused week');
+    await score(p).click();
+    await pause.click();
+  }
   if (textSize) { // the phone's own setting on top: now the second lines break
     await p.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'));
     const c = await cut(p);
@@ -457,7 +467,7 @@ async function fits(b, lang, width = 320, textSize = undefined) {
 }
 
 /** With the largest text a phone offers here: a quiet second line that breaks keeps its first letters. */
-const large = (b, lang) => fits(b, lang, 390, 'xl');
+const large = (b, lang, width = 390) => fits(b, lang, width, 'xl');
 const prefs = (p, o) => p.evaluate((x) => { const v = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...v, ...x })); }, o);
 /** Plans at Home, straight into the data: [id, title, start, end, over]. */
 const plansAt = (p, list) => p.evaluate((all) => {
@@ -613,6 +623,49 @@ async function alone(b) {
   await p.reload();
   await p.getByTestId('streak').waitFor();
   ok(/3 weeks in a row/.test(await says(p.getByTestId('streak'))) && !(await card(p).count()), 'nobody has joined: no card, and the weeks in a row stand on Today as before');
+  ok(!(await news(p)).includes('Today together'), 'nor does What’s new speak of the card');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** The titles What's new goes through, for somebody who had the version before this card. */
+async function news(p) {
+  await p.evaluate(() => localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '0.8.0' })));
+  await p.reload();
+  const step = p.locator('.guide-card'), titles = [];
+  await step.waitFor();
+  for (; await step.count(); await p.waitForTimeout(700)) { titles.push((await step.getByRole('heading').innerText()).trim()); await step.getByRole('button').last().click(); }
+  return titles;
+}
+
+/** Put away in the arrangement of Today (Pro): the weeks in a row have their own row again, as where nobody has joined. */
+async function hidden(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { history: ['2027-02-17', '2027-02-24', '2027-03-03'].map(evening) });
+  ok((await news(p)).includes('Today together'), 'with somebody else in a space What’s new shows the card');
+  ok(await card(p).isVisible() && !(await p.getByTestId('streak').count()), 'the weeks in a row stand on the card, once');
+  await ctx.addInitScript(() => { window.process = { env: { NEXT_PUBLIC_PRO_PREVIEW: '1' } }; }); // Pro, which this build left open
+  const all = ['next', 'day', 'tonight', 'upcoming', 'polls', 'tasks', 'chores', 'shopping', 'balances', 'together', 'shifts', 'photos', 'budget', 'reminders'];
+  await prefs(p, { todayLayout: { order: all, hidden: all.filter((x) => x !== 'balances') } });
+  await p.reload();
+  await p.getByTestId('streak').waitFor();
+  ok(/3 weeks in a row/.test(await says(p.getByTestId('streak'))) && !(await card(p).count()), 'the card switched off: they have their own row again');
+  ok(!errors.length, `no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+/** Two windows of one browser: a week paused in one is paused in the other at once. */
+async function two(b) {
+  const { ctx, p, errors } = await open(b, devices['iPhone 13']);
+  await seed(p, { history: [['tasks', 'done', at(9, '10:00')]] });
+  const q = await ctx.newPage();
+  await q.clock.install({ time: new Date(NOW) });
+  await q.goto(`${B}/app`);
+  await score(q).click();
+  await sheet(q).getByRole('button', { name: 'Pause this week' }).click();
+  await until(async () => /This week is paused/.test(await says(score(p))), 'paused in one window, and the other one says so');
+  await sheet(q).getByRole('button', { name: 'Carry on this week' }).click();
+  await until(async () => !/paused/.test(await says(score(p))) && await points(p) === 1, 'and goes on in both');
   ok(!errors.length, `no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }
@@ -639,9 +692,9 @@ async function month(b) {
   if (process.env.DAY_OFF) await off(b);
   else if (only === 'fits') await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => fits(b, l)));
   else if (only === 'steady') await Promise.all([['en', 390], ['cs', 390], ['pl', 320], ['uk', 320], ['bg', 320], ['en', 1280]].map(([l, w]) => steady(b, l, w)));
-  else if (only === 'large') await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l)));
+  else if (only === 'large') for (const w of [390, 320]) await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l, w)));
   else if (only === 'quick') for (const w of [390, 320, 1280]) await quick(b, w);
-  else if (only) await ({ ticks, plans, week, spaces, sunday, open: open_, asks, first, again, away, wide, month, alone })[only](b);
+  else if (only) await ({ ticks, plans, week, spaces, sunday, open: open_, asks, first, again, away, wide, month, alone, hidden, two })[only](b);
   else {
     await Promise.all([ticks(b), plans(b), week(b)]);
     await Promise.all([spaces(b), sunday(b), fits(b, 'cs'), fits(b, 'pl')]);
@@ -651,7 +704,8 @@ async function month(b) {
     await Promise.all([steady(b, 'uk', 320), steady(b, 'bg', 320), steady(b, 'en', 1280)]);
     for (const w of [390, 1280]) await quick(b, w); // alone: what it looks at is over in half a second
     await Promise.all([again(b), away(b), wide(b), month(b), alone(b)]);
-    await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l)));
+    for (const w of [390, 320]) await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => large(b, l, w)));
+    await Promise.all([hidden(b), two(b)]);
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

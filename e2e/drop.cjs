@@ -233,13 +233,14 @@ async function answer(b) {
 }
 
 /** Whole words on the card and the question, and nothing wider than a small phone. */
-async function fits(b, lang, [plan, poll], add, width = 320) {
+async function fits(b, lang, [plan, poll], add, width = 320, textSize = undefined) {
   const { ctx, p, errors } = await open(b, { ...devices['iPhone 13'], viewport: { width, height: width === 320 ? 640 : 844 } }, lang);
   const cut = (root) => p.evaluate((sel) => [...document.querySelectorAll(`${sel} button, ${sel} .astryx-text`)].filter((el) => el.offsetParent && !el.closest('.chip-strip') && [el, ...el.querySelectorAll('*')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible')).map((el) => el.innerText.slice(0, 40)), root);
+  if (textSize) await p.evaluate((v) => { const x = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...x, textSize: v })); }, textSize);
   await p.getByRole('button', { name: add, exact: true }).first().click();
   const box = p.getByRole('dialog').filter({ visible: true }).getByRole('textbox').first();
   await box.waitFor();
-  for (const [line, kind] of [[plan, 'event'], [poll, 'poll']]) {
+  if (!textSize) for (const [line, kind] of [[plan, 'event'], [poll, 'poll']]) {
     await box.fill(line);
     await p.locator(`[data-testid="drop-card"][data-kind="${kind}"]`).waitFor({ timeout: 3000 });
     await p.waitForTimeout(300);
@@ -267,11 +268,13 @@ async function fits(b, lang, [plan, poll], add, width = 320) {
   const b = await chromium.launch(WIDEST);
   if (process.env.DROP_OFF) await off(b);
   else if (process.env.DROP_ONLY === 'answer') await answer(b);
+  else if (process.env.DROP_ONLY === 'large') await Promise.all([['cs', 'Přidat'], ['pl', 'Dodaj'], ['uk', 'Додати'], ['bg', 'Добави']].map(([lang, add]) => fits(b, lang, [], add, 320, 'xl')));
   else {
     await Promise.all([type(b), answer(b)]);
     await Promise.all([fits(b, 'cs', ['Večeře v pátek v 19?', 'kino nebo divadlo?'], 'Přidat'), fits(b, 'pl', ['Kolacja w piątek o 19?', 'kino czy teatr?'], 'Dodaj')]);
     await Promise.all([fits(b, 'uk', ['Вечеря 19:00?', 'кіно чи театр?'], 'Додати'), fits(b, 'bg', ['Вечеря 19:00?', 'кино или театър?'], 'Добави')]);
     await Promise.all([fits(b, 'pl', ['Kolacja w piątek o 19?', 'kino czy teatr?'], 'Dodaj', 390), fits(b, 'uk', ['Вечеря 19:00?', 'кіно чи театр?'], 'Додати', 390)]);
+    await Promise.all([['cs', 'Přidat'], ['pl', 'Dodaj'], ['uk', 'Додати'], ['bg', 'Добави']].map(([lang, add]) => fits(b, lang, [], add, 320, 'xl')));
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

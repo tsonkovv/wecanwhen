@@ -63,14 +63,18 @@ const stands = (l: Activity, plan: PlanLike | undefined) => l.action !== "reopen
 
 /**
  * The answers as the rest of the app reads them. `device`: this phone's own notes, from before answers were shared or from
- * where they can't be; the first line about a plan replaces its note. An answer from before the plan got a later time stays
- * true for its day, and the plan is asked about again. A plan I said I can't come to is not one of mine.
+ * where they can't be; the first line about a plan replaces its note, unless the plan has moved on since to a later week: then
+ * the note is about an evening of its own. An answer from before the plan got a later time stays true for its day, and the plan
+ * is asked about again. A plan I said I can't come to is not one of mine.
  */
 export function keptLogWith(device: KeptLog, lines: readonly Activity[], plans: readonly PlanLike[], dayOf: DayOf): KeptLog {
   const said = saidByDay(lines, dayOf, plans);
   if (!said.size) return device;
   const byId = new Map(plans.map((p) => [p.id, p]));
-  const out: KeptLog = Object.fromEntries(Object.entries(device).filter(([id]) => !said.has(id)));
+  // Beside an answer of my own a note is that answer, whatever the plan's day has become.
+  const mine = new Set(lines.filter((l) => l.list === "plans" && l.by === ME).map((l) => l.itemId));
+  const isEarlier = (id: string, day: string) => !mine.has(id) && [...said.get(id)!.keys()].every((d) => day < d && !sameWeek(day, d));
+  const out: KeptLog = Object.fromEntries(Object.entries(device).flatMap(([id, e]) => (!said.has(id) ? [[id, e]] : isEarlier(id, e.day) ? [[`${id}|${e.day}`, e]] : [])));
   for (const [id, days] of said) {
     const plan = byId.get(id), top = newest(days.values());
     if (plan?.rsvp?.[ME] === "no") continue;

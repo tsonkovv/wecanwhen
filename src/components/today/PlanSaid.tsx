@@ -72,7 +72,7 @@ export function PlanSaid({ s, said, title, more, onGone, onUndo }: { s: State; s
         <Text type="supporting" color="secondary" textWrap="pretty">{a === "moved" ? tr("Put the new time in so it counts when it happens.") : tr("Pick another time while you still feel like it.")}</Text>
       </VStack>
       <HStack gap={2} wrap="wrap" className="plan-acts">
-        <Button variant="primary" label={tr("Pick a new time")} icon={<Icon icon={glyph("calendar")} />} onClick={() => { onGone(); add("event", { title: plan.title, spaceId: plan.spaceId }); }} />
+        <Button variant="primary" className="wrap-label" label={tr("Pick a new time")} icon={<Icon icon={glyph("calendar")} />} onClick={() => { onGone(); add("event", { title: plan.title, spaceId: plan.spaceId }); }} />
         {back}
       </HStack>
     </VStack>
@@ -99,10 +99,10 @@ export function PlanSaid({ s, said, title, more, onGone, onUndo }: { s: State; s
       <Text weight="semibold">{milestone ? trn(milestone, "{n} week in a row. That’s a milestone.", "{n} weeks in a row. That’s a milestone.") : tr("Nice. Time together, kept.")}</Text>
       <Text type="supporting" color="secondary" textWrap="pretty">{more ? `${line} ${more}` : line}</Text>
       <HStack gap={1} wrap="wrap" className="plan-acts">
-        {others.length > 0 && !thanked && <Button variant="secondary" label={tr("Say thanks")} icon={<Icon icon={glyph("heart")} />} onClick={thanks} />}
-        {COSTS_TOGETHER && others.length > 0 && !s.expenses.some((e) => e.eventId === plan.id) && <Button variant="secondary" label={tr("Add what it cost")} icon={<Icon icon={glyph("coins")} />} onClick={() => add("expense", { spaceId: plan.spaceId, planId: plan.id })} />}
+        {others.length > 0 && !thanked && <Button variant="secondary" className="wrap-label" label={tr("Say thanks")} icon={<Icon icon={glyph("heart")} />} onClick={thanks} />}
+        {COSTS_TOGETHER && others.length > 0 && !s.expenses.some((e) => e.eventId === plan.id) && <Button variant="secondary" className="wrap-label" label={tr("Add what it cost")} icon={<Icon icon={glyph("coins")} />} onClick={() => add("expense", { spaceId: plan.spaceId, planId: plan.id })} />}
         {/* The budget left setup (funnel brief 2026-12-19): offered once there is a kept plan to build on. */}
-        {offerBudget && space && <Button variant="secondary" label={tr("Share a monthly budget too?")} icon={<Icon icon={glyph("coins")} />} href={`/app/space?id=${space.id}&tab=money`} />}
+        {offerBudget && space && <Button variant="secondary" className="wrap-label" label={tr("Share a monthly budget too?")} icon={<Icon icon={glyph("coins")} />} href={`/app/space?id=${space.id}&tab=money`} />}
         {back}
       </HStack>
     </VStack>
