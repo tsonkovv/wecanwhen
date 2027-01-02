@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BRAND } from "../brand";
+import { mdPath } from "../site/infoPages";
 import { SITE_LANG_INFO } from "../site/t";
 import { GUIDE_WORDS, guideAlternates, guidePath, type Guide, type GuideLang } from ".";
 
@@ -7,7 +8,7 @@ function metaOf(path: string, lang: GuideLang, title: string, description: strin
   return {
     title,
     description,
-    alternates: { canonical: path, languages: guideAlternates(path) },
+    alternates: { canonical: path, languages: guideAlternates(path), types: { "text/markdown": mdPath(path) } },
     robots: { index: true, follow: true },
     openGraph: { siteName: BRAND.name, title, description, url: path, type, locale: SITE_LANG_INFO[lang].og, images: [{ url: image, width: 1200, height: 630, alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },

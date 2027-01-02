@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { ListCard } from "@/components/landing/AppCards";
 import { PageView } from "@/components/growth/PageView";
 
@@ -15,6 +16,7 @@ export default function SharedGroceryList() {
   return (
     <LegalPage title="One grocery list for the whole home." intro={<>
         <PageView step="page_groceries" />
+        <SearchPageJsonLd path="/shared-grocery-list" metadata={metadata} />
         <p className="lp-lead">
           The milk is on a note on one phone, the bread is in a chat message, and whoever goes to the shop has neither.
           A shared list fixes that, as long as everyone can add to it in a second.

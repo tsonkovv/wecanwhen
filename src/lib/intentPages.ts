@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { mdPath } from "./site/infoPages";
 
 /**
  * Search intent pages (WCW-080, WCW-D78). Indexed, in public/sitemap.txt and
@@ -21,7 +22,7 @@ export function intentMeta(path: string, title: string, description: string): Me
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { "text/markdown": mdPath(path) } },
     robots: { index: INTENT_PAGES_INDEXED, follow: true },
     openGraph: { title, description, url: path, type: "website", locale: "en_GB", images: [{ url: "/og/landing.png", width: 1200, height: 630 }] },
     twitter: { card: "summary_large_image", images: ["/og/landing.png"] },

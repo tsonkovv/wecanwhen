@@ -20,7 +20,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     if (at) await p.clock.setFixedTime(new Date(at));
     return { ctx, p, errors };
   };
-  const PAGES = ['/', '/cs', '/couples-planner', '/plan-with-friends', '/shared-grocery-list', '/split-trip-costs', '/shifts', ...GUIDES, '/privacy', '/terms', '/promise', '/t', '/vote', '/offline', '/no-such-page'];
+  const PAGES = ['/', '/cs', '/couples-planner', '/plan-with-friends', '/shared-grocery-list', '/split-trip-costs', '/shifts', ...GUIDES, '/about', '/contact', '/privacy', '/terms', '/promise', '/t', '/vote', '/offline', '/no-such-page'];
 
   // 1. The same sky as the app, on every page, light and dark.
   for (const colorScheme of ['light', 'dark']) {

@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { RotaOverlap } from "@/components/landing/RotaOverlap";
 import { CountView } from "@/components/landing/CountView";
 import { ROTATIONS } from "@/lib/domain/rotation";
 import { GUIDES, guidePath } from "@/lib/guides";
+import { mdPath } from "@/lib/site/infoPages";
 
 // WCW-050 / WCW-D63: landing page for shift-worker couples. Indexed and linked from the
 // footer since the new-user review (2026-12-16, Plamen: fix the search pages); the
@@ -13,7 +15,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 export const metadata: Metadata = {
   title: "Opposite shifts? See when you’re both off",
   description: "Pick your pattern (4 on 4 off, 2-2-3, DuPont, 24/48, nights) and see your free days for the next four weeks. Your partner answers from one link, no app.",
-  alternates: { canonical: "/shifts" },
+  alternates: { canonical: "/shifts", types: { "text/markdown": mdPath("/shifts") } },
   robots: { index: true, follow: true },
 };
 
@@ -21,6 +23,7 @@ export default function Shifts() {
   return (
     <LegalPage title="Opposite shifts? Find the hours you’re both off." draft={false} intro={<>
         <CountView step="shifts_viewed" />
+        <SearchPageJsonLd path="/shifts" metadata={metadata} />
         <p className="lp-lead">
           Nurses, chefs, firefighters, warehouse and factory crews: when your rota and theirs never line up, “when are
           we both free?” takes a week of messages. {BRAND.name} does it in a minute.

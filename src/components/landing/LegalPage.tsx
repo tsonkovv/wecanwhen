@@ -4,6 +4,7 @@ import { BRAND } from "@/lib/brand";
 import { siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 import { SiteFooter } from "./SiteFooter";
 import { EnglishOnlyNote } from "./EnglishOnlyNote";
+import { PageTools } from "./PageTools";
 import "@/app/site.css";
 
 /**
@@ -57,6 +58,7 @@ export function LegalPage({
         </div>
         <div className="lp-sheet">{children}</div>
       </main>
+      <PageTools />
       <SiteFooter lang={lang} />
     </div>
   );
