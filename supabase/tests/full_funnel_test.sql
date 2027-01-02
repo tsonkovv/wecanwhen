@@ -95,6 +95,27 @@ select pg_temp.check('the export has funnel, segments and cohorts and no ids or 
 select pg_temp.check('the export clamps the number of weeks',
   (select jsonb_array_length(private.funnel_export(99)->'funnel') = 12 and jsonb_array_length(private.funnel_export(0)->'funnel') = 1));
 
+-- The sign-up steps of one earlier week, made-up counts (WCW-105).
+insert into public.together_counts (day, step, n)
+select date_trunc('week', now() at time zone 'utc')::date - 14 + d, step, n
+from (values (0, 'signup_cta', 2), (1, 'plan_free', 5), (2, 'signup_code_sent', 4), (3, 'signup_done', 3), (6, 'signup_space', 1),
+  (0, 'plan_monthly', 9)) v(d, step, n);
+select pg_temp.check('sign-ups started counts both buttons for a free account, and no paid plan button',
+  (select signups_started = 7 and signups = 3 from private.funnel_weekly where week = date_trunc('week', now() at time zone 'utc')::date - 14));
+select pg_temp.check('the weekly funnel shows codes sent and first shared spaces',
+  (select (to_jsonb(f)->>'signup_codes')::int = 4 and (to_jsonb(f)->>'signup_spaces')::int = 1
+   from private.funnel_weekly f where week = date_trunc('week', now() at time zone 'utc')::date - 14));
+select pg_temp.check('the export carries the sign-up steps',
+  (select w->>'signups_started' = '7' and w->>'signup_codes' = '4' and w->>'signups' = '3' and w->>'signup_spaces' = '1'
+   from jsonb_array_elements(private.funnel_export()->'funnel') w
+   where (w->>'week')::date = date_trunc('week', now() at time zone 'utc')::date - 14));
+select pg_temp.check('a week without these steps shows 0',
+  (select (to_jsonb(f)->>'signup_codes')::int = 0 and (to_jsonb(f)->>'signup_spaces')::int = 0
+   from private.funnel_weekly f where week = date_trunc('week', now() at time zone 'utc')::date - 21));
+select pg_temp.check('the new columns come last',
+  (select (array_agg(column_name::text order by ordinal_position desc))[1:3] = array['signup_spaces', 'signup_codes', 'paid_per_trial']
+   from information_schema.columns where table_schema = 'private' and table_name = 'funnel_weekly'));
+
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
     (select string_agg(n || '. ' || test, ' | ' order by n) from results);
