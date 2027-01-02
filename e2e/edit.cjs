@@ -95,6 +95,101 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   ok(now.length === before.length && now.some((e) => e.title === cost.title && e.totalMinor === 5600) && !now.some((e) => e.totalMinor === 5500), 'a cost somebody corrected while its form was open here is there once, as they saved it');
   await money.getByRole('button', { name: 'Close' }).click();
   await money.waitFor({ state: 'hidden' });
+
+  // The same for everything else that opens its form again (WCW-268). Deleted in the other window while the form is open here:
+  // it stays the form of that thing, saves nothing and says so. Changed there: what wasn't touched here stays as it stands now.
+  const rowOf = (page, id) => page.locator(`[data-hold-key="${id}"]`).first();
+  const choose = async (page, id, item) => {
+    await rowOf(page, id).getByRole('button', { name: /^More for/ }).click();
+    await page.getByRole('menu').getByRole('menuitem', { name: item }).click();
+  };
+  const formOf = async (page, id, title) => {
+    await choose(page, id, 'Edit');
+    const form = page.locator('dialog[open]').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await form.waitFor();
+    return form;
+  };
+  const submit = (form) => form.locator('button[type="submit"]');
+  const one = async (list, id) => (await data(p))[list].find((x) => x.id === id);
+  /** Here the form is opened and typed in, there `theirs` happens; once this window has heard of it, Save is tapped. */
+  const meanwhile = async ({ url, id, title }, type, theirs) => {
+    await p.goto(B + url);
+    await other.goto(B + url);
+    const form = await formOf(p, id, title);
+    await type(form);
+    const was = await rowOf(p, id).innerText();
+    await theirs();
+    await p.waitForFunction(([id, was]) => document.querySelector(`[data-hold-key="${id}"]`)?.innerText !== was, [id, was]);
+    const says = (await submit(form).innerText()).trim();
+    await submit(form).click();
+    return { form, says };
+  };
+  const deleted = async (what, list, it, type) => {
+    const had = (await data(p))[list].length;
+    const { form, says } = await meanwhile(it, type, () => choose(other, it.id, /^Delete/));
+    const said = await form.getByRole('alert').filter({ hasText: 'Not saved' }).innerText({ timeout: 2000 }).catch(() => 'nothing');
+    ok(/^Save/.test(says) && /Somebody deleted it meanwhile\./.test(said), `${what} deleted meanwhile: still its own form (“${says}”), and it says why nothing is saved (${said.replace(/\s+/g, ' ')})`);
+    ok((await data(p))[list].length === had - 1, `${what} deleted meanwhile isn't made a second time`);
+  };
+  const changeThere = async (it, type) => {
+    const form = await formOf(other, it.id, it.title);
+    await type(form);
+    await submit(form).click();
+    await form.waitFor({ state: 'hidden' });
+  };
+  const days = (form) => form.getByRole('group', { name: 'Quick days' }).getByRole('button', { pressed: false });
+  const same = (a, b, keys) => keys.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+
+  const aPlan = { id: ev.id, title: 'Change plan' }, onItsDay = (e) => ({ ...aPlan, url: `/app/calendar?date=${new Date(e.start).toLocaleDateString('sv')}` });
+  let there, here = ev2;
+  await meanwhile(onItsDay(here), (f) => f.getByRole('textbox', { name: 'What' }).fill('Movie marathon'), async () => {
+    await changeThere(aPlan, (f) => days(f).filter({ hasText: 'Tomorrow' }).click());
+    there = await one('events', ev.id);
+  });
+  here = await one('events', ev.id);
+  ok(there.start !== ev2.start && here.title === 'Movie marathon' && same(here, there, ['start', 'end', 'allDay', 'rsvp']), `a plan moved meanwhile stays where it was moved to when only its name is changed here (${new Date(here.start)})`);
+  const tomorrow = here.start;
+  await meanwhile(onItsDay(here), (f) => f.getByRole('group', { name: 'Quick times' }).getByRole('button', { name: 'Morning' }).click(), async () => {
+    await changeThere(aPlan, async (f) => { await f.getByRole('textbox', { name: 'What' }).fill('Film club'); await days(f).last().click(); });
+    there = await one('events', ev.id);
+  });
+  here = await one('events', ev.id);
+  ok(there.start !== tomorrow && here.title === 'Film club' && new Date(here.start).getDate() === new Date(there.start).getDate() && new Date(here.start).getHours() === 9, 'and with only its hours changed here it keeps their day and their name');
+  await deleted('a plan', 'events', onItsDay(here), (f) => f.getByRole('textbox', { name: 'What' }).fill('Film night'));
+
+  const tasks = (await data(p)).tasks.filter((t) => t.spaceId === home), school = tasks.find((t) => t.time && t.place), chore = tasks.find((t) => !t.time && !t.repeat);
+  const aTask = { url: `/app/space?id=${home}&tab=tasks`, id: school.id, title: 'Change task' };
+  await meanwhile(aTask, (f) => f.getByRole('textbox', { name: 'Task' }).fill('Parents’ evening, both kids'), async () => {
+    await changeThere(aTask, async (f) => { await days(f).first().click(); await f.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Jamie' }).click(); });
+    there = await one('tasks', school.id);
+  });
+  here = await one('tasks', school.id);
+  ok(there.due !== school.due && here.title === 'Parents’ evening, both kids' && same(here, there, ['due', 'time', 'mins', 'place', 'note', 'kind', 'assignee']), `a task moved meanwhile keeps its new day, and who took it, when only its name is changed here (${here.due}, ${here.assignee})`);
+  await deleted('a task', 'tasks', { ...aTask, id: chore.id }, (f) => f.getByRole('textbox', { name: 'Task' }).fill('Clean the kitchen'));
+
+  // A long-term reminder is a task with a form of its own. Ticked off meanwhile, it waits for next year.
+  await p.evaluate((spaceId) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), far = new Date(Date.now() + 100 * 86_400_000).toISOString().slice(0, 10);
+    s.tasks.push({ id: 'far-off', spaceId, title: 'Car insurance', due: far, done: false, createdAt: Date.now(), repeat: { every: 'month', interval: 12, start: far }, remind: { days: 30 } });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  }, home);
+  const aReminder = { url: '/app/reminders', id: 'far-off', title: 'Change reminder' }, due = (await one('tasks', 'far-off')).due;
+  await meanwhile(aReminder, (f) => f.getByRole('textbox', { name: 'What' }).fill('Car insurance, the new one'), async () => {
+    await choose(other, 'far-off', 'Done already');
+    there = await one('tasks', 'far-off');
+  });
+  here = await one('tasks', 'far-off');
+  ok(there.due > due && here.title === 'Car insurance, the new one' && here.due === there.due, `a reminder ticked off meanwhile isn't due again when only its name is changed here (${here.due})`);
+  await deleted('a reminder', 'tasks', aReminder, (f) => f.getByRole('textbox', { name: 'What' }).fill('Car papers'));
+
+  const note = (await data(p)).notes.find((n) => n.spaceId === home);
+  await deleted('a note', 'notes', { url: `/app/space?id=${home}&tab=notes`, id: note.id, title: 'Change note' }, (f) => f.getByRole('textbox', { name: 'Note' }).fill('Wi-Fi: on the fridge door'));
+
+  const milk = (await data(p)).shopping.find((x) => x.spaceId === home && !x.done && x.qty === '2');
+  const aThing = { url: `/app/space?id=${home}&tab=shopping`, id: milk.id, title: 'Change item' };
+  await meanwhile(aThing, (f) => f.getByRole('textbox', { name: 'Item' }).fill(`2 ${milk.title} for coffee`), () => changeThere(aThing, (f) => f.getByRole('textbox', { name: 'Item' }).fill(`4 ${milk.title}`)));
+  here = await one('shopping', milk.id);
+  ok(here.title === `${milk.title} for coffee` && here.qty === '4', `a grocery item keeps the amount somebody changed meanwhile when only its name is changed here (${here.title} × ${here.qty})`);
   await other.close();
 
   // A grocery item: name and amount in one line.

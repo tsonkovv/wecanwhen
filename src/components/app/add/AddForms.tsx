@@ -39,7 +39,7 @@ import { costLine, lineByKey, MAX_LINES, missingPresets, monthOf, OTHER_ID, same
 import { costsIn } from "@/lib/domain/budgetInsights";
 import { billOf, sameBill } from "@/lib/domain/bill";
 import { type RepeatUnit } from "@/lib/domain/repeat";
-import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
+import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS } from "@/lib/domain/taskDetails";
 import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { useSpacePro } from "@/lib/todayPro";
@@ -47,7 +47,7 @@ import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
-import { Form } from "./Form";
+import { Form, useEditing, useField } from "./Form";
 import { ideaFor, ideaUsed } from "@/lib/keptIdea";
 import { pollAdded } from "@/lib/nudge";
 import { busyDuring, plansDuring } from "@/lib/plan";
@@ -175,16 +175,16 @@ export const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
 function EventForm({ s, opts, onDone }: FormProps) {
   // The clock when the sheet opened: enough for "later today", and keeps render pure.
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
-  // Changing a saved plan: its name is not read for days and times, its day and time are picks.
-  const editing = opts.eventId ? s.events.find((e) => e.id === opts.eventId) : undefined;
+  // Changing a saved plan: its name is not read for days and times.
+  const { editing, isGone } = useEditing(opts.eventId ? s.events.find((e) => e.id === opts.eventId) : undefined);
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks. Today itself is
   // only where the form starts: a time typed there that has passed still means tomorrow, as with + (WCW-251).
   // One that comes from a week kept from a link knows what it is for (WCW-252).
   const [idea] = useState(() => (opts.fromOverlap && !opts.title ? ideaFor(spaceId) : ""));
-  const [line, setLine] = useState(editing?.title ?? opts.title ?? idea);
+  const [line, setLine] = useField(editing?.title ?? opts.title ?? idea);
   const [pick, setPick] = useState<Pick>(() => editing
-    ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
+    ? {} // only what is picked here: the rest is as the plan stands
     : { date: opts.date === today && !idea ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}), ...(opts.allDay ? { allDay: true } : {}) });
   const [err, setErr] = useState("");
   const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
@@ -195,23 +195,26 @@ function EventForm({ s, opts, onDone }: FormProps) {
   );
   // The day it was opened for: a time typed on its own leaves it alone, a typed day replaces it, and taken out again it is back.
   const dayIn = (x: QuickPlan) => dayOf(x, opts.date ?? opts.day, today);
-  const date = pick.date ?? dayIn(q) ?? today;
-  const allDay = pick.allDay ?? q.allDay ?? false;
+  // A saved plan is when it stands now until something is picked here: somebody may move it while the form is open (WCW-268).
+  const stands: Pick = !editing ? {} : editing.allDay ? { date: isoFromMs(editing.start), allDay: true } : { date: isoFromMs(editing.start), from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false };
+  const own = editing && !Object.keys(pick).length ? editing : undefined;
+  const date = pick.date ?? stands.date ?? dayIn(q) ?? today;
+  const allDay = pick.allDay ?? stands.allDay ?? q.allDay ?? false;
   const fallback = stillAhead(usual, date === today, now);
-  const from = pick.from ?? q.from ?? fallback.from;
-  const to = pick.to ?? q.to ?? fallback.to;
+  const from = pick.from ?? stands.from ?? q.from ?? fallback.from;
+  const to = pick.to ?? stands.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
   // A plan over midnight keeps the day it ends on; on one of a day and more a time chip means its own hours (WCW-251).
   const [oneDay, setOneDay] = useState(false);
   const moved = useMemo(() => (allDay || oneDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, oneDay, editing, date, from, to]);
   const days = moved && moved.end - moved.start >= 24 * 3_600_000 ? moved : undefined;
-  const early = !allDay && !moved && endsTooEarly(from, to);
+  const early = !own && !allDay && !moved && endsTooEarly(from, to);
   // What is in the calendar at that time already (WCW-247), and who is busy then (WCW-252). Nothing to say while the end is before the start.
   const over = useMemo(() => {
     if (allDay || early) return { plans: [], busy: [] };
-    const iv = moved ?? intervalFrom(date, from, to);
+    const iv = own ?? moved ?? intervalFrom(date, from, to);
     return { plans: plansDuring(s, spaceId, iv.start, iv.end, opts.eventId), busy: busyDuring(s, spaceId, iv.start, iv.end, editing && answersAt(editing, iv)) };
-  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing]);
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing, own]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -237,11 +240,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   return (
     <Form
       submit={over.plans.length || over.busy.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
+      isGone={isGone}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         // Whole days stay as many as they were.
-        const iv = allDay ? daysFrom(date, editing?.allDay ? editing : { start: 0, end: 0 }) : moved ?? intervalFrom(date, from, to);
+        const iv = own ? { start: own.start, end: own.end } : allDay ? daysFrom(date, editing?.allDay ? editing : { start: 0, end: 0 }) : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
           // Same plan, same id: where it came from stays with it, and who's in too while its time does.
@@ -315,7 +319,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
 }
 
 function TaskForm({ s, opts, onDone }: FormProps) {
-  const editing = opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined;
+  const { editing, isGone } = useEditing(opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined);
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   const labelOf = usePersonLabel(s);
@@ -327,20 +331,20 @@ function TaskForm({ s, opts, onDone }: FormProps) {
     const ppl = (spaceById(s, spaceId)?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: nameOf(s, m.id) }));
     return parseQuickTask(opts.title, today, now, ppl, true);
   });
-  const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
+  const [title, setTitle] = useField(editing?.title ?? opts.title ?? "");
   // Like a plan's day: a time typed on its own leaves the day it was opened for alone (WCW-247).
   const dueOf = (x?: QuickTask) => dayOf({ date: x?.due, dateGuessed: x?.dueGuessed }, opts.date ?? opts.day, today);
-  const [due, setDue] = useState<string | undefined>(editing ? editing.due : dueOf(given));
-  const [who, setWho] = useState(editing?.assignee ?? opts.who ?? given?.who ?? "");
+  const [due, setDue] = useField(editing ? editing.due : dueOf(given));
+  const [who, setWho] = useField(editing?.assignee ?? opts.who ?? given?.who ?? "");
   const [repeat, setRepeat] = useState(opts.repeat ?? given?.repeat ?? "never");
   const [turns, setTurns] = useState(false);
-  const [kind, setKind] = useState<TaskKind | undefined>(d.kind);
-  const [timed, setTimed] = useState(!!d.time || !!opts.time || !!given?.time);
-  const [time, setTime] = useState(d.time ?? opts.time ?? given?.time ?? "09:00");
-  const [mins, setMins] = useState(d.mins ?? DEFAULT_MINS);
-  const [place, setPlace] = useState(d.place ?? "");
-  const [note, setNote] = useState(d.note ?? "");
-  const [onlyMe, setOnlyMe] = useState(!!d.private);
+  const [kind, setKind] = useField(d.kind);
+  const [timed, setTimed] = useField(!!d.time || !!opts.time || !!given?.time);
+  const [time, setTime] = useField(d.time ?? opts.time ?? given?.time ?? "09:00");
+  const [mins, setMins] = useField(d.mins ?? DEFAULT_MINS);
+  const [place, setPlace] = useField(d.place ?? "");
+  const [note, setNote] = useField(d.note ?? "");
+  const [onlyMe, setOnlyMe] = useField(!!d.private);
   // Rarely used fields wait behind one row; an edit that already has them opens it.
   const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private || opts.time || given?.time));
   const [picking, setPicking] = useState(false);
@@ -384,6 +388,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   return (
     <Form
       submit={editing ? tr("Save") : tr("Add task")}
+      isGone={isGone}
       onSubmit={() => {
         if (!name) return setErr(title.trim() ? tr("Add what needs doing, like “Bins”.") : tr("What needs doing?"));
         if (editing) {
@@ -561,7 +566,8 @@ const REPEATS: { value: string; label: string; chip?: string; rule?: { every: Re
 /** One item on the list, changed (WCW-069): name and amount in one line, as it was typed. */
 function ShopItemForm({ s, opts, onDone }: FormProps) {
   const item = s.shopping.find((x) => x.id === opts.shopId);
-  const [text, setText] = useState(item ? (item.qty ? `${item.qty} ${item.title}` : item.title) : "");
+  const [opened] = useState(() => (item ? (item.qty ? `${item.qty} ${item.title}` : item.title) : ""));
+  const [text, setText] = useState(opened);
   const [err, setErr] = useState("");
   if (!item) return <Text color="secondary">{tr("This item is no longer on the list.")}</Text>;
   const { title, qty } = parseQty(text);
@@ -571,10 +577,12 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
       submit={tr("Save")}
       onSubmit={() => {
         if (!title) return setErr(tr("What should it say?"));
-        const next = { ...item, title, qty };
-        if (!qty) delete next.qty;
+        // One field holds both: of the name and the amount, the one that wasn't changed here stays as it stands now (WCW-268).
+        const was = parseQty(opened);
+        const next = { ...item, title: title === was.title ? item.title : title, qty: qty === was.qty ? item.qty : qty };
+        if (!next.qty) delete next.qty;
         const undo = actions.editShopping(next);
-        onDone({ message: tr("Saved {title}", { title: qty ? `${qty} ${title}` : title }), href: `/app/space?id=${item.spaceId}&tab=shopping`, undo });
+        onDone({ message: tr("Saved {title}", { title: next.qty ? `${next.qty} ${next.title}` : next.title }), href: `/app/space?id=${item.spaceId}&tab=shopping`, undo });
       }}
     >
       <TextInput
@@ -635,13 +643,14 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
 
 function NoteForm({ s, opts, onDone }: FormProps) {
   // Changing a note (WCW-101): its words come back, saved in place with Undo.
-  const editing = opts.noteId ? s.notes.find((n) => n.id === opts.noteId) : undefined;
+  const { editing, isGone } = useEditing(opts.noteId ? s.notes.find((n) => n.id === opts.noteId) : undefined);
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
-  const [text, setText] = useState(editing?.text ?? "");
+  const [text, setText] = useField(editing?.text ?? "");
   const [err, setErr] = useState("");
   return (
     <Form
       submit={editing ? tr("Save note") : tr("Add note")}
+      isGone={isGone}
       onSubmit={() => {
         if (!text.trim()) return setErr(tr("The note is empty."));
         if (editing) {
