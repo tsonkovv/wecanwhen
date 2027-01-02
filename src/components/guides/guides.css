@@ -1,0 +1,54 @@
+/* The helpful guides (WCW-240): one column to read, with the week drawn hour by hour. */
+.gd-pic { margin: 24px 0 0; padding: 18px 14px 16px; border-radius: 32px; background: var(--card); box-shadow: var(--shadow-low); }
+.gd-pic figcaption { margin-top: 14px; font-size: 13.5px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.lp-legal .gd-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 4px 14px; font-size: 13px; font-weight: 600; }
+.gd-key span { display: inline-flex; align-items: center; gap: 7px; }
+.gd-key i { width: 14px; height: 14px; border-radius: 5px; }
+/* the picture is only colour: keep it in high contrast mode and on paper */
+.gd-pic i { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.gd-weeks { display: grid; gap: 22px; }
+.lp-legal .gd-week-name { margin: 0 4px 8px; font-family: var(--font-display); font-weight: 700; font-size: 16px; }
+
+.gd-grid { display: grid; grid-template-columns: 17px repeat(7, minmax(0, 1fr)); gap: 0 4px; }
+.gd-hours { position: relative; margin-top: 22px; }
+.gd-hours span { position: absolute; right: 1px; translate: 0 -50%; font-size: 10.5px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gd-hours span:first-child { translate: 0; }
+.gd-hours span:last-child { translate: 0 -100%; }
+.gd-day > b { display: block; height: 22px; text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.gd-lanes { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 252px; padding: 0 2px; border-radius: 12px; overflow: hidden; background: light-dark(rgba(255, 255, 255, .6), rgba(251, 247, 255, .07)); }
+.gd-lane { position: relative; }
+/* a hair between two bars that touch, so a night and the sleep after it read as two things */
+.gd-lanes i { position: absolute; inset-inline: 0; border-radius: 6px; background-clip: padding-box; border-block: 1px solid transparent; }
+.gd-lanes > i { inset-inline: 2px; }
+.gd-pic i[data-kind="work"] { background-color: light-dark(#F6A28C, #8A4E40); }
+/* dark: darker than the card it lies on, so a hairline keeps the bar and its key visible */
+.gd-pic i[data-kind="night"] { background-color: light-dark(#3F2766, #0B0512); box-shadow: inset 0 0 0 1px light-dark(transparent, rgba(251, 247, 255, .34)); }
+.gd-pic i[data-kind="asleep"] { background-color: light-dark(#CDB6F4, #54407A); }
+.gd-pic i[data-both] { background-color: var(--lime); }
+/* still shared time, so still lime, but not an evening to plan on */
+.gd-pic i[data-slow] { background-color: color-mix(in srgb, var(--lime) 42%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lime) 80%, transparent); }
+
+.gd-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 20px; }
+.lp-legal .gd-go p { margin: 0; font-size: 15px; }
+
+.gd-table { width: 100%; margin: 4px 0 18px; border-collapse: collapse; font-size: 15px; line-height: 1.4; }
+.gd-table :is(th, td) { padding: 9px 10px 9px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--hair); }
+.gd-table :is(th, td):last-child { padding-right: 0; }
+.gd-table thead th { padding-top: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.gd-table tbody th { font-weight: 600; }
+.gd-table tbody tr:last-child > * { border-bottom: 0; }
+
+.gd-q h3 { margin: 20px 0 4px; font-size: 17px; line-height: 1.35; }
+.gd-more { margin-top: 30px; padding-top: 4px; border-top: 1px solid var(--hair); }
+.gd-more li { margin-bottom: 8px; }
+.gd-more > p a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 640px) {
+  .gd-pic { padding: 24px 24px 20px; }
+  .gd-grid { grid-template-columns: 22px repeat(7, minmax(0, 1fr)); gap: 0 8px; }
+  .gd-lanes { gap: 3px; padding: 0 4px; border-radius: 14px; height: 300px; }
+  .gd-lanes > i { inset-inline: 4px; }
+  .gd-hours span { font-size: 12px; }
+  .gd-day > b { font-size: 14px; }
+  .gd-table { font-size: 16px; }
+}

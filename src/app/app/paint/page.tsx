@@ -1,7 +1,7 @@
 "use client";
 import { countFunnelStep } from "@/lib/togetherCount";
 import "./paint.css";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Swap } from "@/components/ui/Swap";
@@ -87,7 +87,7 @@ const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–$
 const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
 const shortRange = (st: Stamp) => `${shortTime(st.from)}–${shortTime(st.to)}`;
 
-function PaintInner({ spaceId, memberId, openRotas = false, day }: { spaceId: string | null; memberId: string | null; /** from Today's "Shifts": start on the rota list */ openRotas?: boolean; /** opens on the month it is in */ day?: string | null }) {
+function PaintInner({ spaceId, memberId, openRotas = false, day }: { spaceId: string | null; memberId: string | null; /** from Today's "Shifts" or "Add my rota" on /shifts: start on the rota list */ openRotas?: boolean; /** opens on the month it is in */ day?: string | null }) {
   const s = useAppState()!;
   const prefs = usePrefs();
   const stamps = useStamps();
@@ -101,6 +101,14 @@ function PaintInner({ spaceId, memberId, openRotas = false, day }: { spaceId: st
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
   const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(openRotas ? "rota" : null);
+  // The address asks for the rota list once: coming back to this screen, or a reload, doesn't open it again.
+  useEffect(() => {
+    if (!openRotas) return;
+    const q = new URLSearchParams(window.location.search);
+    q.delete("open");
+    const rest = q.toString();
+    try { window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`); } catch {}
+  }, [openRotas]);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
   const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke; beside: AvailabilityEntry[]; clashed: Set<string> } | null>(null);
   const swapSaid = useRef<(() => void) | null>(null);

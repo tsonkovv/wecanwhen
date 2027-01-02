@@ -149,7 +149,7 @@ export function SundayMinute({ lang = "en" }: { lang?: SiteLang }) {
   return (
     <section className="lp-section lp-sunday">
       <h2>{t("Your Sunday minute")}</h2>
-      <p className="lp-sunday-lead">{t("One minute, once a week. Enough to stop drifting apart.")}</p>
+      <p className="lp-sunday-lead">{t("One minute, once a week, to see which evenings are yours.")}</p>
       <ol className="lp-card lp-rows">
         {steps.map((x) => (
           <li key={x.b}><span className="lp-tile"><Icon name={x.icon} size={20} /></span><b>{x.b}</b><span>{x.s}</span></li>

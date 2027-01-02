@@ -4,6 +4,7 @@
  * and before the release guard:
  *  - writes out/version.json  { version, commit, builtAt, swVersion }
  *  - replaces the VERSION placeholder in out/sw.js with "<version>-<contenthash>"
+ *  - writes the right <html lang> into the landings and guides that aren't English
  *  - lists the analytics files in out/sw.js (NEVER), which the worker must never
  *    cache ahead: only the page downloads them, after a Yes (WCW-225)
  *
@@ -121,8 +122,25 @@ function gitShortSha() {
   }
 }
 
+/**
+ * Next has one root layout, so every page is exported as <html lang="en">. The landings and the guides in
+ * another language say their own in the file too, for readers and crawlers that run no script (WCW-240).
+ * Not /cs/t or /cs/vote: those follow the reader's phone.
+ */
+export function stampLang(dir) {
+  const done = [];
+  for (const f of listFiles(dir)) {
+    const lang = /^(cs|pl|uk|bg)(?:\.html$|\/navody(?:\.html$|\/.+\.html$))/.exec(f.rel)?.[1];
+    if (!lang) continue;
+    writeFileSync(f.path, readFileSync(f.path, "utf8").replace('<html lang="en"', `<html lang="${lang}"`));
+    done.push(f.rel);
+  }
+  return done.sort();
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = process.argv[2] ?? "out";
+  stampLang(dir); // before stamp(): it changes the content hash
   const { never, ...info } = stamp(dir, { version: process.env.APP_VERSION || "0.0.0-dev", commit: gitShortSha(), requireAnalytics: true });
   console.log(`✓ stamped ${dir}: version ${info.version}, service worker ${info.swVersion}, ${never.length} analytics scripts never cached ahead`);
 }

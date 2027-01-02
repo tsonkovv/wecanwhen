@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { checkRelease } from "./check-release.mjs";
 import { checkHistory, checkSql } from "./check-migrations.mjs";
 import { compare, latest, nextVersion, sourceFromTagMessage } from "./release-meta.mjs";
-import { analyticsChunks, stamp } from "./stamp-release.mjs";
+import { analyticsChunks, stamp, stampLang } from "./stamp-release.mjs";
 
 const SW = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const MANIFEST = { id: "/app", scope: "/", start_url: "/app?source=pwa", display: "standalone" };
@@ -49,6 +49,14 @@ describe("release versioning", () => {
 });
 
 describe("release stamp and guard", () => {
+  it("writes the language into landings and guides that aren't English, and into nothing else (WCW-240)", () => {
+    const page = '<!DOCTYPE html><html lang="en" class="x"><body>';
+    const dir = site({ "cs.html": page, "bg.html": page, "cs/navody.html": page, "cs/navody/a.html": page, "cs/t.html": page, "guides/a.html": page, "cs.txt": page });
+    expect(stampLang(dir)).toEqual(["bg.html", "cs.html", "cs/navody.html", "cs/navody/a.html"]);
+    const lang = (rel) => /<html lang="(..)"/.exec(readFileSync(join(dir, rel), "utf8"))[1];
+    expect(["bg.html", "cs.html", "cs/navody.html", "cs/navody/a.html"].map(lang)).toEqual(["bg", "cs", "cs", "cs"]);
+    expect(["cs/t.html", "guides/a.html", "cs.txt"].map(lang)).toEqual(["en", "en", "en"]);
+  });
   it("stamps the service worker from content, deterministically", () => {
     const a = site();
     const b = site();

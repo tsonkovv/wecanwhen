@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { GUIDE_LANGS, GUIDE_WORDS, guidePath, GUIDES } from "../guides";
 import { INFO_PAGES, infoPath } from "./infoPages";
 import { SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "./t";
 
@@ -10,12 +11,17 @@ import { SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "./t";
 const landing = (file: string) => `src/components/landing/${file}`;
 const messages = (lang: SiteLang) => (lang === "en" ? [] : [`src/lib/site/messages/${lang}.json`]);
 
+/** "two-two-three" is in twoTwoThree.ts. */
+const guideWords = (id: string) => `src/lib/guides/${id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}.ts`;
+
 const LANDING = [...["Landing.tsx", "StoryFlow.tsx", "LandingDemo.tsx", "PricingPlans.tsx", "LifetimeTicket.tsx"].map(landing), "src/lib/domain/priceLadder.ts"];
 
 /** Pages whose words are not in their route file. Every other page is dated by its route file. */
 export const PAGE_SOURCES: Record<string, readonly string[]> = {
   ...Object.fromEntries(SITE_LANGS.map((l) => [SITE_LANG_INFO[l].path, [...LANDING, ...messages(l)]])),
   ...Object.fromEntries(SITE_LANGS.flatMap((l) => INFO_PAGES.map((p) => [infoPath(l, p), [landing(p === "about" ? "AboutPage.tsx" : "ContactPage.tsx"), ...messages(l)]]))),
+  // A guide's words are in src/lib/guides, in a file named after it; the list shows the title and description of each.
+  ...Object.fromEntries(GUIDE_LANGS.flatMap((l) => [[GUIDE_WORDS[l].path, [guideWords("words"), ...GUIDES.map((g) => guideWords(g.id))]], ...GUIDES.map((g) => [guidePath(g, l), [guideWords(g.id)]])])),
   "/shifts": ["src/app/shifts/page.tsx", "src/lib/domain/rotation.ts"],
   "/t": ["src/components/together/FreeTogether.tsx", "src/app/t/page.tsx"],
 };

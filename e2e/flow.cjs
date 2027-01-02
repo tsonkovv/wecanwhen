@@ -23,7 +23,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
 
   // Landing
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  ok(await vis('h1:has-text("Different shifts")'), 'landing hero renders');
+  ok(await vis('h1:has-text("You live together")'), 'landing hero renders');
   await p.screenshot({ path: `${out}/landing-mobile.png`, fullPage: true });
   ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
