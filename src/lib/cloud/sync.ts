@@ -24,15 +24,16 @@ import { bringBackKept, setAsideKept } from "../kept";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State, type Task } from "../store";
+import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type Budget, type CalEvent, type Expense, type State, type Task } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, PLAN_KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
+import { joinBudget, type BudgetChange } from "../domain/budget";
 import { DROP_IT_IN } from "../domain/dropFlag";
 import { TOGETHER_SCORE } from "../domain/scoreFlag";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, MY_ANSWER, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetOf, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type EventRow, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow, askAnswerRow, askRow, type AskAnswerRow, type AskRow,
 } from "./mapping";
 
@@ -816,6 +817,24 @@ async function isThere(c: SupabaseClient, table: string, id: string): Promise<bo
   return there && Date.now() - asked > TURN_WAIT ? ask() : there;
 }
 
+/**
+ * Puts a change to the budget into the one that is there by now (WCW-267). Written only while that is still the one it
+ * read: when somebody was quicker, it looks again. Returns the row that has to go up as a whole instead, if any.
+ */
+async function joinIntoBudget(c: SupabaseClient, b: Budget, change: BudgetChange): Promise<Partial<BudgetRow> | null> {
+  if (!change.amount && !change.lines.length && !change.goals.length) return null;
+  for (let tries = 1; ; tries++) {
+    const there = (check(await c.from("space_budgets").select("*").eq("space_id", b.id)).data as BudgetRow[])[0];
+    if (!there || !("categories" in there)) return budgetRow(b);
+    const { monthlyMinor, ...parts } = joinBudget(budgetOf(there), b, change);
+    if (!("goals" in there)) delete parts.goals; // they stay on this device
+    const row: Partial<BudgetRow> = { ...(monthlyMinor === undefined ? {} : { monthly_minor: monthlyMinor }), ...parts };
+    if (!Object.keys(row).length) return null;
+    if (check(await c.from("space_budgets").update(row).eq("space_id", b.id).eq("updated_at", there.updated_at!).select("space_id")).data?.length) return null;
+    if (tries === 3) return { space_id: b.id, currency: there.currency, monthly_minor: there.monthly_minor, ...row }; // not mine to change: then the answer says why
+  }
+}
+
 async function apply(c: SupabaseClient, op: Op) {
   const s = getState();
   const me: MeMap = s.cloud?.me ?? {};
@@ -858,7 +877,9 @@ async function apply(c: SupabaseClient, op: Op) {
     // one row per space; never deleted on its own (0 = no budget), goes with its space
     const b = s.budgets.find((x) => x.id === op.id);
     if (op.op === "del" || !b) return;
-    let row: Partial<BudgetRow> = budgetRow(b);
+    const whole = op.budget ? await joinIntoBudget(c, b, op.budget) : budgetRow(b);
+    if (!whole) return;
+    let row = whole;
     let r = await c.from("space_budgets").upsert(row);
     // Database without the goals or the categories column yet (migration not applied): keep the rest in sync.
     for (let left: string[] = [...BUDGET_LATER_COLUMNS]; r.error && left.length;) {

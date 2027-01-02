@@ -231,14 +231,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     amountMinor: Number(s.amount_minor), date: s.settled_on,
   }));
 
-  const budgets: Budget[] = (r.budgets ?? []).map((b) => {
-    const categories = Array.isArray(b.categories) && b.categories.length ? safeCategories(b.categories) : undefined;
-    const goals = Array.isArray(b.goals) ? safeGoals(b.goals, categories ?? []) : [];
-    return {
-      id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
-      ...(categories ? { categories } : {}), ...(goals.length ? { goals } : {}),
-    };
-  });
+  const budgets = (r.budgets ?? []).map(budgetOf);
 
   // An entry whose person left the space keeps no name (FORMER_MEMBER in the app).
   const activity: Activity[] = (r.activity ?? [])
@@ -356,6 +349,14 @@ export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
   id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,
 });
 
+export function budgetOf(b: BudgetRow): Budget {
+  const categories = Array.isArray(b.categories) && b.categories.length ? safeCategories(b.categories) : undefined;
+  const goals = Array.isArray(b.goals) ? safeGoals(b.goals, categories ?? []) : [];
+  return {
+    id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
+    ...(categories ? { categories } : {}), ...(goals.length ? { goals } : {}),
+  };
+}
 export const budgetRow = (b: Budget): BudgetRow => ({
   space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor, categories: b.categories ?? [],
   // only once this device knows of goals (or took them away): a budget changed before the first download must not clear someone else's

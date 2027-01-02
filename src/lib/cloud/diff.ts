@@ -2,7 +2,8 @@
  * Turns a local state change into sync operations and merges a cloud pull with
  * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
  */
-import type { CalEvent, Poll, ShopItem, State, Task } from "../store";
+import { changedBudget, type BudgetChange } from "../domain/budget";
+import type { Budget, CalEvent, Poll, ShopItem, State, Task } from "../store";
 import { eventRow, LOCAL_ME, shopRow, taskRow, type CloudData } from "./mapping";
 
 export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate" | "ask";
@@ -60,6 +61,11 @@ export interface Op {
    * from an older version, all of it goes up.
    */
   fields?: string[];
+  /**
+   * budgets only: what this change touched in it. Only that goes up, into what is there by then (WCW-267). Without it, as
+   * for a budget set or removed, or in a change from an older version, all of it does.
+   */
+  budget?: BudgetChange;
   /** The account refused it before, and it gets another try (WCW-245). Until it goes up nobody else can see it, the same as while it was held back. */
   again?: boolean;
   /**
@@ -168,6 +174,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
         ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
+        ...(kind === "budget" && was ? { budget: changedBudget(was as Budget, x as Budget) } : {}),
         ...(kind === "event" && was && onlyThis("rsvp", was as CalEvent, x as CalEvent) ? { answer: true } : {}),
         ...(kind === "task" && was && !(x as Task).done && onlyThis("assignee", was as Task, x as Task) ? { assigned: (was as Task).assignee ? { from: (was as Task).assignee } : {} } : {}),
       });
@@ -273,6 +280,8 @@ function follow(was: Op, o: Op): Op {
     else delete next.change;
     if (was.fields && o.fields) next.fields = both(was.fields, o.fields);
     else delete next.fields;
+    if (was.budget && o.budget) next.budget = { ...was.budget, ...o.budget, lines: both(was.budget.lines, o.budget.lines), added: both(was.budget.added, o.budget.added), goals: both(was.budget.goals, o.budget.goals) };
+    else delete next.budget;
   }
   return next;
 }

@@ -1685,6 +1685,171 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
   });
 
+  describe("two people change the budget, and this phone is behind (WCW-267)", () => {
+    const line = (id: string, name: string, plannedMinor: number) => ({ id, name, plannedMinor });
+    const rent = line("r", "Rent", 120_000), food = line("g", "Groceries", 40_000), fun = line("f", "Fun", 10_000);
+    const goal = (id: string, line: string, capMinor: number) => ({ id, line, capMinor });
+    const budget = () => store.getState().budgets[0], row = () => db.rows("space_budgets")[0];
+    /** This phone has the budget of Rent and Groceries; then somebody else changes it. */
+    async function behind(theirs: object, was: object = {}) {
+      db.tables.space_budgets = [{ space_id: S, currency: "EUR", monthly_minor: 160_000, categories: [rent, food], goals: [], updated_at: "2026-12-10T10:00:00.123456+00:00", ...was }];
+      await boot(linked());
+      Object.assign(row(), { updated_at: "2026-12-14T09:59:00.654321+00:00", ...theirs });
+    }
+    const set = (...lines: object[]) => store.actions.setBudget(S, "EUR", 0, lines as never);
+
+    it("a category made up with a cost here, another amount there: both, and the total adds up", async () => {
+      await behind({ categories: [rent, { ...food, plannedMinor: 45_000 }], monthly_minor: 165_000 });
+      const { added } = store.actions.addCategories(S, [{ name: "Garden" }]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 165_000, categories: [rent, { ...food, plannedMinor: 45_000 }, line(added[0], "Garden", 0)] });
+      expect([budget(), outbox()]).toMatchObject([{ monthlyMinor: 165_000, categories: [{ id: "r" }, { id: "g", plannedMinor: 45_000 }, { name: "Garden" }] }, []]);
+    });
+    it("undone here before it goes up: only their amount is left", async () => {
+      await behind({ categories: [rent, { ...food, plannedMinor: 45_000 }], monthly_minor: 165_000 });
+      store.actions.removeCategories(S, store.actions.addCategories(S, [{ name: "Garden" }]).added);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 165_000, categories: [rent, { ...food, plannedMinor: 45_000 }] });
+    });
+    it("one amount changed here, another one there, a new category from them: all of it", async () => {
+      await behind({ categories: [{ ...rent, plannedMinor: 130_000 }, food, fun], monthly_minor: 180_000 });
+      set(rent, { ...food, name: "Food", plannedMinor: 50_000 });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 190_000, categories: [{ ...rent, plannedMinor: 130_000 }, { ...food, name: "Food", plannedMinor: 50_000 }, fun] });
+    });
+    it("a category taken out here stays out, one taken out there is not brought back by a new amount", async () => {
+      await behind({ categories: [food, { ...fun, plannedMinor: 20_000 }], monthly_minor: 60_000 }, { categories: [rent, food, fun], monthly_minor: 170_000 });
+      set({ ...rent, plannedMinor: 125_000 }, fun);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 20_000, categories: [{ ...fun, plannedMinor: 20_000 }] });
+    });
+    it("a goal set here and a category added there, a goal set there and an amount changed here", async () => {
+      await behind({ categories: [rent, food, fun], monthly_minor: 170_000, goals: [goal("1", "r", 110_000), goal("2", "f", 5_000)] }, { goals: [goal("1", "r", 120_000)] });
+      store.actions.setGoals(S, [goal("1", "r", 120_000), goal("3", "g", 30_000)]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 170_000, categories: [rent, food, fun], goals: [goal("1", "r", 110_000), goal("2", "f", 5_000), goal("3", "g", 30_000)] });
+      row().goals = [goal("3", "g", 25_000)];
+      set(rent, { ...food, plannedMinor: 45_000 }, fun);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 175_000, goals: [goal("3", "g", 25_000)] });
+    });
+    it("a goal for the same category set on both phones: one goal, the later one", async () => {
+      await behind({ goals: [goal("1", "g", 35_000)] });
+      store.actions.setGoals(S, [goal("2", "g", 30_000)]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ goals: [goal("2", "g", 30_000)] });
+    });
+    it("a goal removed here and the month's goal changed there", async () => {
+      await behind({ goals: [{ id: "m", capMinor: 140_000 }, goal("1", "g", 35_000)] }, { goals: [{ id: "m", capMinor: 150_000 }, goal("1", "g", 35_000)] });
+      store.actions.setGoals(S, [{ id: "m", capMinor: 150_000 }]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ goals: [{ id: "m", capMinor: 140_000 }] });
+    });
+    it("goals of a newer version, which this one can't read, stay when something else changes", async () => {
+      const newer = [{ id: "1", line: "g", capMinor: 35_000 }, { id: "2", share: 0.3 }];
+      await behind({ goals: newer });
+      set(rent, { ...food, plannedMinor: 45_000 });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 165_000, goals: newer });
+    });
+    it("a budget without categories: the later amount counts, and a goal stays", async () => {
+      await behind({ monthly_minor: 130_000, goals: [{ id: "m", capMinor: 90_000 }] }, { categories: [], monthly_minor: 120_000 });
+      store.actions.setBudget(S, "EUR", 125_000);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 125_000, categories: [], goals: [{ id: "m", capMinor: 90_000 }] });
+    });
+    it("in categories by now: one amount for the whole month from before doesn't undo that", async () => {
+      await behind({ categories: [rent, food], monthly_minor: 160_000 }, { categories: [], monthly_minor: 120_000 });
+      store.actions.setBudget(S, "EUR", 125_000);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 160_000, categories: [rent, food] });
+      expect([budget().monthlyMinor, outbox()]).toEqual([160_000, []]);
+    });
+    it("in another currency by now: an amount in the old one means nothing there", async () => {
+      await behind({ currency: "CZK", categories: [{ ...rent, plannedMinor: 3_000_000 }, { ...food, plannedMinor: 1_000_000 }], monthly_minor: 4_000_000 });
+      set(rent, { ...food, plannedMinor: 45_000 });
+      store.actions.setGoals(S, [goal("1", "g", 40_000)]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ currency: "CZK", monthly_minor: 4_000_000, goals: [] });
+      expect(budget()).toMatchObject({ currency: "CZK", monthlyMinor: 4_000_000 });
+    });
+    it("removed there: a category or a goal from here doesn't bring it back", async () => {
+      await behind({ categories: [], monthly_minor: 0 });
+      store.actions.addCategories(S, [{ name: "Garden" }]);
+      store.actions.setGoals(S, [goal("1", "g", 30_000), { id: "m", capMinor: 100_000 }]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 0, categories: [], goals: [] });
+    });
+    it("removed here, or put into another currency: that is the whole budget, whatever somebody changed in it", async () => {
+      await behind({ categories: [rent, food, fun], monthly_minor: 170_000, goals: [goal("1", "g", 30_000)] }, { goals: [goal("1", "g", 35_000)] });
+      store.actions.setBudget(S, "EUR", 0);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 0, categories: [], goals: [] });
+      store.actions.setBudget(S, "EUR", 0, [rent]);
+      await sync.syncNow();
+      Object.assign(row(), { categories: [rent, fun], monthly_minor: 130_000 });
+      store.actions.setBudget(S, "CZK", 0, [{ ...rent, plannedMinor: 3_000_000 }]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ currency: "CZK", monthly_minor: 3_000_000, categories: [{ id: "r" }] });
+    });
+    it("several changes before the phone is online again: all of them, and nothing else", async () => {
+      await behind({ categories: [{ ...rent, plannedMinor: 130_000 }, food], monthly_minor: 170_000, goals: [goal("1", "r", 125_000)] });
+      set(rent, { ...food, plannedMinor: 45_000 });
+      const { added } = store.actions.addCategories(S, [{ name: "Garden" }]);
+      store.actions.setGoals(S, [goal("2", "g", 30_000)]);
+      set(...budget().categories!.map((c) => (c.id === added[0] ? { ...c, plannedMinor: 5_000 } : c)));
+      expect(outbox()).toHaveLength(1);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 180_000, categories: [{ ...rent, plannedMinor: 130_000 }, { ...food, plannedMinor: 45_000 }, line(added[0], "Garden", 5_000)], goals: [goal("1", "r", 125_000), goal("2", "g", 30_000)] });
+    });
+    it("saved without a change: nothing goes up", async () => {
+      await behind({ monthly_minor: 170_000, categories: [rent, food, fun] });
+      set(rent, food);
+      await sync.syncNow();
+      expect(db.calls.filter((c) => c.table === "space_budgets" && c.action !== "select")).toEqual([]);
+      expect(budget().monthlyMinor).toBe(170_000);
+    });
+    it("changed there between this phone's look and its upload: it looks again, and both stand", async () => {
+      await behind({});
+      let late = true;
+      db.hook = (c) => {
+        if (c.table !== "space_budgets" || c.action !== "update" || !late) return;
+        late = false;
+        db.tables.space_budgets = [{ ...row(), categories: [{ ...rent, plannedMinor: 130_000 }, food], monthly_minor: 170_000, updated_at: "2026-12-14T10:00:00.000001+00:00" }];
+      };
+      set(rent, { ...food, plannedMinor: 45_000 });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 175_000, categories: [{ ...rent, plannedMinor: 130_000 }, { ...food, plannedMinor: 45_000 }] });
+    });
+    it("in a space where nothing can be changed any more, the answer says so", async () => {
+      await behind({});
+      db.hook = (c) => (c.table !== "space_budgets" || c.action === "select" ? undefined : c.action === "update" ? { data: [] } : { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 });
+      set(rent, { ...food, plannedMinor: 45_000 });
+      await sync.syncNow().catch(() => {});
+      expect([outbox(), row().monthly_minor, budget().monthlyMinor]).toEqual([[], 160_000, 160_000]);
+      expect(status().error).toMatch(/row-level security/);
+    });
+    it("a database without goals, or without categories, gets what it has room for", async () => {
+      await behind({});
+      delete row().goals;
+      db.hook = (c) => (c.table === "space_budgets" && c.action !== "select" && JSON.stringify(c.payload).includes("goals") ? { error: { code: "PGRST204", message: "Could not find the 'goals' column of 'space_budgets' in the schema cache" }, status: 400 } : undefined);
+      set(rent, { ...food, plannedMinor: 45_000 });
+      store.actions.setGoals(S, [goal("1", "g", 30_000)]);
+      await sync.syncNow();
+      expect([row().monthly_minor, budget().goals, outbox()]).toEqual([165_000, [goal("1", "g", 30_000)], []]);
+      delete row().categories;
+      db.hook = (c) => (c.table === "space_budgets" && c.action !== "select" && /goals|categories/.test(JSON.stringify(c.payload)) ? { error: { code: "PGRST204", message: `Could not find the '${/goals|categories/.exec(JSON.stringify(c.payload))![0]}' column of 'space_budgets' in the schema cache` }, status: 400 } : undefined);
+      set(rent, { ...food, plannedMinor: 50_000 });
+      await sync.syncNow();
+      expect([row().monthly_minor, outbox()]).toEqual([170_000, []]);
+    });
+    it("a change left waiting by an older version goes up as it is", async () => {
+      db.tables.space_budgets = [{ space_id: S, currency: "EUR", monthly_minor: 170_000, categories: [rent, food, fun] }];
+      await boot(linked({ budgets: [{ id: S, spaceId: S, currency: "EUR", monthlyMinor: 165_000, categories: [rent, { ...food, plannedMinor: 45_000 }], updatedAt: 0 }] }), [{ kind: "budget", id: S, op: "put", edit: true }]);
+      expect(row()).toMatchObject({ monthly_minor: 165_000, categories: [rent, { ...food, plannedMinor: 45_000 }] });
+    });
+  });
+
   /* ---- the first upload after a sign-in (WCW-236) ---- */
 
   const OWN = "00000000-0000-0000-0000-0000000000b1"; // the personal space this device made before there was an account
