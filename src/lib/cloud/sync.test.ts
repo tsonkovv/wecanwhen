@@ -2223,6 +2223,22 @@ describe("sync engine (WCW-036)", () => {
     stillHere();
   });
 
+  it("and while the app stays open, with the next download; without room nobody is asked again (WCW-267)", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    const asked = () => db.calls.filter((c) => c.table === "save_space").length;
+    db.calls = [];
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(asked()).toBe(0);
+    db.tables.spaces = db.rows("spaces").filter((x) => x.name !== "Crew");
+    db.tables.space_members = db.rows("space_members").filter((m) => db.rows("spaces").some((x) => x.id === m.space_id));
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(asked()).toBe(1);
+    inTheAccount();
+    stillHere();
+  });
+
   it("an invite into a space there is no room for says so", async () => {
     makesSpaces(db);
     isFull();
@@ -2589,6 +2605,59 @@ describe("sync engine (WCW-036)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(there()).toEqual({ people: ["Alex", "Kai", "Eva"], costs: ["Dinner"] });
     expect([outbox(), heldOps()]).toEqual([[], []]);
+  });
+
+  /** The minutes go by with the app open: it downloads by itself. */
+  const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
+  const asked = () => db.calls.filter((c) => c.table === "space_members" && c.action === "insert").length;
+  const guest = (n: number) => ({ id: seat(n), space_id: S, user_id: null, display_name: `Guest ${n}`, role: "member" });
+
+  it("removing somebody on another phone makes room too: both go up with the next download (WCW-267)", async () => {
+    await bootWithInvites(0);
+    db.rows("space_members").push(...[1, 2, 3].map(guest));
+    await minutes(1);
+    splitWith("Dinner", "Eva");
+    await minutes(1);
+    expect([there().costs, heldOps().length]).toEqual([[], 2]);
+    db.tables.space_members = db.rows("space_members").filter((m) => m.id !== seat(2));
+    await minutes(1.1);
+    expect(there()).toEqual({ people: ["Alex", "Guest 1", "Guest 3", "Eva"], costs: ["Dinner"] });
+    expect([outbox(), heldOps(), status().phase]).toEqual([[], [], "synced"]);
+  });
+
+  it("somebody gone and still no room: it asks once, and not again while the minutes go by (WCW-267)", async () => {
+    const open = await bootWithInvites(0);
+    db.rows("space_members").push(...[1, 2, 3].map(guest));
+    await minutes(1);
+    splitWith("Dinner", "Eva");
+    await minutes(1);
+    db.calls = [];
+    await minutes(3);
+    expect(asked()).toBe(0);
+    open.invites = 1; // a link for somebody else holds the place
+    db.tables.space_members = db.rows("space_members").filter((m) => m.id !== seat(2));
+    await minutes(5);
+    expect(asked()).toBe(1);
+    db.rows("space_members").push(guest(4)); // somebody comes, and somebody goes, in one download
+    open.invites = 0;
+    await minutes(2);
+    db.tables.space_members = [...db.rows("space_members").filter((m) => m.id !== seat(1)), guest(5)];
+    await minutes(5);
+    expect([asked(), heldOps().length, here().costs]).toEqual([1, 2, ["Dinner"]]);
+  });
+
+  it("somebody gone from another space says nothing about this one (WCW-267)", async () => {
+    await bootWithInvites(3);
+    const CREW = "00000000-0000-0000-0000-0000000000c9";
+    db.rows("spaces").push({ id: CREW, name: "Crew", kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" });
+    db.rows("space_members").push({ ...guest(8), space_id: CREW, user_id: U }, { ...guest(9), space_id: CREW });
+    await minutes(1);
+    splitWith("Dinner", "Petra");
+    await minutes(1);
+    db.calls = [];
+    db.tables.space_members = db.rows("space_members").filter((m) => m.id !== seat(9));
+    await minutes(3);
+    expect(asked()).toBe(0);
   });
 
   it("the one who was invited joins and takes the last seat: the bill moves over to them, and the typed name can go", async () => {

@@ -1407,6 +1407,13 @@ async function pull(c: SupabaseClient) {
   // planner to storage, no redraw of every screen (WCW-094). After a failed save it is written
   // again regardless, so the warning can clear.
   if (saveFailedNow() || !sameState(cur, next)) replaceState(next);
+  // Somebody left the space, or a shared space of mine is gone: what there was no room for gets one more try. Only then,
+  // so that a space which is still full isn't asked with every download (WCW-267).
+  const people = (at: State, id: string | undefined) => at.spaces.find((x) => x.id === id)?.members.length ?? 0;
+  if ((heldSpaces().length && ownedSharedCount(next) < ownedSharedCount(cur)) || heldPeople().some((o) => people(next, o.spaceId) < people(cur, o.spaceId))) {
+    tryAgain();
+    schedule(0);
+  }
   // The account only had the email fallback as its name: send the one chosen on this device.
   if (chosen.push) {
     add([{ kind: "profile", id: "me", op: "put" }]);
