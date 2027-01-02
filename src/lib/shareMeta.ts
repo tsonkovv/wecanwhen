@@ -27,7 +27,7 @@ export function togetherMetadata(lang: SiteLang, kind: LinkKind | null = null): 
   return {
     title: `${tr("When are we free?")} · Free Together`,
     description,
-    alternates: { canonical: "/t" },
+    alternates: { canonical: "/t", types: { "text/markdown": "/t.md" } },
     openGraph: { type: "website", url: `${lang === "en" ? "" : `/${lang}`}${togetherPath(kind)}`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

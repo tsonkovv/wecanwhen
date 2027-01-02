@@ -293,6 +293,14 @@ describe("who counts", () => {
     expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "free")] })).toMatchObject({ busy: [], shifts: [] });
     expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "busy")] }).shifts).toEqual([{ kind: "night", count: 3 }]);
   });
+  it("a shift that is over before Monday's paper begins is the week before's: no word for hours that aren't drawn", () => {
+    const nights = (id: string) => [-3, -2, -1, 0].map((d) => said(id, day(d), "00:00", "06:00", "busy"));
+    expect(of({ availability: [...nights("ana"), ...both(day(4), "18:00", "22:00")] })).toMatchObject({ busy: [], shifts: [] });
+    expect(of({ availability: [...nights(ME), ...both(day(4), "18:00", "22:00")] })).toMatchObject({ busy: [], shifts: [] });
+    expect(of({ availability: [...nights(ME), said(ME, day(1), "00:00", "06:00", "busy")] }).shifts).toEqual([{ kind: "night", count: 1 }]);
+    // Sleep on every night is still sleep.
+    expect(of({ availability: [0, 1, 2, 3, 4, 5, 6].map((d) => said(ME, day(d), "00:00", "06:00", "busy")) }).shifts).toEqual([]);
+  });
   it("somebody without a word on the week is told to me, not on the picture", () => {
     expect(of({ availability: [said(ME, day(2), "18:00", "22:00", "free"), said("ana", day(9), "18:00", "22:00", "free")] }).silent).toEqual(["ana"]);
     expect(of({ availability: both(day(2), "18:00", "22:00") }).silent).toEqual([]);

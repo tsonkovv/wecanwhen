@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { INTENT_LINKS } from "@/lib/intentPages";
 import { siteT, SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "@/lib/site";
+import { infoPath } from "@/lib/site/infoPages";
 
 /**
  * Footer shared by the landing page and the legal pages. The search pages are
@@ -17,6 +18,8 @@ export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
         {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en">{l.label}</Link>)}
       </nav>
       <nav className="lp-foot-links is-legal" aria-label={t("Footer")}>
+        <Link href={infoPath(lang, "about")}>{t("About")}</Link>
+        <Link href={infoPath(lang, "contact")}>{t("Contact")}</Link>
         <Link href="/privacy">{t("Privacy")}</Link>
         <Link href="/terms">{t("Terms")}</Link>
         <a href={feedbackHref}>{t("Send feedback")}</a>

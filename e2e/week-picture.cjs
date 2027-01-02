@@ -254,6 +254,13 @@ async function gaps(b) {
   await box.getByRole('button', { name: 'Add plan' }).waitFor();
   ok(/Nothing marked for these days yet: Jamie\./.test(await box.innerText()) && !(await box.getByRole('link', { name: 'Paint my days' }).count()), 'my days are in and Jamie’s aren’t: it says so, and doesn’t send me to paint again');
   await shot(p, 'empty-waiting');
+  // Jamie has nights and I have only said when I'm free: her hours stay off, and nobody has to paint anything again.
+  await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability.push({ id: 'hers', spaceId: s.activeSpaceId, memberId: 'demo-jamie', status: 'busy', start: a, end: z }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(9, '22:00'), at(10, '06:00')]);
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  await box.getByText(/You’re not all free at the same time yet/).waitFor();
+  ok(!(await box.getByRole('link', { name: 'Paint my days' }).count()) && await box.getByRole('button', { name: 'Add plan' }).isVisible() && !/Jamie/.test(await box.innerText()), 'only Jamie is busy and I marked when I’m free: it says what is missing, and a plan is what’s left to add');
+  await shot(p, 'empty-theirs');
   await done(x, 'only mine');
 
   const many = ['Breakfast', 'A swim', 'Lunch at Marta’s', 'The market', 'Board games', 'A film'];
@@ -437,6 +444,11 @@ async function news(b) {
       await p.waitForSelector('main .today-widget');
       await p.waitForTimeout(2500);
       ok(!(await card.count()), 'with only the personal space on screen, where the button isn’t, it is not named');
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.activeSpaceId = null; for (const q of s.spaces) for (const m of q.members) if (m.id !== 'me') m.name = 'Former member'; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'nor where the others have deleted their accounts');
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.filter((q) => q.kind === 'personal'); s.activeSpaceId = null; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
       await update();
       await p.waitForSelector('main .today-widget');

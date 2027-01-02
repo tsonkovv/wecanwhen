@@ -200,6 +200,10 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .lp-legal h2 { font-size: 21px; line-height: 1.25; margin: 30px 0 6px; }
 .lp-legal p, .lp-legal li { margin: 0 0 12px; }
 .lp-legal ul, .lp-legal ol { padding-left: 20px; }
+/* a list of links only (Contact): each one a full tap */
+.lp-legal .lp-links { list-style: none; padding: 0; }
+.lp-legal .lp-links li { margin: 0; }
+.lp-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .lp-legal a:not(.lp-btn, .ac) { color: var(--ink); text-underline-offset: 3px; }
 .lp-lead { font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 .lp-sheet { margin-top: 24px; padding: 24px 20px 14px; border-radius: var(--radius); background: var(--card-thick); box-shadow: var(--shadow-low); }
