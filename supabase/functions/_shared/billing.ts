@@ -118,6 +118,8 @@ export interface StripeSubscriptionLike {
   trial_end: number | null;
   created: number;
   metadata: Record<string, string>;
+  /** What the customer reads next to it in Stripe's portal. */
+  description?: string | null;
   items: { data: Array<{ current_period_end: number; price: StripePriceLike }> };
 }
 /** A Checkout Session in payment mode (lifetime), with its line items expanded. */
@@ -179,6 +181,8 @@ export interface CheckoutSessionParams {
   successUrl: string;
   cancelUrl: string;
   expiresAt: number;
+  /** Subscriptions only: what the customer reads in Stripe's portal. Never the space's name or kind. */
+  description?: string;
   /** "elements": an in-page Payment Element session (WCW-130); Stripe returns a client secret, not a URL. */
   ui?: CheckoutUi;
   /** Elements only: where Stripe sends the buyer after paying or after a redirect-based method. */
@@ -208,6 +212,8 @@ export interface GiftCheckoutParams {
 
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
+  /** The customer's subscriptions that haven't ended. */
+  subscriptionsOf(customerId: string): Promise<StripeSubscriptionLike[]>;
   cancelSubscriptionNow(id: string): Promise<void>;
   /** The invoices a payment paid. Stripe's charges and payments don't name their invoice any more (API 2025-03-31). */
   invoicesPaidBy(paymentIntentId: string): Promise<Record<string, unknown>[]>;
@@ -562,6 +568,28 @@ async function withErrors(req: Request, config: BillingConfig, fn: () => Promise
   }
 }
 
+/** A subscription the customer still has: it hasn't ended, and its first payment went through. */
+const isRunning = (s: StripeSubscriptionLike) => !["canceled", "incomplete_expired", "incomplete"].includes(s.status);
+
+/**
+ * Tells one payer's plans apart in Stripe's portal (WCW-272). Only a number:
+ * a space's name or kind is private and never goes to Stripe.
+ */
+const planName = (n: number) => `WeCanWhen Pro, space ${n}`;
+
+/** The number for the customer's next plan, or null when Stripe can't say: the checkout then opens without a description. */
+async function nextPlanNumber(customer: string, d: UserDeps): Promise<number | null> {
+  try {
+    const plans = (await d.stripe.subscriptionsOf(customer)).filter(isRunning);
+    let n = plans.length + 1;
+    while (plans.some((s) => s.description === planName(n))) n++; // an earlier plan ended, so the count alone would repeat a number
+    return n;
+  } catch (e) {
+    console.error(`checkout opens without a description, counting the customer's plans failed: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 /**
  * POST {space_id, plan, currency, ui?} with the user's access token → {url} of Stripe hosted Checkout,
  * or with ui "elements" → {client_secret} for the in-page Payment Element (WCW-130).
@@ -590,12 +618,14 @@ export function checkoutHandler(d: UserDeps) {
         const created = await d.stripe.createCustomer(ok.user_id, `wcw-customer-${ok.user_id}`);
         customer = await d.store.linkCustomer(ok.user_id, created);
       }
+      const mode = isLifetimeLookupKey(key) ? "payment" : "subscription";
+      const nth = mode === "subscription" ? await nextPlanNumber(customer, d) : null;
       // Double taps within the same minute reuse one Checkout Session.
       const minute = Math.floor((d.now ?? (() => new Date()))().getTime() / 60_000);
       const space = encodeURIComponent(ok.space_id);
       const session = await d.stripe.createCheckoutSession(
         {
-          mode: isLifetimeLookupKey(key) ? "payment" : "subscription",
+          mode,
           customer,
           priceId,
           spaceId: ok.space_id,
@@ -603,12 +633,13 @@ export function checkoutHandler(d: UserDeps) {
           successUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}`,
           cancelUrl: `${d.config.appOrigin}/app/pro?checkout=cancelled&space=${space}`,
           expiresAt: (minute + 31) * 60, // Stripe minimum is 30 minutes
+          ...(nth ? { description: planName(nth) } : {}),
           ...(input.ui === "elements"
             ? { ui: "elements" as const, returnUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}&session_id={CHECKOUT_SESSION_ID}` }
             : {}),
         },
-        // The two kinds of session differ, so they never share an idempotency key.
-        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}`,
+        // Stripe refuses a key that comes back with other parameters, so the kind of session and the plan's number are in it.
+        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}${nth ? `-${nth}` : ""}`,
       );
       if (input.ui === "elements") {
         if (!session.clientSecret) throw new BillingError(502, "Checkout could not be opened", "stripe_no_secret");

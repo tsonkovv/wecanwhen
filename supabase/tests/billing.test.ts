@@ -172,9 +172,22 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     }
     run = Math.random().toString(36).slice(2, 8);
     async createCustomer() { return `cus_${this.run}${++this.customers}`; }
+    /** Like Stripe: a key seen before gets its first answer again, and is refused with other parameters. */
+    private answers = new Map<string, { asked: string; url: string }>();
     async createCheckoutSession(p: CheckoutSessionParams, key: string) {
+      const asked = JSON.stringify(p);
+      const seen = this.answers.get(key);
+      if (seen && seen.asked !== asked) throw new Error("Keys for idempotent requests can only be used with the same parameters they were first used with.");
       this.sessions.push({ p, key });
-      return { url: `https://checkout.stripe.test/c/${this.sessions.length}` };
+      const url = seen?.url ?? `https://checkout.stripe.test/c/${this.sessions.length}`;
+      this.answers.set(key, { asked, url });
+      return { url };
+    }
+    failNextSubscriptionList = false;
+    /** Stripe's default list: everything that hasn't ended. */
+    async subscriptionsOf(customer: string) {
+      if (this.failNextSubscriptionList) { this.failNextSubscriptionList = false; throw new Error("stripe unavailable"); }
+      return structuredClone([...this.subs.values()].filter((s) => s.customer === customer && !["canceled", "incomplete_expired"].includes(s.status)));
     }
     /** Payment → the invoices it paid (Stripe's invoice payments, with the invoice expanded). */
     invoices = new Map<string, Record<string, unknown>[]>();
@@ -204,7 +217,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const id = `sub_${this.run}${this.subs.size + 1}`;
       const sub: StripeSubscriptionLike = {
         id, customer: p.customer, status, cancel_at_period_end: false, cancel_at: null, ended_at: null, trial_end: null, created,
-        metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
+        metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId }, description: p.description ?? null,
         items: { data: [{ current_period_end: nowSec() + 30 * 86400,
           price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: { interval: pr.interval } } }] },
       };
@@ -232,8 +245,8 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
   const refundOf = (charge: Record<string, unknown>) => event("charge.refunded", { ...charge, refunded: true, amount_refunded: charge.amount });
   const subEvent = (type: string, subId: string) => event(type, fake.subs.get(subId) as unknown as Record<string, unknown>);
 
-  async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config) {
-    const res = await checkoutHandler({ store, stripe: fake, config: cfg, userScope })(
+  async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config, now?: () => Date) {
+    const res = await checkoutHandler({ store, stripe: fake, config: cfg, userScope, now })(
       new Request("https://fn.test/billing-checkout", {
         method: "POST",
         headers: { "content-type": "application/json", origin: config.appOrigin, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -339,6 +352,49 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(new Set(subs.map((r) => r.space_id))).toEqual(new Set([a, b]));
       expect(subs[0].unit_amount_minor).toBe(subs[1].unit_amount_minor);
       expect((await checkout(owner, { space_id: b, plan: "monthly", currency: "EUR" })).status).toBe(409);
+    });
+
+    it("each Pro plan of one payer gets its own neutral description for Stripe's portal, never the space's name or kind (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const described = () => fake.sessions.at(-1)!.p.description;
+      const first = await buyPro(owner, await newSpace(owner));
+      expect(described()).toBe("WeCanWhen Pro, space 1");
+      await buyPro(owner, await newSpace(owner), "annual", "CZK");
+      expect(described()).toBe("WeCanWhen Pro, space 2");
+      // the first one ends, which leaves one plan: the next must not read like it
+      fake.update(first, { status: "canceled", ended_at: nowSec() });
+      await buyPro(owner, await newSpace(owner));
+      expect(described()).toBe("WeCanWhen Pro, space 3");
+      // plans from before this have no description and still count; a first payment that never went through doesn't
+      for (const id of [...fake.subs.keys()]) fake.update(id, { description: null });
+      fake.pay(fake.sessions[0].p, "incomplete");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      expect(described()).toBe("WeCanWhen Pro, space 3");
+      // newSpace calls every space "Test home", a household
+      expect(JSON.stringify(fake.sessions)).not.toMatch(/test home|household/i);
+
+      // bought once, so not in the portal's list of subscriptions: nothing to count
+      fake.failNextSubscriptionList = true;
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, { ...config, ladder: true });
+      expect(described()).toBeUndefined();
+      expect(fake.failNextSubscriptionList).toBe(true);
+    });
+
+    it("the plans can't be counted: the checkout opens without a description, and a second tap within the minute works too (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const at = new Date();
+      const tap = () => checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, config, () => at);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      fake.failNextSubscriptionList = true;
+      expect((await tap()).status).toBe(200);
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining("stripe unavailable"));
+      logged.mockRestore();
+      expect(fake.sessions.at(-1)!.p.description).toBeUndefined();
+      // counted this time, so the parameters differ: Stripe would refuse the same idempotency key
+      expect((await tap()).status).toBe(200);
+      expect(fake.sessions.at(-1)!.p.description).toBe("WeCanWhen Pro, space 1");
     });
   });
 

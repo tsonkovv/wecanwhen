@@ -19,6 +19,7 @@ function setup() {
   const stripe = {
     priceIdForLookupKey: async () => "price_1",
     createCustomer: async () => "cus_1",
+    subscriptionsOf: async () => [],
     createCheckoutSession: async (p: CheckoutSessionParams, key: string) => {
       calls.push({ p, key });
       return p.ui === "elements" ? { clientSecret: "cs_test_a1_secret_b2" } : { url: "https://checkout.stripe.com/c/pay/cs_test_a1" };

@@ -45,6 +45,9 @@ export const stripe: StripeGateway = {
   async retrieveSubscription(id) {
     return (await stripeClient.subscriptions.retrieve(id)) as unknown as StripeSubscriptionLike;
   },
+  async subscriptionsOf(customerId) {
+    return (await stripeClient.subscriptions.list({ customer: customerId, limit: 100 })).data as unknown as StripeSubscriptionLike[];
+  },
   async retrieveCheckoutSession(id) {
     return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price"] })) as unknown as StripeCheckoutSessionLike;
   },
@@ -78,7 +81,7 @@ export const stripe: StripeGateway = {
         client_reference_id: p.spaceId,
         metadata: meta,
         // Recurring: the subscription carries the space. One-time (lifetime): the payment does.
-        ...(p.mode === "subscription" ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
+        ...(p.mode === "subscription" ? { subscription_data: { metadata: meta, description: p.description } } : { payment_intent_data: { metadata: meta } }),
         // In-page Payment Element (WCW-130): no Stripe page to come back from, so a return URL only.
         ...(p.ui === "elements"
           ? { ui_mode: "elements" as const, return_url: p.returnUrl }

@@ -6,14 +6,31 @@ import type { StripeGateway } from "../functions/_shared/billing";
 
 const DB = process.env.WCW_TEST_DATABASE_URL;
 const list = vi.fn(async () => ({ data: [{ invoice: { id: "in_1" } }] }));
-vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; } }));
+const subscriptions = { list: vi.fn(async () => ({ data: [{ id: "sub_1" }] })) };
+const sessions = { create: vi.fn(async () => ({ url: "https://checkout.stripe.test/c/1" })) };
+vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; subscriptions = subscriptions; checkout = { sessions }; } }));
 vi.mock("npm:@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
+async function gateway() {
+  vi.stubGlobal("Deno", { env: { get: () => "x" } });
+  return (await vi.importActual<{ stripe: StripeGateway }>("../functions/_shared/deps")).stripe; // a plain import fails tsc (Deno, npm:)
+}
 
 it("a refund asks Stripe for the invoices of exactly this payment", async () => {
-  vi.stubGlobal("Deno", { env: { get: () => "x" } });
-  const { stripe } = await vi.importActual<{ stripe: StripeGateway }>("../functions/_shared/deps"); // a plain import fails tsc (Deno, npm:)
+  const stripe = await gateway();
   expect(await stripe.invoicesPaidBy("pi_1")).toEqual([{ id: "in_1" }]);
   expect(list).toHaveBeenCalledWith(expect.objectContaining({ payment: { type: "payment_intent", payment_intent: "pi_1" }, expand: ["data.invoice"] }));
+});
+
+it("a checkout counts only this customer's plans, and its description goes on the subscription (WCW-272)", async () => {
+  const stripe = await gateway();
+  expect(await stripe.subscriptionsOf("cus_1")).toEqual([{ id: "sub_1" }]);
+  expect(subscriptions.list).toHaveBeenCalledWith({ customer: "cus_1", limit: 100 });
+  const p = { mode: "subscription" as const, customer: "cus_1", priceId: "price_1", spaceId: "s1", sponsorId: "u1", successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no", expiresAt: 1 };
+  const metadata = { wcw_space_id: "s1", wcw_sponsor_id: "u1" };
+  await stripe.createCheckoutSession({ ...p, description: "WeCanWhen Pro, space 2" }, "k1");
+  expect(sessions.create).toHaveBeenLastCalledWith(expect.objectContaining({ subscription_data: { metadata, description: "WeCanWhen Pro, space 2" } }), { idempotencyKey: "k1" });
+  await stripe.createCheckoutSession(p, "k2");
+  expect(sessions.create).toHaveBeenLastCalledWith(expect.objectContaining({ subscription_data: { metadata } }), { idempotencyKey: "k2" });
 });
 
 it.skipIf(!DB)("every database call uses the function's own argument names (Supabase calls by name)", async () => {
