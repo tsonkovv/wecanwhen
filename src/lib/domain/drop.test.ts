@@ -135,6 +135,17 @@ describe("Drop it in: ways of saying it that went wrong once", () => {
   });
   it.each([["pizza 68 zł płacił Petr", "pl", "Pizza", "p2"], ["večeře 780 platila Ania", "cs", "Večeře", "p4"], ["zakupy 120 zapłaciła Ania", "pl", "Zakupy", "p4"], ["vecere za 1 350 platil Petr", "cs", "Vecere", "p2"], ["pizza 20 paid by Sam", "en", "Pizza", "p1"]])(
     "%s: who paid isn't part of the name", (line, lang, title, who) => expect(on(line, lang)).toMatchObject({ kind: "expense", title, who }));
+  it.each([["pasta tonight 8pm", "en", "20:00"], ["steak saturday at 7", "en", "19:00"], ["roast chicken sunday 1pm", "en", "13:00"], ["těstoviny dnes v 19", "cs", "19:00"], ["špagety v pátek 18:30", "cs", "18:30"], ["makaron dziś o 20", "pl", "20:00"], ["pierogi w niedzielę o 14", "pl", "14:00"]])(
+    "%s: a dish with an hour is a meal, and the hour isn't lost", (line, lang, from) => expect(on(line, lang)).toMatchObject({ kind: "event", sure: true, from }));
+  it.each([["pasta", "en"], ["pasta Fri", "en"], ["buy pasta tonight 8pm", "en"], ["pasta, milk tonight 8pm", "en"], ["milk 8pm", "en"], ["steak 12.50 Fri", "en"], ["get chicken 5pm", "en"], ["chicken breast tomorrow 9:00", "en"], ["pasta 500g 18:00", "en"], ["pasta by 6pm", "en"], ["pasta before 6pm", "en"], ["chicken 6 pcs 5pm", "en"], ["chicken stock 5pm", "en"], ["pasta sauce 17:00", "en"], ["kuře do 17:00", "cs"], ["těstoviny 500 g v 18", "cs"], ["makaron do 18", "pl"], ["pasta na zuby v 19", "cs"], ["koupit těstoviny v 19", "cs"], ["makaron", "pl"],
+    ["chicken by friday 5pm", "en"], ["pasta by tomorrow 6pm", "en"], ["kuře do pátku 18:00", "cs"], ["těstoviny do soboty 12:00", "cs"], ["kurczak do piątku 17:00", "pl"], ["kurczak do dziś 18:00", "pl"],
+    ["chicken, pasta, tortillas 5pm", "en"], ["losos, těstoviny 17:00", "cs"], ["kurczak i makaron 17:00", "pl"], ["chicken sunday 9am", "en"], ["kuře zítra v 9:00", "cs"], ["kurczak jutro 9:00", "pl"]])(
+    "%s: without one, or said so, it is still shopping", (line, lang) => expect(on(line, lang).kind).toBe("shopping"));
+  it.each([["pizza tonight at 8", "en", "20:00"], ["sushi tonight at 9", "en", "21:00"], ["call mum tonight at 8", "en", "20:00"], ["bins tonight at 9", "en", "21:00"], ["flight tonight at 9", "en", "21:00"], ["pizza Fri evening at 9", "en", "21:00"],
+    ["pizza dnes večer v 8", "cs", "20:00"], ["pizza dziś wieczorem o 8", "pl", "20:00"], ["pizza tonight at 11am", "en", "11:00"], ["call tonight at 08", "en", "08:00"], ["breakfast after tonight at 8", "en", "08:00"], ["pizza Fri at 8", "en", "08:00"]])(
+    "%s: eight in the evening is 20:00", (line, lang, from) => expect(on(line, lang).from).toBe(from));
+  it("from eight to eleven tonight is the evening, both ends", () => expect(on("party tonight 8-11")).toMatchObject({ from: "20:00", to: "23:00" }));
+  it("a dish tonight at eight is a meal", () => expect(on("pasta tonight at 8")).toMatchObject({ kind: "event", title: "Pasta", from: "20:00" }));
   it("things to buy for a day are a list, also with a drink among them", () => {
     expect(on("voda, chipsy, víno na pátek")).toMatchObject({ kind: "shopping", items: ["Voda", "Chipsy", "Víno"] });
     expect(on("piwo i chipsy na sobotę", "pl")).toMatchObject({ kind: "shopping", items: ["Piwo", "Chipsy"] });

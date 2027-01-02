@@ -55,6 +55,14 @@ export const GROCERY_PAIR = /(?<![\p{L}\d])(ice cream|toilet paper|loo roll|kitc
 export const EITHER = wordTest(`pizza pizzu pizzy pizze pizzę coffee beer beers wine tea sushi burger burgers cake káva kávu kafe pivo piva pivko víno vína dort dorty kawa kawę kawy kawka kawkę piwo piwa piwko wino wina tort ciasto kebab kebaba
 кава каву пиво вино піца піцу кафе бира пица gin rum vodka whisky`);
 
+/** Food that is bought, and at an hour is what we eat then: "pasta tonight 8pm". */
+export const DISH = wordTest(`pasta noodles spaghetti gnocchi steak* chicken salmon tacos tortillas wraps lasagna lasagne těstovin* špaget* gnocchi kuře losos* knedlík* makaron* pierogi kurczak* łosoś stek* макарони`);
+
+const UNTIL = "by|before|until|till|do|pred|przed|до|перед|преди";
+/** The day or hour after it is when it has to be here, not when it begins: "pasta by 6pm". The reader of days may take the word along: "by friday". */
+export const BY = new RegExp(`(?<![\\p{L}\\d])(?:${UNTIL})\\s*$`, "u");
+export const BY_FIRST = new RegExp(`^\\s*(?:${UNTIL})\\s`, "u");
+
 /** Something people go to, come to or do together. */
 export const EVENT = wordTest(`
 dinner lunch breakfast brunch supper drinks pub bar cinema movie movies film theatre theater concert gig show festival party bday anniversary wedding bbq barbecue picnic trip holiday holidays getaway visit date
@@ -144,6 +152,8 @@ export const DUE = /(?<![\p{L}\d])(?:due|splatn(?:ost|e|a|y)|platne do|termin pl
 /** Early by nature, or late: which seven "7:30" is. */
 export const MORNING = /(?<![\p{L}\d])(?:breakfast|brunch|morning|flight|fly|plane|train|bus|coach|airport|ferry|run|gym|swim|school|nursery|work|shift|alarm|wake|sunrise|assembly|snidane|snidani|rano|dopoledne|vlak|autobus|let|letadlo|sniadanie|pociag|samolot|lot|сніданок|вранці|потяг|закуска|сутрин\p{L}*|влак)(?![\p{L}\d])/u;
 export const LATE = /(?<![\p{L}\d])(?:tonight|evening|night|vecer|wieczor(?:em)?|ввечері|увечері|вечері|вечерта|party|parties)(?![\p{L}\d])/u;
+/** Said outright that it is the evening, whatever else the line is about. */
+export const EVENING = /^(?!.*(?<![\p{L}\d])(?:morning|breakfast|brunch|rano|snidane|sniadanie|вранці|зранку|сутринта|сніданок|закуска)(?![\p{L}\d])).*(?<![\p{L}\d])(?:tonight|evening|vecer|wieczor(?:em)?|ввечері|увечері|вечерта)(?![\p{L}\d])/u;
 /** Of these, the ones a yes or a no answers. */
 export const ASK_YES_NO = /^(?:should|shall|do|does|did|are|is|can|could|chcete|chceme|mame|czy|chcecie|bierzemy|чи|да ли|mate|mas|macie|masz|маєш|маєте|имаш|имате|muzes|muzete|mozesz|mozecie|можеш|можете|hodi se|vyhovuje|pasuje|odpowiada|підходить|удобно ли)$/u;
 export const ASK_LATER = /(?<![\p{L}\d])(co|kam|kde|kdy|kdo|jaky|jakou|ktery|ktera|gdzie|kiedy|kto|jaki|jakie|ktory|ktora|what|where|when|which|who|що|де|коли|хто|какво|къде|кога|кой)(?![\p{L}\d])[^?]*\?\s*$/u;

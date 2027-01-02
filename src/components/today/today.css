@@ -6,8 +6,13 @@
   .today-widget:empty { display: none; }
 
 
+  /* The Sunday minute's buttons stand below the X, so they may use its room: a long word stays inside its button on a small phone. */
+  .sunday-row { margin-inline-end: -52px; }
+  @media (max-width: 359px) { [data-text="xl"] .sunday-row { margin-inline-start: -48px; } } /* and the picture's, with the largest text */
+
   /* ---------- What the others asked (WCW-259): the answers share the width, each a thumb wide ---------- */
   .asked-answers > * { flex: 1 1 auto; }
+  .asked-who { min-width: 0; overflow-wrap: anywhere; }
   .asked-new { pointer-events: none; }
   .asked-name:focus { outline: none; }
 
@@ -15,11 +20,6 @@
   .low-card { scroll-margin-block: 12px; }
   /* Large text: a long word or a time breaks inside its row, never past the card. */
   .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
-  :is(.low-card, .week-plans) .meta-part { position: relative; }
-  :is(.low-card, .week-plans) .meta-part.is-whole { white-space: normal; }
-  :is(.low-card, .week-plans) .meta-part:not(:first-child) { padding-inline-start: .85em; }
-  /* Beside the words, not in front of them: a line breaks after a dot, and a long link left the dot a line of its own. */
-  :is(.low-card, .week-plans) .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
   .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
   .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
   .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }
@@ -250,7 +250,7 @@
   .score-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   /* What may stand here after the next tick lies under it, unseen: the row is as tall before as after. */
   .score-words { min-width: 0; display: grid; }
-  .score-words > * { grid-area: 1 / 1; min-width: 0; }
+  .score-words > * { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; }
   .score-room { visibility: hidden; }
   .score.is-quiet { padding-block: 12px; }
   /* Seven narrow days, each as tall as five pairs of dots, so the row never grows as the week fills. */

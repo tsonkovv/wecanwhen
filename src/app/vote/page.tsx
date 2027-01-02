@@ -8,7 +8,7 @@ import "../site.css";
 // The poll's token is in the link's #fragment, which browsers never send to the server,
 // so this prerendered page is the same for everyone and link previews show no question.
 export const metadata: Metadata = {
-  title: `Your vote · ${BRAND.name}`,
+  title: "Your vote", // the layout adds the app's name
   description: "Tap your answer and type your name. No app, no sign-up.",
   robots: { index: false, follow: false },
   openGraph: {

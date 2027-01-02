@@ -179,7 +179,7 @@ function Question({ s, v, now, more, name: field, onAnswer }: { s: State; v: Ask
       <HStack gap={3} vAlign="start">
         <Face s={s} id={v.ask.by} size="md" tooltip={false} />
         <StackItem size="fill">
-          <VStack gap={0.5}>
+          <VStack gap={0.5} className="asked-who">
             <Text type="supporting" color="secondary">{metaLine([isShorter ? tr("{name} suggests a shorter version", { name }) : v.ask.start ? tr("{name} suggests another time", { name }) : tr("{name} asks", { name }), spaces > 1 && sp ? spaceLabel(sp) : "", more ? trn(more, "{n} more after this", "{n} more after this") : ""].filter(Boolean).join(" · "))}</Text>
             <Text type="large" weight="semibold" textWrap="pretty" id={says} ref={field} tabIndex={-1} className="asked-name">{v.titles.join(", ")}</Text>
             {line && <Text weight="medium" hasTabularNumbers>{line}</Text>}
@@ -192,13 +192,13 @@ function Question({ s, v, now, more, name: field, onAnswer }: { s: State; v: Ask
       {poll ? (
         <VStack gap={2} role="group" aria-labelledby={`${says} ${asks}`}>
           {poll.options.map((o) => <Button key={o.id} variant="secondary" size="lg" width="100%" className="wrap-label" label={o.label} onClick={() => onAnswer(v, o.label, sayYes(s, v, o.id))} />)}
-          <HStack gap={2} className="asked-answers">
+          <HStack gap={2} wrap="wrap" className="asked-answers">
             {poll.options.length < MAX_POLL_OPTIONS && <Button variant="secondary" size="lg" className="wrap-label" label={tr("Another answer")} aria-expanded={changing} onClick={() => { haptic("tap"); setChanging((x) => !x); }} />}
             <Button variant="secondary" size="lg" className="wrap-label" label={tr("None of these")} onClick={() => onAnswer(v, tr("None of these"), sayNo(s, v))} />
           </HStack>
         </VStack>
       ) : (
-        <HStack gap={2} role="group" aria-labelledby={`${says} ${asks}`} className="asked-answers">
+        <HStack gap={2} wrap="wrap" role="group" aria-labelledby={`${says} ${asks}`} className="asked-answers">
           <Button variant="primary" size="lg" label={trc("answer", "Yes")} onClick={() => onAnswer(v, trc("answer", "Yes"), sayYes(s, v), isPeak)} />
           <Button variant="secondary" size="lg" label={trc("answer", "Change")} aria-expanded={changing} onClick={() => { haptic("tap"); setChanging((x) => !x); }} />
           <Button variant="secondary" size="lg" label={trc("answer", "No")} onClick={() => onAnswer(v, trc("answer", "No"), sayNo(s, v))} />

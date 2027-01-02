@@ -36,8 +36,13 @@ export function loadPaused(): string[] {
 const watchers = new Set<() => void>();
 let turn = 0;
 const turned = () => { turn++; watchers.forEach((w) => w()); };
-/** For a card that shows whether a week is paused: another card may pause it. */
-export const watchPause = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+const elsewhere = (e: StorageEvent) => { if (e.key === PAUSE || e.key === null) turned(); };
+/** For a card that shows whether a week is paused: another card may pause it, or the app in another window. */
+export const watchPause = (w: () => void) => {
+  if (!watchers.size) window.addEventListener("storage", elsewhere);
+  watchers.add(w);
+  return () => { watchers.delete(w); if (!watchers.size) window.removeEventListener("storage", elsewhere); };
+};
 export const pauseTurn = () => turn;
 export function pauseWeek(day: string): string[] {
   const list = loadPaused();
