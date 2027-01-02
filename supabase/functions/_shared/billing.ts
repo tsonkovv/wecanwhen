@@ -486,6 +486,7 @@ export async function handleWebhookEvent(event: StripeEventLike, d: WebhookDeps)
     return { status: 200, outcome };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    console.error(`stripe event ${event.id} failed, Stripe sends it again: ${message}`);
     await d.store.finishEvent(event.id, "error", message.slice(0, 500)).catch(() => {});
     return { status: 500, outcome: "error" };
   }

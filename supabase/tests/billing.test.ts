@@ -622,14 +622,17 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const space = await newSpace(owner);
       const subId = await buyPro(owner, space);
       const ev = refundOf(fake.payInvoice(subId));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       fake.failNextInvoiceLookup = true;
       expect((await deliver(ev)).status).toBe(500);
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining(ev.id));
       expect(await isPro(space)).toBe(true);
       expect(fake.cancelled).toEqual([]);
       // found this time, but cancelling fails: if we took that for done, Stripe would go on charging
       fake.update(subId, { status: "past_due" });
       fake.failNextCancel = true;
       expect((await deliver(ev)).status).toBe(500);
+      logged.mockRestore();
       expect(await deliver(ev)).toMatchObject({ status: 200, body: { outcome: "revoked" } });
       expect(await isPro(space)).toBe(false);
       expect(fake.cancelled).toEqual([subId]);
