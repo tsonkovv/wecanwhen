@@ -2138,6 +2138,45 @@ describe("sync engine (WCW-036)", () => {
     expect(await sync.createInviteLink(S)).toMatch(/token$/);
   });
 
+  describe("who takes up a place is there under the name they gave (WCW-275)", () => {
+    const HOME = "00000000-0000-0000-0000-0000000000d1";
+    const place = () => db.rows("space_members").find((m) => m.id === JAMIE)!;
+    /** Emma's space, with a place that waits for me. Taking it up says whose it is and leaves its name, as the database does. */
+    const waitsForMe = (name: string) => {
+      const emma = "00000000-0000-0000-0000-0000000000a2";
+      db.rows("spaces").push({ id: HOME, name: "Home", kind: "couple", owner_id: emma, created_at: "2026-12-01T10:00:00Z" });
+      db.rows("space_members").push({ id: "00000000-0000-0000-0000-0000000000m3", space_id: HOME, user_id: emma, display_name: "Emma", role: "owner" }, { id: JAMIE, space_id: HOME, user_id: null, display_name: name, role: "member" });
+      db.hook = (c) => {
+        if (c.table !== "claim_invitation") return;
+        place().user_id = U;
+        return { data: HOME };
+      };
+    };
+
+    it.each(["Jamie", "Former member"])("a place called %s", async (name) => {
+      waitsForMe(name);
+      await boot(linked());
+      store.actions.setName("Robin");
+      expect(await sync.claimInvite("token")).toBe(HOME);
+      expect(place()).toMatchObject({ user_id: U, display_name: "Robin" });
+      expect(store.getState().spaces.find((x) => x.id === HOME)?.members.map((m) => m.name)).toEqual(["Robin", "Emma"]);
+      expect(outbox()).toEqual([]);
+    });
+
+    it("no empty name goes up for somebody whose name is only the first part of their address", async () => {
+      waitsForMe("Jamie");
+      db.rows("profiles")[0].display_name = "robin";
+      storage.set("wcw-data-v1", JSON.stringify(linked()));
+      store = await import("../store");
+      sync = await import("./sync");
+      await sync.onSession({ user: { id: U, email: "robin@example.com" } } as never);
+      store.actions.setName("robin"); // the app doesn't take that for a name (./displayName.ts)
+      await sync.claimInvite("token");
+      expect(store.getState().profile.name).toBe("");
+      expect([db.rows("profiles")[0].display_name, place().display_name]).toEqual(["robin", "Jamie"]);
+    });
+  });
+
   it("Undo takes a bill back that never left this device, and nothing waits any more", async () => {
     await bootWithInvites(3);
     const { ids: [petra], id } = splitWith("Dinner", "Petra");

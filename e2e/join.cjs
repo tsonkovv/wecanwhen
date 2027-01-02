@@ -22,6 +22,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
 
   let claimed = null;
+  let place = 'Mum'; // what Emma typed for the place Robin takes up: claiming it leaves its name as it is
   const calls = [];
   const copies = []; // spaces the phone itself had, uploaded when it signs in
   const rows = () => ({
@@ -30,7 +31,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     space_members: claimed ? [
       ...copies.map((x) => x.member),
       { id: '00000000-0000-4000-8000-0000000000b1', space_id: HOME, user_id: A, display_name: 'Alex', role: 'owner' },
-      { id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: 'Robin', role: 'member' },
+      { id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: place, role: 'member' },
     ] : [],
   });
   const cors = { 'access-control-allow-origin': '*' };
@@ -61,6 +62,8 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
+      // Robin's name reaches the places that are Robin's, and this one is only once it is claimed.
+      if (claimed && table === 'space_members' && r.method() === 'PATCH' && r.url().includes(`user_id=eq.${U}`)) place = JSON.parse(r.postData()).display_name;
       if (r.method() !== 'GET') return json(route, []);
       const data = rows()[table];
       if (table === 'profiles') return json(route, (r.headers()['accept'] || '').includes('vnd.pgrst.object') ? data : [data]);
@@ -93,6 +96,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   ok(await p.evaluate(() => sessionStorage.getItem('wcw-code-sent')) === null, 'and nothing of it is left once signed in');
   ok(claimed === 'tok-e2e', 'pasting the code signs in and claims the invite with no further tap');
   ok(new URL(p.url()).searchParams.get('id') === HOME, 'lands in the shared space');
+  ok(place === 'Robin', `the name typed goes to the place after the claim, so the others don’t keep reading what Emma typed (WCW-275; it says ${place})`);
   const profile = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile);
   ok(profile.name === 'Robin', 'the name typed with the email is kept');
   // T-056 step 3: the space greets the person who joined, naming who invited them.
