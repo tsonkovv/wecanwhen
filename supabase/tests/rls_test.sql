@@ -82,7 +82,12 @@ select public.claim_invitation((select tok from ids));
 select pg_temp.check('after claiming, Ben is attached to the named person and sees Home',
   (select count(*) from public.space_members where space_id = (select home from ids) and user_id = auth.uid() and display_name = 'Ben') = 1
   and (select count(*) from public.shopping_items) = 1);
-select pg_temp.fails('invite token works only once', format($q$select public.claim_invitation(%L)$q$, (select tok from ids)));
+select pg_temp.check('the same link again leads Ben back into Home', public.claim_invitation((select tok from ids)) = (select home from ids));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.fails('invite token lets only one person in', format($q$select public.claim_invitation(%L)$q$, (select tok from ids)));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.fails('member cannot promote themselves to admin',
   $q$update public.space_members set role = 'admin' where user_id = auth.uid() and role = 'member'$q$);
 select pg_temp.fails('member cannot attach another account to a person',

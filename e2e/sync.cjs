@@ -142,8 +142,8 @@ async function device(b, session, errors) {
   ok(robin.length === 1 && robin[0].user_id, 'invite claimed the existing placeholder (no duplicate person)');
   const { data: alexPersonalSeenBySam } = await sam.c.from('tasks').select('id').eq('space_id', spaces.find((s) => s.kind === 'personal').id);
   ok(alexPersonalSeenBySam.length === 0, "invitee cannot read the owner's personal space");
-  const reuse = await sam.c.rpc('claim_invitation', { p_token: new URLSearchParams(new URL(link).hash.slice(1)).get('t') });
-  ok(!!reuse.error, 'invite link is single-use');
+  const again = await sam.c.rpc('claim_invitation', { p_token: new URLSearchParams(new URL(link).hash.slice(1)).get('t') });
+  ok(!again.error && again.data === couple.id, 'the invitee’s own link leads back into the space (that it lets nobody else in: claim_again_test.sql, WCW-274)');
 
   // Each answers on their own phone, and it shows on the other's (WCW-256).
   ok((await row('answers', alex.c.from('event_responses').select('member_id').eq('event_id', plan.id))).length === 0 && (await row('votes', alex.c.from('poll_votes').select('member_id').in('option_id', [ramen.id, pizza.id]))).length === 0, 'joining: what was said for the name is gone, so Robin starts without an answer');
