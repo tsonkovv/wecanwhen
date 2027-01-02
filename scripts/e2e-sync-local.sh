@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Two-phone e2e (e2e/sync.cjs: sync + invite, e2e/costs-two.cjs: costs, WCW-217, e2e/budget-two.cjs: categories and
-# spend goals, WCW-227, e2e/drop-two.cjs: WCW-259, e2e/low-two.cjs: WCW-260, e2e/day-two.cjs: WCW-261) against a LOCAL Supabase stack (WCW-009).
+# spend goals, WCW-227, e2e/drop-two.cjs: WCW-259, e2e/low-two.cjs: WCW-260, e2e/day-two.cjs: WCW-261, e2e/both-two.cjs: both people's
+# changes stay, WCW-267) against a LOCAL Supabase stack (WCW-009).
 # Never touches the live project. Needs Docker. Applies every migration in supabase/migrations,
 # makes two fictional password users, builds the site against the local stack, serves it and
 # runs the test. Leaves the stack running for re-runs; stop it with `npx supabase stop`.
-#   bash scripts/e2e-sync-local.sh [sync] [costs-two] [budget-two] [drop-two] [low-two] [day-two]     (default: all six)
+#   bash scripts/e2e-sync-local.sh [sync] [costs-two] [budget-two] [drop-two] [low-two] [day-two] [both-two]     (default: all seven)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,7 +44,7 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 
 # Local stack and site are on localhost: keep any HTTPS proxy out of the way.
-for t in ${@:-sync costs-two budget-two drop-two low-two day-two}; do
+for t in ${@:-sync costs-two budget-two drop-two low-two day-two both-two}; do
   fresh_users
   env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
     BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \

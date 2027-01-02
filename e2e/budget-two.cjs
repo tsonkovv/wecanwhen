@@ -95,12 +95,31 @@ async function login(email) {
     await until(() => says(goals(A), /Groceries 125 \/ 90 35 over the goal/), 'back online, the new goal reaches the other one');
     await until(() => says(goals(R), /Groceries 125 \/ 90 35 over the goal/), 'and the cost comes in: both phones say the same');
 
+    // Robin adds a cost in a category made up with it, without a connection, while Alex plans more for groceries (WCW-267).
+    await R.context().setOffline(true);
+    await R.getByTestId('budget-hero').getByRole('button', { name: 'Add a cost' }).tap();
+    const fresh = R.getByRole('dialog').filter({ has: R.getByRole('textbox', { name: /^What for/ }) }).last();
+    await fresh.getByRole('textbox', { name: /^What for/ }).fill('Seeds 15');
+    await fresh.getByRole('button', { name: 'New category' }).tap();
+    await fresh.getByRole('textbox', { name: 'New category' }).fill('Garden');
+    await fresh.locator('button[type="submit"]').tap();
+    await until(() => says(lines(R), /Garden 15/), 'without a connection a cost gets its new category on this phone');
+    await A.getByRole('button', { name: 'Edit budget' }).tap();
+    await A.getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Change the budget' }).tap();
+    const more = A.getByRole('dialog', { name: 'Monthly budget' });
+    await more.getByRole('textbox', { name: /Amount/ }).nth(2).fill('450');
+    await more.getByRole('button', { name: 'Save budget' }).tap();
+    await until(async () => { const [x] = await inAccount('space_budgets', 'monthly_minor'); return x.monthly_minor === 165000 || JSON.stringify(x); }, 'the other one plans more for groceries meanwhile');
+    await R.context().setOffline(false);
+    for (const p of [A, R]) await until(() => says(lines(p), /Groceries 125 \/ 450.*Garden 15/), 'back online, both phones have the new amount and the new category');
+    await until(async () => { const [x] = await inAccount('space_budgets', 'monthly_minor, categories'); return (x.monthly_minor === 165000 && x.categories.map((c) => c.name).includes('Garden') && x.categories.find((c) => c.preset === 'groceries').plannedMinor === 45000) || JSON.stringify(x); }, 'and so does the account');
+
     // Removing it is for both too.
     await goals(R).getByRole('button', { name: /^Groceries:/ }).tap();
     await R.getByRole('dialog', { name: 'Groceries' }).getByRole('button', { name: 'Remove goal' }).tap();
     await until(async () => (await goals(A).getByRole('button', { name: 'Add a spend goal' }).count()) === 1, 'a goal removed on one phone leaves the other');
     const [row] = await inAccount('space_budgets', 'goals, monthly_minor');
-    ok(row.goals.length === 0 && row.monthly_minor === 160000, 'and the budget stays');
+    ok(row.goals.length === 0 && row.monthly_minor === 165000, 'and the budget stays');
     ok(!errors.length, `no page errors ${errors.join(' | ')}`);
     console.log('BUDGET ON TWO PHONES PASSED');
   } catch (e) {
