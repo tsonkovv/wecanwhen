@@ -215,6 +215,8 @@ console.log("\n▶ Low-battery day stays hidden in a normal build");
 failed += (await run("e2e/low-battery.cjs", [], { LOW_OFF: "1" })) ? 1 : 0;
 console.log("\n▶ Today together stays hidden in a normal build");
 failed += (await run("e2e/day-together.cjs", [], { DAY_OFF: "1" })) ? 1 : 0;
+console.log("\n▶ The picture of a week stays hidden in a normal build");
+failed += (await run("e2e/week-picture.cjs", [], { WEEK_OFF: "1" })) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : `\n✓ e2e suites passed (${ran}${parts > 1 ? `, part ${part} of ${parts}` : ""})`);
 process.exit(failed ? 1 : 0);

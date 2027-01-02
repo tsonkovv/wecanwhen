@@ -36,7 +36,7 @@ fresh_users() {
 }
 
 # Pro shows as on (display only: the server still checks what a space may do), as the budget is part of it.
-NEXT_PUBLIC_DROP_IT_IN=beta NEXT_PUBLIC_LOW_BATTERY=beta NEXT_PUBLIC_TOGETHER_SCORE=beta NEXT_PUBLIC_PRO_PREVIEW=1 NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
+NEXT_PUBLIC_DROP_IT_IN=beta NEXT_PUBLIC_LOW_BATTERY=beta NEXT_PUBLIC_TOGETHER_SCORE=beta NEXT_PUBLIC_WEEK_PICTURE=beta NEXT_PUBLIC_PRO_PREVIEW=1 NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
 node scripts/serve-static.mjs out 3100 >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT

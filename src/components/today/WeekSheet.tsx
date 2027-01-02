@@ -16,8 +16,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { metaLine } from "@/components/ui/MetaLine";
 import { RollingNumber } from "@/components/ui/RollingNumber";
-import { BottomSheet } from "@/components/ui/Sheet";
-import { fmtDayShort, parseISODate } from "@/lib/dates";
+import { BottomSheet, LEAVING_MS } from "@/components/ui/Sheet";
+import { fmtDayShort, parseISODate, startOfWeek } from "@/lib/dates";
 import type { KeptAnswer } from "@/lib/domain/kept";
 import { answerLine } from "@/lib/domain/planAnswers";
 import { PLAN_POINTS, SHOP_CAP, TICK_POINTS } from "@/lib/domain/score";
@@ -26,7 +26,10 @@ import { pauseWeek, resumeWeek } from "@/lib/kept";
 import { answerPlan, takeBackPlan } from "@/lib/planAnswer";
 import { haptic, setPrefs, showsScore, usePrefs } from "@/lib/prefs";
 import { ME, memberName, type CalEvent, type State } from "@/lib/store";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
+import { openWeekPicture } from "@/lib/shareCards";
 import { countStep } from "@/lib/togetherCount";
+import { pictureSpaces } from "@/lib/weekPicture";
 import { weekPlans, type Week } from "@/lib/weekTogether";
 import { emptyWeek, pausedWords, pointWords, runWords, ScoreDays } from "./ScoreStrip";
 import { EightWeeks, runLine } from "./Streak";
@@ -72,6 +75,8 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
   const prefs = usePrefs();
   const { score, last, run, isPaused, isLastOpen } = week;
   const plans = weekPlans(s, joined, now);
+  // This page is gone once the picture's sheet closes, and its button with it: the keyboard carries on at the row that opened it.
+  const onBack = () => { setTimeout(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>(".score")?.focus({ preventScroll: true }); }, LEAVING_MS); };
   const marks = score.days.filter((d) => d.points > 0).map((d) => `${fmtDayShort(parseISODate(d.day).getTime())}: ${trn(d.points, "{n} point", "{n} points")}`);
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={tr("Your week together")} padding={4}>
@@ -94,6 +99,7 @@ export function WeekSheet({ s, week, joined, now, today, isOpen, onOpenChange, o
           <Text type="supporting" color="secondary" textWrap="pretty">
             {isPaused ? tr("Only for you: what you all tick off still counts for the others.") : last > 0 ? trn(last, "Last week: {n} point", "Last week: {n} points") : tr("Every Monday starts a new week.")}
           </Text>
+          {WEEK_PICTURE && pictureSpaces(s).length > 0 && <HStack><Button variant="secondary" label={tr("Share your week")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); onOpenChange(false); openWeekPicture({ week: startOfWeek(today) }, onBack); }} /></HStack>}
         </VStack>
         <VStack gap={2}>
           <Heading level={3}>{tr("How it counts")}</Heading>

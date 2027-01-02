@@ -11,7 +11,7 @@ import { backdrop, cardFile, DOT_OF, ellipsize, face, PALETTE, seeded, signature
 import { atLocal, fmtDayShort, todayISO } from "./dates";
 import type { Bill } from "./domain/bill";
 import { tr } from "./i18n";
-import { fontOf, wrap } from "./togetherCard";
+import { cardFonts, fontOf, wrap } from "./togetherCard";
 
 export interface BillCardInput { bill: Bill; space: string; people: BillPeople; dark: boolean; initialsOnly: boolean }
 
@@ -38,9 +38,7 @@ export async function drawBillCard(p: BillCardInput): Promise<HTMLCanvasElement>
   const pal = p.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`), document.fonts.load(`700 36px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 96px ${display}`, `600 36px ${ui}`, `700 36px ${ui}`]);
   const rnd = seeded(bill.title + bill.rows.map((r) => r.from + r.amountMinor).join("|"));
   // Everyone in the colour they have in the app.
   const ids = [...new Set([...(bill.paidBy ? [bill.paidBy] : []), ...bill.rows.flatMap((r) => [r.to, r.from])])];

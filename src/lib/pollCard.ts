@@ -16,7 +16,7 @@ import { formatLocale, tr } from "./i18n";
 import type { PollResult } from "./domain/pollResult";
 import { drawPlanPage } from "./planCard";
 import { pickedLine, verdictLine, type CardPerson } from "./pollCardText";
-import { fontOf, wrap } from "./togetherCard";
+import { cardFonts, fontOf, wrap } from "./togetherCard";
 
 export interface PollCardPerson extends CardPerson { avatar?: string }
 
@@ -56,9 +56,7 @@ async function drawBallot(p: PollCardInput, bare = false): Promise<HTMLCanvasEle
   const r = p.result;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`), document.fonts.load(`700 36px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 96px ${display}`, `600 36px ${ui}`, `700 36px ${ui}`]);
   const rnd = seeded(r.question + r.winner.id);
   const picked = r.pickedBy.slice(0, 6);
   const faces = await Promise.all(picked.map((id, i) => face(p.people[id], i)));
@@ -256,9 +254,7 @@ export async function drawAskCard(p: AskCardInput): Promise<HTMLCanvasElement> {
   const pal = p.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 96px ${display}`, `600 36px ${ui}`]);
   const rnd = seeded(p.question + p.options.join("|"));
   const cardX = 72, cardW = W - 144, pad = 64;
   const left = cardX + pad, inner = cardW - pad * 2;
@@ -357,9 +353,7 @@ export async function drawRecapCard(p: RecapCardInput): Promise<HTMLCanvasElemen
   const pal = p.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 96px ${display}`, `600 36px ${ui}`]);
   const rnd = seeded(p.title + p.rows.map((r) => r.big).join("|"));
   const cardX = 72, cardW = W - 144, pad = 64;
   const left = cardX + pad, inner = cardW - pad * 2;

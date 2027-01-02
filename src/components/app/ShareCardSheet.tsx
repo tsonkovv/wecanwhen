@@ -2,14 +2,15 @@
 /**
  * The sheet a picture card is shared from (WCW-146, WCW-228, WCW-256): the card as it will look, drawn on
  * this phone; Light or Dark, names or only initials, then the share sheet (or a download on a
- * computer). Nothing is uploaded. A decided poll, a split bill and a plan use it.
+ * computer). Nothing is uploaded. A decided poll, a split bill, a plan and a week use it.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
 import { FitSegmented } from "@/components/ui/FitSegmented";
 import { glyph } from "@/components/ui/glyph";
 import { BottomSheet } from "@/components/ui/Sheet";
@@ -39,7 +40,27 @@ export interface ShareCard {
   hasStory?: boolean;
   /** Nobody's name is on it, so there is nothing to turn into initials. */
   isNameless?: boolean;
+  /** Under the title: whose it is. */
+  about?: string;
+  /** Between the title and the picture: which one it is of. */
+  top?: ReactNode;
+  /** The link beside it in the chat. With one, Share stands right under the picture, and the picture and the link can be taken one by one. */
+  link?: string;
+  /** What its button says, where "the link" could be taken for one to the picture or into the space. */
+  linkLabel?: string;
+  /** What can be on it, first among the looks. */
+  options?: ReactNode;
+  /** There is nothing to draw: this stands in its place, with no Share. */
+  empty?: ReactNode;
+  /** It left this phone. */
+  onSent?: () => void;
 }
+
+const copied = async (text: string) => {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+};
+/** A browser that can't hand a picture to another app keeps it instead, and says so on the button. */
+const canHandOver = () => !!navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] });
 
 export function ShareCardSheet({ isOpen, onClose, ...card }: ShareCard & { isOpen: boolean; onClose: () => void }) {
   // The message it was opened from ("Dinner, €25": Share) goes once the sheet is there, not before:
@@ -52,7 +73,7 @@ export function ShareCardSheet({ isOpen, onClose, ...card }: ShareCard & { isOpe
   );
 }
 
-function Card({ title, draw, alt, text, note, hasStory, isNameless, onClose }: ShareCard & { onClose: () => void }) {
+function Card({ title, draw, alt, text, note, hasStory, isNameless, about, top, link, linkLabel, options, empty, onSent, onClose }: ShareCard & { onClose: () => void }) {
   const { tr } = useI18n();
   const showToast = useToast();
   const [dark, setDark] = useState(appIsDark);
@@ -61,6 +82,7 @@ function Card({ title, draw, alt, text, note, hasStory, isNameless, onClose }: S
   const [shown, setShown] = useState<{ look: string; draw: ShareCard["draw"]; url: string; file: File; alt: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [canShare] = useState(canHandOver);
   const look = `${dark}|${initialsOnly}|${shape}`;
 
   useEffect(() => {
@@ -77,29 +99,60 @@ function Card({ title, draw, alt, text, note, hasStory, isNameless, onClose }: S
 
   // While the next one is drawn the last one stays, so the sheet keeps its height; it can't be sent then.
   const isReady = shown?.look === look && shown.draw === draw && !failed;
-  const share = async () => {
+  const send = async (isKept = false) => {
     if (!isReady) return;
     haptic("tap");
     setBusy(true);
     try {
-      const { shareOrSave } = await import("@/lib/togetherCard");
-      const how = await shareOrSave(shown.file, text);
-      if (how === "saved") showToast({ body: tr("Picture saved. Drop it in the group chat.") });
-      if (how !== "cancelled") onClose();
+      // A computer keeps the picture; the link goes on the clipboard, to paste beside it.
+      const isCopied = !!link && !canShare && (await copied(text));
+      const { savePicture, shareOrSave } = await import("@/lib/togetherCard");
+      const how = isKept ? await savePicture(shown.file) : await shareOrSave(shown.file, text);
+      if (how === "saved") showToast({ body: isCopied ? tr("Picture saved and link copied. Drop both in the group chat.") : tr("Picture saved. Drop it in the group chat.") });
+      if (how !== "cancelled") { onSent?.(); onClose(); }
     } catch {
       showToast({ body: tr("Couldn’t make the picture on this device.") });
     } finally {
       setBusy(false);
     }
   };
+  const copy = async () => {
+    haptic("tap");
+    showToast({ body: (await copied(link!)) ? tr("Link copied") : link! });
+  };
+
+  const shareButton = (
+    <Button
+      variant="primary"
+      width="100%"
+      label={link && !canShare ? tr("Save the picture") : tr("Share")}
+      icon={<Icon icon={glyph(link && !canShare ? "download" : "share")} />}
+      isLoading={busy}
+      isDisabled={!isReady}
+      onClick={() => void send()}
+    />
+  );
+  const head = <SheetHead title={title} onClose={onClose}>{about && <Text color="secondary">{about}</Text>}</SheetHead>;
+  if (empty) return <VStack gap={3}>{head}{top}{empty}</VStack>;
   return (
     <VStack gap={3}>
-      <SheetHead title={title} onClose={onClose} />
+      {head}
+      {top}
       <div className="poll-card-preview" aria-busy={!isReady && !failed}>
         {failed ? <Text type="supporting" color="secondary">{tr("Couldn’t make the picture on this device.")}</Text>
           // eslint-disable-next-line @next/next/no-img-element -- a blob drawn on this device, not a remote image
           : shown && <img src={shown.url} alt={shown.alt} />}
       </div>
+      {link && (
+        <>
+          {shareButton}
+          <HStack gap={2} wrap="wrap">
+            {canShare && <Button variant="secondary" label={tr("Save the picture")} icon={<Icon icon={glyph("download")} />} isDisabled={!isReady || busy} onClick={() => void send(true)} />}
+            <Button variant="secondary" label={linkLabel ?? tr("Copy link")} icon={<Icon icon={glyph("link")} />} onClick={() => void copy()} />
+          </HStack>
+        </>
+      )}
+      {options}
       <FitSegmented
         label={tr("Card colours")}
         value={dark ? "dark" : "light"}
@@ -115,7 +168,7 @@ function Card({ title, draw, alt, text, note, hasStory, isNameless, onClose }: S
         />
       )}
       {!isNameless && <Switch label={tr("Show initials instead of names")} value={initialsOnly} onChange={setInitials} />}
-      <Button variant="primary" width="100%" label={tr("Share")} icon={<Icon icon={glyph("share")} />} isLoading={busy} isDisabled={!isReady} onClick={() => void share()} />
+      {!link && shareButton}
       <Text type="supporting" color="secondary">{note}</Text>
     </VStack>
   );
