@@ -69,6 +69,8 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
   const running = startOfWeek(today, first), coming = addDays(running, 7);
   // Opened with no week in mind, on a Sunday evening: this one has nothing left to look forward to, the next one has.
   const [start, setStart] = useState(() => week ?? (!isAhead(of(running)) && isAhead(of(coming)) ? coming : running));
+  // What is added from here begins on a day that is left: this week's Monday may be last month's.
+  const from = start < today ? today : start;
   const [written, setWritten] = useState<string[]>([]);
   // Drawn again only when something on it changed, not with every change in the app.
   const now = JSON.stringify(of(start));
@@ -142,8 +144,8 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
           {/* My own days are in already: then it is the others' turn, and only a plan is mine to add. */}
           <Text color="secondary" textWrap="pretty">{(isMine && silent) || tr("Nothing here yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.")}</Text>
           <HStack gap={2} wrap="wrap">
-            {!(isMine && silent) && <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${start}`} onClick={() => leave()} />}
-            <Button variant={isMine && silent ? "primary" : "secondary"} label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: start < today ? today : start }))} />
+            {!(isMine && silent) && <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${from}`} onClick={() => leave()} />}
+            <Button variant={isMine && silent ? "primary" : "secondary"} label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: from }))} />
           </HStack>
         </VStack>
       )}

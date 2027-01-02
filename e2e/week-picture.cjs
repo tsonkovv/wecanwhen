@@ -432,6 +432,11 @@ async function news(b) {
     await card.getByRole('button').last().click();
     await card.waitFor({ state: 'detached' });
     if (lang === 'en') {
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.activeSpaceId = s.spaces.find((q) => q.kind === 'personal').id; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'with only the personal space on screen, where the button isn’t, it is not named');
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.filter((q) => q.kind === 'personal'); s.activeSpaceId = null; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
       await update();
       await p.waitForSelector('main .today-widget');

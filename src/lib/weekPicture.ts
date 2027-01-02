@@ -115,7 +115,8 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   const isOff = (e: CalEvent) => log[e.id]?.a === "moved" || log[e.id]?.a === "missed";
   const saysNo = (e: CalEvent) => ids.filter((id) => e.rsvp?.[id] === "no").length;
   // A plan of the space, whoever looks: at least two of us come.
-  const ours = s.events.filter((e) => e.spaceId === sp.id && e.end > from && isoFromMs(e.start) < next && ids.length - saysNo(e) >= 2 && !isOff(e));
+  // It stands on the day it begins, also before that day's paper does: a taxi at 3:30 on Monday is Monday's.
+  const ours = s.events.filter((e) => e.spaceId === sp.id && (e.end > from || isoFromMs(e.start) >= days[0]) && isoFromMs(e.start) < next && ids.length - saysNo(e) >= 2 && !isOff(e));
   const plans = [...ours].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)).map((e) => {
     const col = Math.max(0, days.indexOf(isoFromMs(e.start)));
     return { id: e.id, title: e.title, col, last: Math.max(col, days.filter((day) => atLocal(day, "06:00") < e.end).length - 1), isOver: e.end <= now };
@@ -143,10 +144,11 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   const withHours = (h: number) => awake.flatMap((ms, col) => (ms >= h * HOUR ? [col] : []));
   const freeDays = withHours(2).length ? withHours(2) : withHours(1);
 
-  // Hours that are all one person's say whose they are. My own I may send around, somebody else's I may not.
-  const speaks = ids.filter((id) => said.some((a) => a.memberId === id) || taskBusy(known, sp.id, id).some((x) => x.start < to && x.end > from));
-  const isTheirs = speaks.length === 1 && speaks[0] !== ME;
-  const busy = isTheirs ? [] : columns(days, [...said.filter((a) => a.status === "busy" && !isLinkNight(a)), ...ids.flatMap((id) => taskBusy(known, sp.id, id))]);
+  // Hours that are all one person's say whose they are. My own I may send around, somebody else's I may not. Saying when I'm free makes them no less theirs.
+  const marked = said.filter((a) => a.status === "busy" && !isLinkNight(a)), tasks = ids.map((id) => ({ id, times: taskBusy(known, sp.id, id) }));
+  const owners = ids.filter((id) => marked.some((a) => a.memberId === id) || tasks.some((t) => t.id === id && t.times.some((x) => x.start < to && x.end > from)));
+  const isTheirs = owners.length === 1 && owners[0] !== ME;
+  const busy = isTheirs ? [] : columns(days, [...marked, ...tasks.flatMap((t) => t.times)]);
   const near = isTheirs ? [] : s.availability.filter((a) => a.spaceId === sp.id && a.start > from - AROUND * DAY_MS && a.start < to + AROUND * DAY_MS);
   const all = ids.flatMap((id) => shiftsOf(near.filter((a) => a.memberId === id), days));
   const shifts = WORDS.map((kind) => ({ kind, count: new Set(all.flatMap((x) => (x.kind === kind ? [x.day] : []))).size })).filter((x) => x.count);

@@ -88,9 +88,11 @@ for (const zone of ["Europe/Prague", "America/New_York", "Asia/Kolkata"]) {
     inZone("a plan of ours takes its time, and so does a to-do somebody has to be at", () => {
       const availability = both(day(2), "16:00", "22:00");
       expect(of({ availability, events: [plan("Dinner", day(2), "18:00", "20:00")] }).free.map(at)).toEqual(["2 16-18", "2 20-22"]);
-      const p = of({ availability, tasks: [{ id: "t", spaceId: HOME, title: "Dentist", due: day(2), time: "17:00", mins: 60, assignee: "ana", done: false, createdAt: 0 }] });
-      expect(p.free.map(at)).toEqual(["2 16-17", "2 18-22"]);
-      expect(p.busy.map(at)).toEqual(["2 17-18"]);
+      const dentist = (assignee: string) => of({ availability, tasks: [{ id: "t", spaceId: HOME, title: "Dentist", due: day(2), time: "17:00", mins: 60, assignee, done: false, createdAt: 0 }] });
+      for (const who of [ME, "ana"]) expect(dentist(who).free.map(at)).toEqual(["2 16-17", "2 18-22"]);
+      expect(dentist(ME).busy.map(at)).toEqual(["2 17-18"]);
+      // Free time of both of us doesn't make her hour mine to send around.
+      expect(dentist("ana").busy).toEqual([]);
     });
   });
 }
@@ -264,6 +266,15 @@ describe("two phones", () => {
   });
 });
 
+describe("a plan before the day begins on the paper", () => {
+  it("early on Monday stands on that Monday, and a night that began on Sunday stays in Sunday's week", () => {
+    const early = plan("Flight", day(0), "03:30", "05:30"), late = plan("Party", day(-1), "22:00", "02:00");
+    expect(of({ events: [early] })).toMatchObject({ isEmpty: false, plans: [{ title: "Flight", col: 0, last: 0 }] });
+    expect(of({ events: [late] }).plans).toEqual([]);
+    expect(of({ events: [early] }, { week: day(-7) }).plans).toEqual([]);
+  });
+});
+
 describe("who counts", () => {
   it("somebody who deleted their account is nowhere on it", () => {
     const left: Space = { ...couple, members: [...couple.members, { id: "gone", name: "Former member" }] };
@@ -278,7 +289,9 @@ describe("who counts", () => {
     expect(of({ availability: rota("ana") })).toMatchObject({ busy: [], shifts: [], isEmpty: true, silent: [ME] });
     expect(of({ availability: rota("ana"), events })).toMatchObject({ busy: [], shifts: [], isEmpty: false });
     expect(of({ availability: rota(ME) })).toMatchObject({ shifts: [{ kind: "night", count: 3 }], isEmpty: false });
-    expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "free")] }).shifts).toEqual([{ kind: "night", count: 3 }]);
+    // When I'm free says nothing of my hours: what is busy would still be all hers.
+    expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "free")] })).toMatchObject({ busy: [], shifts: [] });
+    expect(of({ availability: [...rota("ana"), said(ME, day(5), "10:00", "12:00", "busy")] }).shifts).toEqual([{ kind: "night", count: 3 }]);
   });
   it("somebody without a word on the week is told to me, not on the picture", () => {
     expect(of({ availability: [said(ME, day(2), "18:00", "22:00", "free"), said("ana", day(9), "18:00", "22:00", "free")] }).silent).toEqual(["ana"]);
