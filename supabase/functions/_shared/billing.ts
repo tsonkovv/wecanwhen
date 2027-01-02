@@ -11,7 +11,10 @@
  *  - Pro is granted only from verified webhooks, and every webhook re-reads the
  *    subscription from the Stripe API, so duplicate, late or out-of-order events
  *    converge on Stripe's current state.
- *  - A full refund ends Pro immediately and stops future renewals.
+ *  - A full refund ends Pro immediately and stops future renewals, only for
+ *    what that payment paid for: one customer can pay for several spaces.
+ *    It changes nothing while another payment covers the same day: a charge
+ *    taken twice is given back in full (/terms#refunds, WCW-273).
  */
 
 /* ------------------------------------------------------------------ catalogue */
@@ -111,22 +114,41 @@ export interface StripeSubscriptionLike {
   customer: string | { id: string };
   status: string;
   cancel_at_period_end: boolean;
+  /** The date it ends on. Under flexible billing, Stripe's default for new subscriptions, a cancel in the portal sets only this. */
+  cancel_at: number | null;
   ended_at: number | null;
   trial_end: number | null;
   created: number;
   metadata: Record<string, string>;
+  /** What the customer reads next to it in Stripe's portal. */
+  description?: string | null;
   items: { data: Array<{ current_period_end: number; price: StripePriceLike }> };
 }
-/** A Checkout Session in payment mode (lifetime), with its line items expanded. */
+/** A Checkout Session; the line items only when they were asked for. */
 export interface StripeCheckoutSessionLike {
   id: string;
   mode: string;
+  /** open, complete or expired */
+  status: string | null;
+  /** The space it pays for. A gift has no space yet and carries its buyer. */
+  client_reference_id: string | null;
   payment_status: string;
   customer: string | { id: string } | null;
-  payment_intent: string | { id: string } | null;
+  /** Read by its id, a session comes with its payment: the latest charge says whether all of it was given back. */
+  payment_intent: string | { id: string; latest_charge?: string | { refunded: boolean } | null } | null;
   created: number;
   metadata: Record<string, string> | null;
   line_items?: { data: Array<{ price: StripePriceLike | null }> } | null;
+}
+/** What an invoice pays for. Only its lines say which time: its own period_start and period_end are another window (Stripe's docs). */
+export interface StripeInvoiceLike {
+  lines: { data: Array<{ amount: number; period: { start: number; end: number } }> };
+}
+/** A payment on an invoice, with its charge expanded. Every Checkout payment has a payment intent; one made outside Stripe has none. */
+export interface StripeInvoicePaymentLike {
+  amount_paid: number | null;
+  status_transitions: { paid_at: number | null };
+  payment: { payment_intent?: { id: string; latest_charge: { refunded: boolean } | null } };
 }
 export interface StripeEventLike {
   id: string;
@@ -142,7 +164,8 @@ export interface BillingStore {
   beginEvent(id: string, type: string, createdIso: string): Promise<"process" | "duplicate">;
   finishEvent(id: string, outcome: string, error?: string): Promise<void>;
   applySubscription(snapshot: SubscriptionSnapshot): Promise<string>;
-  revokeForRefund(customerId: string, chargeCreatedIso: string, reason: string): Promise<string | null>;
+  /** Returns the subscription's id, or null if we don't know it (then nothing changed). */
+  revokeSubscriptionForRefund(subscriptionId: string, reason: string): Promise<string | null>;
   applyLifetime(pass: LifetimeSnapshot): Promise<string>;
   /** Returns the pass's session id, or null if that payment was not a lifetime pass. */
   revokeLifetimeForRefund(paymentIntentId: string, reason: string): Promise<string | null>;
@@ -175,6 +198,8 @@ export interface CheckoutSessionParams {
   successUrl: string;
   cancelUrl: string;
   expiresAt: number;
+  /** Subscriptions only: what the customer reads in Stripe's portal. Never the space's name or kind. */
+  description?: string;
   /** "elements": an in-page Payment Element session (WCW-130); Stripe returns a client secret, not a URL. */
   ui?: CheckoutUi;
   /** Elements only: where Stripe sends the buyer after paying or after a redirect-based method. */
@@ -204,11 +229,23 @@ export interface GiftCheckoutParams {
 
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
+  /** The customer's subscriptions that haven't ended. */
+  subscriptionsOf(customerId: string): Promise<StripeSubscriptionLike[]>;
+  /** Every subscription bought for a space, whoever pays. Stripe's search can run a minute behind. */
+  subscriptionsForSpace(spaceId: string): Promise<StripeSubscriptionLike[]>;
   cancelSubscriptionNow(id: string): Promise<void>;
+  /** The invoices a payment paid. Stripe's charges and payments don't name their invoice any more (API 2025-03-31). */
+  invoicesPaidBy(paymentIntentId: string): Promise<Record<string, unknown>[]>;
+  /** The payments on this subscription's paid invoices, only of the invoices `wanted` picks, each with its charge. */
+  paymentsOf(subscriptionId: string, wanted: (invoice: StripeInvoiceLike) => boolean): Promise<StripeInvoicePaymentLike[]>;
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
+  /** The customer's newest Checkout Sessions, each in the state it is in now. */
+  checkoutSessionsOf(customerId: string): Promise<StripeCheckoutSessionLike[]>;
+  /** Closes an open one: nobody can pay it any more. */
+  expireCheckoutSession(id: string): Promise<void>;
   priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey | GiftLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
-  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url?: string; clientSecret?: string }>;
+  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ id: string; url?: string; clientSecret?: string }>;
   /** flow "payment_method_update" opens Stripe's card page directly (WCW-D117 Update card). */
   createPortalSession(customerId: string, returnUrl: string, flow?: PortalFlow): Promise<{ url: string }>;
   createGiftCheckoutSession(p: GiftCheckoutParams, idempotencyKey: string): Promise<{ url: string }>;
@@ -272,6 +309,8 @@ export function snapshotFromSubscription(sub: StripeSubscriptionLike, syncedAt: 
   const item = sub.items.data[0];
   const key = item.price.lookup_key;
   if (!isProLookupKey(key) || !item.price.recurring || item.price.unit_amount == null) return null;
+  // Ends within the period that is paid for. A later date still renews first.
+  const endsAt = sub.cancel_at != null && sub.cancel_at <= item.current_period_end ? sub.cancel_at : null;
   return {
     id: sub.id,
     customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
@@ -282,8 +321,8 @@ export function snapshotFromSubscription(sub: StripeSubscriptionLike, syncedAt: 
     currency: item.price.currency.toUpperCase(),
     unit_amount_minor: item.price.unit_amount,
     status: sub.status,
-    cancel_at_period_end: sub.cancel_at_period_end,
-    current_period_end: iso(item.current_period_end),
+    cancel_at_period_end: sub.cancel_at_period_end || endsAt !== null,
+    current_period_end: iso(endsAt ?? item.current_period_end),
     trial_end: iso(sub.trial_end),
     ended_at: iso(sub.ended_at),
     created_at: iso(sub.created)!,
@@ -300,12 +339,32 @@ export interface WebhookDeps {
   now?: () => Date;
 }
 
-async function reconcile(subId: string, d: WebhookDeps): Promise<string> {
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** A subscription the customer still has: it hasn't ended, and its first payment went through. */
+const isRunning = (s: StripeSubscriptionLike) => !["canceled", "incomplete_expired", "incomplete"].includes(s.status);
+
+/**
+ * Two people can still pay for one space at the same time: a checkout only closes
+ * the same payer's other ones. Nothing is refunded by itself, a person does that (WCW-272).
+ */
+async function logSecondPlan(spaceId: string, newId: string, d: WebhookDeps): Promise<void> {
+  try {
+    const others = (await d.stripe.subscriptionsForSpace(spaceId)).filter((s) => s.id !== newId && isRunning(s));
+    if (others.length) console.error(`space ${spaceId} is paid for twice: ${newId} started while ${others.map((s) => s.id).join(", ")} runs. Refund and cancel one of them in Stripe.`);
+  } catch (e) {
+    console.error(`space ${spaceId}: could not check whether ${newId} is its second plan: ${messageOf(e)}`);
+  }
+}
+
+async function reconcile(subId: string, d: WebhookDeps, justBought = false): Promise<string> {
   const syncedAt = (d.now ?? (() => new Date()))(); // taken BEFORE the read: older reads lose
   const sub = await d.stripe.retrieveSubscription(subId);
   const snap = snapshotFromSubscription(sub, syncedAt);
   if (!snap) return "ignored:not_pro_price";
-  return d.store.applySubscription(snap);
+  const outcome = await d.store.applySubscription(snap);
+  if (justBought && outcome === "applied" && snap.space_id && isRunning(sub)) await logSecondPlan(snap.space_id, sub.id, d);
+  return outcome;
 }
 
 /* ------------------------------------------------------------------ lifetime (one-time) */
@@ -387,9 +446,16 @@ export function snapshotFromGiftSession(s: StripeCheckoutSessionLike): GiftSnaps
   };
 }
 
+function refundedInFull(s: StripeCheckoutSessionLike): boolean {
+  const charge = typeof s.payment_intent === "object" ? s.payment_intent?.latest_charge : null;
+  return typeof charge === "object" && charge?.refunded === true;
+}
+
 async function reconcileLifetime(sessionId: string, d: WebhookDeps): Promise<string> {
   const session = await d.stripe.retrieveCheckoutSession(sessionId);
   if (session.mode === "payment" && session.payment_status !== "paid") return "ignored:unpaid";
+  // The refund came first and found nothing to end: stored now, Pro would stay on for good (WCW-272).
+  if (refundedInFull(session)) return "ignored:refunded";
   // A gift is told apart by what Stripe holds, never by the event body.
   if (session.metadata?.wcw_gift) {
     const gift = snapshotFromGiftSession(session);
@@ -407,6 +473,25 @@ function subscriptionIdOfInvoice(inv: Record<string, unknown>): string | null {
   return s == null ? null : typeof s === "string" ? s : s.id;
 }
 
+/** The subscription whose invoice this payment paid. null when there is none, or more than one: then it is not ours to guess. */
+async function subscriptionPaidBy(paymentIntentId: string, d: WebhookDeps): Promise<string | null> {
+  const ids = new Set((await d.stripe.invoicesPaidBy(paymentIntentId)).map(subscriptionIdOfInvoice).filter((id) => id !== null));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
+/**
+ * Does another payment of this subscription, one that isn't refunded, cover the moment of this refund (`at`)?
+ * Only what was paid by then counts: a retry must not decide otherwise once Pro has ended here, or Stripe goes on charging for nothing.
+ */
+async function coveredByAnother(subId: string, refundedPi: string, at: number, d: WebhookDeps): Promise<boolean> {
+  const payments = await d.stripe.paymentsOf(subId, (invoice) =>
+    invoice.lines.data.some((l) => l.amount > 0 && l.period.start <= at && at <= l.period.end));
+  return payments.some((p) => {
+    const pi = p.payment.payment_intent;
+    return !!p.amount_paid && (p.status_transitions.paid_at ?? 0) <= at && !!pi && pi.id !== refundedPi && pi.latest_charge?.refunded === false;
+  });
+}
+
 /** Process one verified event. Returns the outcome stored with the event. Throws → caller answers 500 → Stripe retries. */
 export async function processEvent(event: StripeEventLike, d: WebhookDeps): Promise<string> {
   const obj = event.data.object;
@@ -416,7 +501,7 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       if (obj.mode === "payment") return reconcileLifetime(obj.id as string, d);
       if (obj.mode !== "subscription" || !obj.subscription) return "ignored:not_subscription";
       const id = typeof obj.subscription === "string" ? obj.subscription : (obj.subscription as { id: string }).id;
-      return reconcile(id, d);
+      return reconcile(id, d, true);
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
@@ -433,21 +518,30 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
     }
     case "charge.refunded": {
       // Only a FULL refund ends Pro. Partial refunds (goodwill) change nothing.
-      if (obj.refunded !== true || !obj.customer) return "ignored:partial_refund";
-      const customer = typeof obj.customer === "string" ? obj.customer : (obj.customer as { id: string }).id;
-      // A lifetime pass is matched by its payment; a subscription by customer and date.
+      if (obj.refunded !== true) return "ignored:partial_refund";
+      // Matched by the payment itself, never by customer and date (WCW-265).
       const pi = idOf(obj.payment_intent as string | { id: string } | null | undefined);
-      if (pi && (await d.store.revokeLifetimeForRefund(pi, `refund:${obj.id as string}`))) return "revoked:lifetime";
-      if (pi && (await d.store.revokeGiftForRefund(pi, `refund:${obj.id as string}`))) return "revoked:gift";
-      const subId = await d.store.revokeForRefund(customer, iso(obj.created as number)!, `refund:${obj.id as string}`);
-      if (!subId) return "ignored:no_subscription";
+      const reason = `refund:${obj.id as string}`;
+      if (pi && (await d.store.revokeLifetimeForRefund(pi, reason))) return "revoked:lifetime";
+      if (pi && (await d.store.revokeGiftForRefund(pi, reason))) return "revoked:gift";
+      const subId = pi && (await subscriptionPaidBy(pi, d));
+      // The refund can arrive before the purchase: store the subscription first, or the late purchase turns Pro on again.
+      if (subId) await reconcile(subId, d);
+      // A charge taken twice, or an older month: today is still paid for, so Pro and the subscription stay.
+      if (pi && subId && (await coveredByAnother(subId, pi, event.created, d))) return "ignored:period_still_paid";
+      // No match: nothing changes, and a person looks at it (engineering/BILLING.md, Operations).
+      if (!subId || !(await d.store.revokeSubscriptionForRefund(subId, reason))) return "rejected:refund_unmatched";
       const sub = await d.stripe.retrieveSubscription(subId);
       if (!["canceled", "incomplete_expired"].includes(sub.status)) await d.stripe.cancelSubscriptionNow(subId);
       await reconcile(subId, d);
       return "revoked";
     }
-    case "charge.dispute.created": {
-      // A chargeback (WCW-D117, issue 353): the card issuer has taken the money
+    case "charge.dispute.created":
+    case "charge.dispute.funds_withdrawn": {
+      // Some banks only ask a question first (an inquiry): no money has moved, so
+      // nothing ends. If it becomes a chargeback after all, the money leaving tells us.
+      if (event.type === "charge.dispute.created" && String(obj.status).startsWith("warning_")) return "ignored:inquiry";
+      // A chargeback (WCW-D117, issue 353): the card issuer takes the money
       // back, so a one-time purchase ends like a full refund (/terms#gift: "a
       // cancelled gift ends like a refunded one"). Subscriptions are left alone
       // here: Stripe's own dispute handling and the founders decide those.
@@ -469,10 +563,12 @@ export async function handleWebhookEvent(event: StripeEventLike, d: WebhookDeps)
   try {
     const outcome = await processEvent(event, d);
     await d.store.finishEvent(event.id, outcome);
-    if (outcome.startsWith("rejected:")) console.error(`stripe event ${event.id} rejected: ${outcome}`);
+    // For a person to look at (engineering/BILLING.md, Operations).
+    if (outcome.startsWith("rejected:") || outcome === "ignored:period_still_paid") console.error(`stripe event ${event.id} needs a look: ${outcome}`);
     return { status: 200, outcome };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    console.error(`stripe event ${event.id} failed, Stripe sends it again: ${message}`);
     await d.store.finishEvent(event.id, "error", message.slice(0, 500)).catch(() => {});
     return { status: 500, outcome: "error" };
   }
@@ -541,6 +637,48 @@ async function withErrors(req: Request, config: BillingConfig, fn: () => Promise
 }
 
 /**
+ * Tells one payer's plans apart in Stripe's portal (WCW-272). Only a number:
+ * a space's name or kind is private and never goes to Stripe.
+ */
+const planName = (n: number) => `WeCanWhen Pro, space ${n}`;
+
+/** The next number that none of the payer's plans carries: after an earlier one ended, counting alone could repeat one. */
+function nextPlanNumber(plans: StripeSubscriptionLike[]): number {
+  let n = plans.length + 1;
+  while (plans.some((s) => s.description === planName(n))) n++;
+  return n;
+}
+
+/** The payer's plans as Stripe has them now, or null when it can't say: the checkout then opens without a description. */
+async function plansOf(customer: string, d: UserDeps): Promise<StripeSubscriptionLike[] | null> {
+  try {
+    return (await d.stripe.subscriptionsOf(customer)).filter(isRunning);
+  } catch (e) {
+    console.error(`checkout opens without a description, reading the customer's plans failed: ${messageOf(e)}`);
+    return null;
+  }
+}
+
+/** Opens a checkout and closes the space's earlier ones, so that only one of them can be paid (WCW-272). */
+async function openOnlyCheckout(p: CheckoutSessionParams, idempotencyKey: string, d: UserDeps) {
+  const session = await d.stripe.createCheckoutSession(p, idempotencyKey);
+  let all: StripeCheckoutSessionLike[];
+  try {
+    all = await d.stripe.checkoutSessionsOf(p.customer);
+  } catch (e) {
+    console.error(`space ${p.spaceId}: an earlier checkout may still be open, listing them failed: ${messageOf(e)}`);
+    return session;
+  }
+  for (const s of all) {
+    if (s.status !== "open" || s.client_reference_id !== p.spaceId || s.id === session.id) continue;
+    await d.stripe.expireCheckoutSession(s.id).catch((e) => console.error(`space ${p.spaceId}: checkout ${s.id} may still be open, closing it failed: ${messageOf(e)}`));
+  }
+  // Within its minute the key answers with the first session, even after another plan has closed it.
+  const closed = all.some((s) => s.id === session.id && s.status === "expired");
+  return closed ? d.stripe.createCheckoutSession(p, `${idempotencyKey}-${crypto.randomUUID()}`) : session;
+}
+
+/**
  * POST {space_id, plan, currency, ui?} with the user's access token → {url} of Stripe hosted Checkout,
  * or with ui "elements" → {client_secret} for the in-page Payment Element (WCW-130).
  */
@@ -568,12 +706,17 @@ export function checkoutHandler(d: UserDeps) {
         const created = await d.stripe.createCustomer(ok.user_id, `wcw-customer-${ok.user_id}`);
         customer = await d.store.linkCustomer(ok.user_id, created);
       }
+      const mode = isLifetimeLookupKey(key) ? "payment" : "subscription";
+      const plans = mode === "subscription" ? await plansOf(customer, d) : null;
+      // Paid a moment ago, and Stripe's event hasn't reached the database yet: it must not be paid for again (WCW-272).
+      if (plans?.some((s) => s.metadata.wcw_space_id === ok.space_id)) throw new BillingError(409, "This space already has Pro", "not_eligible");
+      const nth = plans && nextPlanNumber(plans);
       // Double taps within the same minute reuse one Checkout Session.
       const minute = Math.floor((d.now ?? (() => new Date()))().getTime() / 60_000);
       const space = encodeURIComponent(ok.space_id);
-      const session = await d.stripe.createCheckoutSession(
+      const session = await openOnlyCheckout(
         {
-          mode: isLifetimeLookupKey(key) ? "payment" : "subscription",
+          mode,
           customer,
           priceId,
           spaceId: ok.space_id,
@@ -581,12 +724,14 @@ export function checkoutHandler(d: UserDeps) {
           successUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}`,
           cancelUrl: `${d.config.appOrigin}/app/pro?checkout=cancelled&space=${space}`,
           expiresAt: (minute + 31) * 60, // Stripe minimum is 30 minutes
+          ...(nth ? { description: planName(nth) } : {}),
           ...(input.ui === "elements"
             ? { ui: "elements" as const, returnUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}&session_id={CHECKOUT_SESSION_ID}` }
             : {}),
         },
-        // The two kinds of session differ, so they never share an idempotency key.
-        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}`,
+        // Stripe refuses a key that comes back with other parameters, so the kind of session and the plan's number are in it.
+        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}${nth ? `-${nth}` : ""}`,
+        d,
       );
       if (input.ui === "elements") {
         if (!session.clientSecret) throw new BillingError(502, "Checkout could not be opened", "stripe_no_secret");
