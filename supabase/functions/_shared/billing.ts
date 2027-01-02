@@ -463,8 +463,12 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       await reconcile(subId, d);
       return "revoked";
     }
-    case "charge.dispute.created": {
-      // A chargeback (WCW-D117, issue 353): the card issuer has taken the money
+    case "charge.dispute.created":
+    case "charge.dispute.funds_withdrawn": {
+      // Some banks only ask a question first (an inquiry): no money has moved, so
+      // nothing ends. If it becomes a chargeback after all, the money leaving tells us.
+      if (event.type === "charge.dispute.created" && String(obj.status).startsWith("warning_")) return "ignored:inquiry";
+      // A chargeback (WCW-D117, issue 353): the card issuer takes the money
       // back, so a one-time purchase ends like a full refund (/terms#gift: "a
       // cancelled gift ends like a refunded one"). Subscriptions are left alone
       // here: Stripe's own dispute handling and the founders decide those.

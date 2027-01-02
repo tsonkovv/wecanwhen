@@ -954,6 +954,10 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       return { cs, code };
     }
 
+    /** Stripe's event about a payment the cardholder questions at their bank. */
+    const dispute = (id: string, pi: string, type = "created", state = "needs_response") =>
+      event(`charge.dispute.${type}`, { id, charge: `ch_${id}`, payment_intent: pi, amount: 100, status: state, created: nowSec() });
+
     it("is off until the founder switches gifts on", async () => {
       const buyer = await newUser("Gran");
       expect((await giftCheckout(buyer, { kind: "year", currency: "EUR" }, { ...config, ladder: true })).status).toBe(404);
@@ -1072,7 +1076,6 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const buyer = await newUser("Gran");
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
-      const dispute = (id: string, pi: string) => event("charge.dispute.created", { id, charge: `ch_${id}`, payment_intent: pi, amount: 100, status: "needs_response", created: nowSec() });
 
       const a = await buyGift(buyer, "year");
       expect((await deliver(dispute("dp_a", a.cs.payment_intent as string))).body.outcome).toBe("revoked:gift");
@@ -1094,6 +1097,33 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
 
       // a disputed subscription renewal is not a one-time purchase: nothing is cancelled here
       expect((await deliver(dispute("dp_d", "pi_subscription_renewal"))).body.outcome).toBe("ignored:not_one_time");
+      expect(fake.cancelled).toHaveLength(0);
+    });
+
+    it("a bank that only asks a question (an inquiry) ends nothing; the pass and the gift end once the money is taken (WCW-272)", async () => {
+      const buyer = await newUser("Gran");
+      const owner = await newUser("Ana");
+      const withGift = await newSpace(owner);
+      const withPass = await newSpace(owner);
+      const gift = await buyGift(buyer, "year");
+      expect(await redeem(owner, gift.code, withGift)).toMatchObject({ ok: true });
+      await checkout(owner, { space_id: withPass, plan: "lifetime", currency: "EUR" }, gifts);
+      const pass = fake.payOnce(fake.sessions.at(-1)!.p);
+      await deliver(event("checkout.session.completed", { id: pass.id, mode: "payment" }));
+
+      for (const [id, space, pi, ended] of [
+        ["dp_gift", withGift, gift.cs.payment_intent as string, "revoked:gift"],
+        ["dp_pass", withPass, pass.payment_intent as string, "revoked:lifetime"],
+      ]) {
+        expect((await deliver(dispute(id, pi, "created", "warning_needs_response"))).body.outcome, id).toBe("ignored:inquiry");
+        // answered, and the bank leaves it there
+        expect((await deliver(dispute(id, pi, "closed", "warning_closed"))).body.outcome, id).toBe("ignored:type");
+        expect(await isPro(space), id).toBe(true);
+        // or it becomes a chargeback after all: no second "created", only the money leaving
+        expect((await deliver(dispute(id, pi, "funds_withdrawn"))).body.outcome, id).toBe(ended);
+        expect(await isPro(space), id).toBe(false);
+      }
+      expect((await deliver(dispute("dp_sub", "pi_subscription_renewal", "funds_withdrawn"))).body.outcome).toBe("ignored:not_one_time");
       expect(fake.cancelled).toHaveLength(0);
     });
 
