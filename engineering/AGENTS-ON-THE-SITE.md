@@ -8,10 +8,20 @@ on the site. One source for the facts: `src/lib/agents/facts.ts`, built into `/m
 | Facts | `/md/facts.json` | `src/app/md/facts.json/route.ts` | the tests of the parts below | the other parts need it |
 | Overview | `/llms.txt` | `src/lib/agents/llms.ts` | `llms.test.ts` | delete `src/app/llms.txt` and the `Link` headers in `public/.htaccess` |
 | Pages as Markdown | `/about.md`, or the page's own address with `Accept: text/markdown` | `scripts/agent-markdown.mjs` after the build | `scripts/htaccess.test.mjs`, `e2e/agent-pages.cjs` | the Markdown rules in `public/.htaccess` |
-| Structured data | in each page | `src/lib/site/structuredData.ts` | `structuredData.test.ts` | `JsonLd.tsx` returns null |
+| Structured data | the landing pages, About, Contact and the five search pages | `src/lib/site/structuredData.ts` | `structuredData.test.ts` | `JsonLd.tsx` returns null |
 | Tools in the browser (WebMCP) | every website page, where the browser offers it | `src/lib/agents/pageTools.ts` | `pageTools.test.ts`, `e2e/page-tools.cjs` | `PageTools.tsx` returns null |
 | MCP server | `/mcp` | `public/mcp.php`, copied as it is | `scripts/mcp-server.test.mjs` | see below |
 | MCP server card | `/.well-known/mcp/server-card.json` | `scripts/mcp-card.mjs`, after the version stamp | `scripts/mcp-server.test.mjs` | see below |
+
+Switching off `/llms.txt` or the Markdown also means taking out their tests and their checks in section 6 of
+`scripts/smoke.mjs`, and for `/llms.txt` its name in `withMcp` in `scripts/check-release.mjs`.
+
+**A new page** needs nothing if it is in the sitemap: it gets its Markdown copy by itself. If its words are not in its
+route file, name their files in `PAGE_SOURCES` in `src/lib/site/changed.ts`, or the sitemap says a wrong date.
+
+**WebMCP is changing:** the newest draft uses `window.toolManager`, Chrome's documentation still
+`document.modelContext`. The site offers its tools to the new one if it is there, otherwise to the old one. Remove the
+old one when Chrome has. In an ordinary Chrome both may need an origin-trial token, which the site doesn't send.
 
 ## The MCP server
 
@@ -31,7 +41,10 @@ One PHP file on Hostinger, next to the static site. It reads `md/facts.json`, `m
   site does not have that one.
 
 **Switch it off:** delete `public/mcp.php`, its rule in `public/.htaccess`, the `mcp-card.mjs` step in `build:release`
-and the lines about it in `/llms.txt`, then release. At once, without a release: remove `mcp.php` on the server.
+and the two MCP lines in `src/lib/agents/llms.ts`. Delete their checks too: `scripts/mcp-server.test.mjs`, the `/mcp`
+lines in `scripts/htaccess.test.mjs`, `/mcp)` in `src/lib/agents/llms.test.ts`, and the card and `/mcp` checks in
+section 6 of `scripts/smoke.mjs`. Then release. At once, without a release: remove `mcp.php` on the server; the
+production monitor then opens an alert until those checks are gone from `main`.
 
 **Try it:** `npx @modelcontextprotocol/inspector`, transport Streamable HTTP, address `https://wecanwhen.app/mcp`. Or:
 

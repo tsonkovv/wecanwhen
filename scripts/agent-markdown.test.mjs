@@ -11,7 +11,7 @@ const FACTS = {
   plans: {
     free: { sharedSpaces: 3, peopleInBigSpace: 5, peopleInSmallSpace: 1 },
     pro: { per: "shared space", people: 9 },
-    founding: { yearlyForFirstGroups: 2000, lifetimePlaces: 20, lifetimeFirstPlaces: 10, until: "2030-01-31" },
+    founding: { yearlyForFirstGroups: 2000, yearlyPriceStays: "while it runs", lifetimePlaces: 20, lifetimeFirstPlaces: 10, until: "2030-01-31" },
     currencyRule: "CZK in Czechia, EUR elsewhere",
     prices: { EUR: price, CZK: { ...price, proMonthly: 99 } },
   },
@@ -44,10 +44,10 @@ describe("Markdown copies of the pages (WCW-264)", () => {
 
   it("turns the price cards into one table from the facts and keeps what the plans hold", () => {
     const text = body('<h1>One</h1><section id="pricing"><h2>Ceny</h2><div class="lp-pricing"><article class="lp-plan"><h3>Free <span class="lp-plan-tag">Together</span></h3><p class="lp-price">$0</p><ul><li><svg></svg><span>Kalendář</span></li></ul><p class="lp-muted">Brzy.</p></article></div></section>', "/cs");
-    expect(text).toContain("## Ceny\n\n| Plan | EUR | CZK |\n| --- | --- | --- |\n| Free | 0 | 0 |\n| Pro, monthly | 4 | 99 |");
-    expect(text).toContain("for groups that start later | 1,234 | 1,234 |");
+    expect(text).toContain("## Ceny\n\nPrices and limits, in English:\n\n| Plan | EUR | CZK |\n| --- | --- | --- |\n| Free | 0 | 0 |\n| Pro, monthly | 4 | 99 |");
+    expect(text).toContain("for groups that start later | 1234 | 1234 |");
     expect(text).toContain("- Free: 3 shared spaces, one for up to 5 people and one for 1.");
-    expect(text).toContain("first 2,000 groups, until 2030-01-31.");
+    expect(text).toContain("first 2,000 groups that start by 2030-01-31. It stays the same while it runs.");
     expect(text).toMatch(/### Free\n\n- Kalendář\n\nBrzy\.$/);
     expect(text).not.toContain("$0");
   });

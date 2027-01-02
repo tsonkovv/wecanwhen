@@ -83,7 +83,7 @@ function tools(array $facts, array $pages): array
         $tool('about_wecanwhen', 'About WeCanWhen', 'What WeCanWhen is, what people use it for, the website languages and the contact address.'),
         $tool('get_prices', 'Prices', 'The free plan, Pro and the founding offers in one currency, with the limits of each plan.',
             ['currency' => $arg($facts['plans']['currencyRule'], array_keys($facts['plans']['prices']))], ['currency']),
-        $tool('get_help', 'Help', 'The questions and answers of one topic, in the words of the help in the app.',
+        $tool('get_help', 'Help', 'The questions and answers of one topic, in the words of the help in the app. In English, also the names of the buttons; the app shows them in the person\'s own language.',
             ['topic' => $arg($topicList, array_keys($topics))], ['topic']),
         $tool('list_pages', 'List of pages', 'The public pages of the website with address, title, description and language.',
             ['language' => $arg('Only the pages in this language. Without it: all pages.', array_unique(array_column($pages, 'language')))]),
@@ -127,7 +127,7 @@ function prices(array $plans, string $currency): array
         $out['founding'] = [
             'until' => $founding['until'],
             'onlyWhilePlacesAreLeft' => true,
-            'proYearly' => ['price' => $price['proYearlyFounding'], 'forFirstGroups' => $founding['yearlyForFirstGroups']],
+            'proYearly' => ['price' => $price['proYearlyFounding'], 'forFirstGroups' => $founding['yearlyForFirstGroups'], 'priceStays' => $founding['yearlyPriceStays']],
             'proLifetimePaidOnce' => [
                 'places' => $founding['lifetimePlaces'],
                 'price' => $price['lifetimeFounding'],
@@ -234,7 +234,7 @@ function result(stdClass $message, bool $inBatch): array|stdClass
     $result = match (true) {
         $message->method === 'tools/list' => ['tools' => tools(built('md/facts.json'), built('md/index.json'))],
         $message->method === 'tools/call' => callTool($params, $version),
-        $message->method === 'server/discover' && $modern => ['supportedVersions' => [MODERN], 'capabilities' => ['tools' => new stdClass()]],
+        $message->method === 'server/discover' && $modern => ['supportedVersions' => [MODERN, ...LEGACY], 'capabilities' => ['tools' => new stdClass()]],
         $message->method === 'ping' && !$modern => new stdClass(),
         default => throw new Refusal(-32601, 'Method not found', $modern ? 404 : 200),
     };

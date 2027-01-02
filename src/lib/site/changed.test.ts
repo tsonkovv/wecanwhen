@@ -15,7 +15,7 @@ const commit = (date: string) => { git(["add", "-A"]); git(["commit", "--no-veri
 describe("when a page last changed (WCW-264)", () => {
   beforeAll(() => {
     git(["init", "-q"]);
-    write("src/app/shifts/page.tsx", "one");
+    write("src/app/couples-planner/page.tsx", "one");
     write("src/app/[lang]/guides/[slug]/page.tsx", "one");
     for (const f of PAGE_SOURCES["/cs"]) write(f, "one");
     commit("2026-12-01T10:00:00+01:00");
@@ -31,7 +31,7 @@ describe("when a page last changed (WCW-264)", () => {
     expect(lastChanged("/cs", repo)).toBe("2026-12-02T10:00:00+01:00");
   });
   it("falls back to the route file, also in folders like [lang]", () => {
-    expect(lastChanged("/shifts", repo)).toBe("2026-12-01T10:00:00+01:00");
+    expect(lastChanged("/couples-planner", repo)).toBe("2026-12-01T10:00:00+01:00");
     expect(lastChanged("/cs/guides/nights", repo)).toBe("2026-12-01T10:00:00+01:00");
     expect(routeFile("/", ["src/app/[lang]/page.tsx", "src/app/page.tsx"])).toBe("src/app/page.tsx");
     expect(routeFile("/new", ["src/app/[lang]/page.tsx", "src/app/new/page.tsx"])).toBe("src/app/new/page.tsx");
@@ -41,8 +41,8 @@ describe("when a page last changed (WCW-264)", () => {
     expect(lastChanged("/about", repo)).toBeUndefined();
     write("src/app/new/page.tsx", "not committed");
     expect(lastChanged("/new", repo)).toBeUndefined();
-    write("src/app/shifts/page.tsx", "changed, not committed");
-    expect(lastChanged("/shifts", repo)).toBeUndefined();
+    write("src/app/couples-planner/page.tsx", "changed, not committed");
+    expect(lastChanged("/couples-planner", repo)).toBeUndefined();
     execFileSync("git", ["clone", "-q", "--depth", "1", `file://${repo}`, shallow], { stdio: "ignore" });
     expect(lastChanged("/cs", shallow)).toBeUndefined();
   });

@@ -1,6 +1,7 @@
 import { BRAND } from "../brand";
 import { parseCloudConfig } from "../cloud/config";
 import { OFFER } from "../domain/offer";
+import { TRIAL_DAYS } from "../domain/proExperiment";
 import { LADDER_PRICES, LIFETIME_EARLY_PRICES, type LadderCurrency } from "../domain/priceLadder";
 import { HELP, HELP_TOPICS } from "../helpContent";
 import { CALENDAR_IMPORT } from "../calendarImportFlag";
@@ -39,11 +40,12 @@ export function agentFacts() {
     summary: BRAND.description,
     contact: BRAND.contactEmail,
     profiles: [...PROFILES],
+    accounts: "Answering a free-time link needs no account. Joining a shared space needs a free account: a name, an email and a one-time code, no password.",
     languages: SITE_LANGS.map((l) => ({ code: l, name: SITE_LANG_INFO[l].name, url: ORIGIN + SITE_LANG_INFO[l].path })),
     plans: {
       free: { sharedSpaces: OFFER.free.spaces, peopleInBigSpace: OFFER.free.bigSpace, peopleInSmallSpace: OFFER.free.smallSpace },
-      pro: { per: "shared space, paid by one person; everyone in the space gets it", people: OFFER.pro.people, onSale: onSale() },
-      founding: { yearlyForFirstGroups: OFFER.founding.annualCap, lifetimePlaces: OFFER.founding.lifetimeCap, lifetimeFirstPlaces: OFFER.founding.lifetimeEarlyCap, until: OFFER.founding.ends },
+      pro: { per: "shared space, paid by one person; everyone in the space gets it", people: OFFER.pro.people, canBeBoughtNow: onSale(), trial: { days: TRIAL_DAYS, cardNeeded: false } },
+      founding: { yearlyForFirstGroups: OFFER.founding.annualCap, yearlyPriceStays: "for as long as the subscription runs without a break", lifetimePlaces: OFFER.founding.lifetimeCap, lifetimeFirstPlaces: OFFER.founding.lifetimeEarlyCap, until: OFFER.founding.ends },
       /** Which currency somebody pays in (WCW-D97). */
       currencyRule: "CZK in Czechia, EUR in every other EU country, USD elsewhere",
       prices: { EUR: prices("EUR"), CZK: prices("CZK"), USD: prices("USD") },

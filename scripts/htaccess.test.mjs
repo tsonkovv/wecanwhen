@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { legalNoIndex } from "../src/lib/legal";
 import { startServer } from "./serve-static.mjs";
 
 /**
@@ -20,6 +21,7 @@ const SITE = {
   "app/calendar.html": "CALENDAR page", "terms.html": "TERMS page", "404.html": "NOT FOUND page", "index.txt": "rsc", "llms.txt": "# WeCanWhen",
   "sw.js": "self", "version.json": "{}", "mcp.php": "MCP server", "robots.txt": "robots", "_next/static/chunks/a.js": "a",
   "md/index.markdown": "HOME markdown", "md/about.markdown": "ABOUT markdown", "md/cs.markdown": "CS markdown", "md/cs/about.markdown": "CS ABOUT markdown", "md/terms.markdown": "TERMS markdown",
+  "guides/2-2-3.html": "GUIDE page", "md/guides/2-2-3.markdown": "GUIDE markdown",
   "md/facts.json": "{}", ".well-known/mcp/server-card.json": "{}",
   // None of these belong on the host; if one ever gets there, it stays closed.
   "CLAUDE.md": "secret", "docs/notes.md": "secret", ".git/config": "secret", ".env": "secret", "app.js.map": "secret",
@@ -102,7 +104,7 @@ describe.each([
     });
 
     it("the Markdown copy at <page>.md, kept by no cache", async () => {
-      for (const [path, body] of [["/index.md", "HOME markdown"], ["/about.md", "ABOUT markdown"], ["/cs.md", "CS markdown"], ["/cs/about.md", "CS ABOUT markdown"]]) {
+      for (const [path, body] of [["/index.md", "HOME markdown"], ["/about.md", "ABOUT markdown"], ["/cs.md", "CS markdown"], ["/cs/about.md", "CS ABOUT markdown"], ["/guides/2-2-3.md", "GUIDE markdown"]]) {
         const res = await get(path);
         expect([path, res.status, res.body]).toEqual([path, 200, body]);
         expect(res.h["content-type"]).toBe("text/markdown; charset=utf-8");
@@ -158,6 +160,12 @@ describe.each([
         expect([path, res.status, res.h["access-control-allow-origin"], res.h["cache-control"]]).toEqual([path, 200, "*", "public, max-age=3600"]);
         expect(res.h["content-type"]).toMatch(/^application\/json/);
       }
+    });
+
+    it.skipIf(!real)("privacy and terms stay out of search engines as Markdown as long as their pages do", async () => {
+      const robots = async (path, headers) => (await get(path, headers)).h["x-robots-tag"];
+      const same = legalNoIndex ? "noindex, follow" : undefined;
+      expect([await robots("/terms.md"), await robots("/terms", { Accept: "text/markdown" }), await robots("/about.md"), await robots("/terms")]).toEqual([same, same, undefined, undefined]);
     });
 
     it.skipIf(!real)("/mcp, and the redirects to https://wecanwhen.app", async () => {

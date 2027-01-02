@@ -1,5 +1,5 @@
 // WCW-264: tools for AI agents in the visitor's browser (WebMCP). They are offered once per page where the browser has
-// document.modelContext (or the older navigator.modelContext), nothing happens where it has neither, a link made by an
+// document.modelContext (or the older navigator.modelContext, or window.toolManager of the newest draft), nothing happens where it has neither, a link made by an
 // agent opens like any other, and making or reading one sends nothing. Dummy names only.
 //   BASE_URL=http://localhost:3000 node e2e/page-tools.cjs
 const { chromium, devices } = require('playwright');
@@ -17,12 +17,15 @@ function fakeContext(where) {
   window.__tools = tools;
   window.__refused = 0;
   const ctx = {
-    async registerTool(tool, { signal } = {}) {
+    async registerTool(tool, { signal = tool.signal } = {}) {
+      // The newest draft shows an AI only what it is told in words.
+      if (where === 'window' && !tool.naturalLanguageProperties?.description) throw new TypeError('no words');
       if (tools.has(tool.name)) { window.__refused++; throw new DOMException('Duplicate tool name', 'InvalidStateError'); }
       tools.set(tool.name, tool);
       signal?.addEventListener('abort', () => tools.delete(tool.name));
     },
   };
+  if (where === 'window') { window.toolManager = ctx; return; }
   Object.defineProperty(where === 'document' ? Document.prototype : Navigator.prototype, 'modelContext', { configurable: true, get: () => ctx });
 }
 
@@ -97,15 +100,17 @@ const use = (p, name, input) => p.evaluate(([n, i]) => window.__tools.get(n).exe
   await A.ctx.close();
   await S.ctx.close();
 
-  // ---------- the older place, and none at all ----------
-  const N = await open(b, 'navigator');
-  for (const url of ['/', '/cs', '/t', '/shifts']) {
-    await N.p.goto(B + url);
-    const r = await registered(N.p);
-    ok(r.names.join() === NAMES.join() && r.refused === 0, `${url}: offered once on navigator.modelContext`);
+  // ---------- the older place, the newest one, and none at all ----------
+  for (const [where, name] of [['navigator', 'navigator.modelContext'], ['window', 'window.toolManager']]) {
+    const N = await open(b, where);
+    for (const url of ['/', '/cs', '/t', '/cs/t/weekends', '/about', '/shifts']) {
+      await N.p.goto(B + url);
+      const r = await registered(N.p);
+      ok(r.names.join() === NAMES.join() && r.refused === 0, `${url}: offered once on ${name}`);
+    }
+    ok(!N.errors.length, `no page errors ${N.errors.join(' | ')}`);
+    await N.ctx.close();
   }
-  ok(!N.errors.length, `no page errors ${N.errors.join(' | ')}`);
-  await N.ctx.close();
 
   const O = await open(b, '');
   const scripts = [];
@@ -115,7 +120,7 @@ const use = (p, name, input) => p.evaluate(([n, i]) => window.__tools.get(n).exe
     await O.p.getByRole('heading', { level: 1 }).first().waitFor();
     await O.p.waitForLoadState('networkidle');
   }
-  ok(scripts.length > 0 && !scripts.some((s) => s.includes('make_free_time_link')), 'without modelContext the tools are never loaded');
+  ok(scripts.length > 0 && !scripts.some((s) => s.includes('make_free_time_link')), 'without such a place the tools are never loaded');
   ok(!O.errors.length, `no page errors ${O.errors.join(' | ')}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

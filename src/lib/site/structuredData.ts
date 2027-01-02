@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ORIGIN, PROFILES } from "../agents/facts";
 import { BRAND } from "../brand";
+import { OFFER } from "../domain/offer";
 import { LADDER_PRICES, primaryCurrency } from "../domain/priceLadder";
 import { INTENT_LINKS } from "../intentPages";
 import { ogImage } from "../shareMeta";
@@ -80,7 +81,8 @@ export function landingGraph(lang: SiteLang, description: string, faqs: readonly
       offers: [
         { "@type": "Offer", name: "Free", price: "0", priceCurrency: cur },
         { "@type": "Offer", name: "Pro monthly, per shared space", price: LADDER_PRICES[cur].monthly.toFixed(2), priceCurrency: cur },
-        { "@type": "Offer", name: "Pro yearly, per shared space", price: LADDER_PRICES[cur].annual.toFixed(2), priceCurrency: cur },
+        { "@type": "Offer", name: "Pro yearly, founding price, per shared space", price: LADDER_PRICES[cur].foundingAnnual.toFixed(2), priceCurrency: cur, priceValidUntil: OFFER.founding.ends },
+        { "@type": "Offer", name: "Pro yearly, per shared space, for groups that start later", price: LADDER_PRICES[cur].annual.toFixed(2), priceCurrency: cur },
       ],
     },
     {

@@ -84,6 +84,10 @@ DirectoryIndex index.html
     Header set Content-Type "text/markdown; charset=utf-8"
     Header set Cache-Control "no-store"
   </FilesMatch>
+  # Privacy and terms stay out of search engines until a lawyer has read them (lawyerReviewed in src/lib/legal.ts).
+  <FilesMatch "^(privacy|terms)\.markdown$">
+    Header set X-Robots-Tag "noindex, follow"
+  </FilesMatch>
   <FilesMatch "\.(html|markdown)$">
     Header append Vary "Accept"
   </FilesMatch>
@@ -118,6 +122,6 @@ DirectoryIndex index.html
 # The one exception (WCW-264): a page's Markdown copy, /about.md. Apache asks this before it rewrites the
 # address, so the name has to be let through here; the rewrite above then gives md/about.markdown or 403,
 # never a real .md file.
-<FilesMatch "^[a-z-]+\.md$">
+<FilesMatch "^[a-z0-9-]+\.md$">
   Require all granted
 </FilesMatch>

@@ -17,7 +17,8 @@ describe("llms.txt (WCW-264)", () => {
     expect(text.match(/^# /gm)).toHaveLength(1);
     expect(text.match(/^## .+/gm)).toEqual(["Use it", "Pages", "Languages", "Help answers", "Machine-readable", "Policies", "Contact"].map((s) => `## ${s}`));
     const sections = text.slice(text.indexOf("## ")).split("\n").filter((l) => l && !l.startsWith("## "));
-    expect(sections.filter((l) => !l.startsWith("- "))).toEqual([]);
+    // Every line of a list starts with a link, or a reader of the format drops it.
+    expect(sections.filter((l) => !/^- \[[^\]]+\]\([^)]+\)(: .+)?$/.test(l))).toEqual([]);
   });
 
   it("says the same numbers as the facts, and answers every help question", () => {

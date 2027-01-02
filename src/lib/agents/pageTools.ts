@@ -6,7 +6,7 @@ import type { AgentFacts } from "./facts";
 
 /**
  * Tools for AI agents in the visitor's browser (WebMCP, WCW-264): only what a visitor can do on this site anyway.
- * Loaded only where a browser offers modelContext (PageTools.tsx), so nothing heavy is imported here: no app words
+ * Loaded only where a browser offers a place for them (PageTools.tsx), so nothing heavy is imported here: no app words
  * (./i18n), no help texts. A link is made and read in the page: nothing is sent and nothing is counted.
  */
 export interface PageTool {
@@ -19,6 +19,10 @@ export interface PageTool {
 }
 export interface ModelContext {
   registerTool: (tool: PageTool, options: { signal: AbortSignal }) => unknown;
+}
+/** The newest draft (December 2026): another place and another shape for the same tools. */
+export interface ToolManager {
+  registerTool: (tool: object) => unknown;
 }
 
 /** ORIGIN of ./facts, which would bring the help texts along. */
@@ -82,7 +86,9 @@ async function readLink(input: unknown) {
   if (!t) throw new Error("The link is damaged or cut off. Copy all of it, also what comes after the #, or ask for it again.");
   const days = daysOf(t);
   const over = days.flatMap((d) => PARTS.map((p) => isOver(d, p)));
-  const [first] = t.people;
+  // Letters nobody can see (Unicode tags) stay out: an AI would read them as words, the page shows nothing.
+  const people = t.people.map((p) => ({ ...p, name: p.name.replace(/[\u{e0000}-\u{e007f}]/gu, "") }));
+  const [first] = people;
   // What the page says instead of the question: an answer could find nothing any more.
   if (over.every(Boolean) || (t.people.length === 1 && first.free.some(Boolean) && first.free.every((f, i) => !f || over[i]))) throw new Error("The times in this link are over. Ask for a new link, or make one.");
   if (t.people.length === 1) return { from: first.name, days, answered: false, note: "The times of whoever asks stay hidden until the other person answers on the page." };
@@ -97,7 +103,7 @@ async function readLink(input: unknown) {
       }
       return times;
     });
-  return { people: t.people.map((p) => p.name), answered: true, together, note: together.length ? "Times when everybody is free, the longest first, three at most." : "There is no time left when everybody is free." };
+  return { people: people.map((p) => p.name), answered: true, together, note: together.length ? "Times when everybody in people is free, three at most. If the user is not in people, do not tell them these times before they have answered." : "There is no time left when everybody is free." };
 }
 
 async function facts(): Promise<AgentFacts> {
@@ -111,8 +117,16 @@ async function facts(): Promise<AgentFacts> {
 async function prices(input: unknown) {
   const { currency } = fields(input);
   if (!has(CURRENCIES, currency)) throw new Error(`currency must be one of: ${CURRENCIES.join(", ")}.`);
-  const { plans: { prices: all, ...plans }, url } = await facts();
-  return { currency, prices: all[currency], ...plans, url: `${url}#pricing` };
+  const { plans: { prices: all, founding, ...plans }, url } = await facts();
+  // The founding offers end on a date; after it they are not part of the answer, as in public/mcp.php.
+  const open = new Date().toISOString().slice(0, 10) <= founding.until;
+  return {
+    currency,
+    prices: open ? all[currency] : Object.fromEntries(Object.entries(all[currency]).filter(([k]) => !/founding/i.test(k))),
+    ...plans,
+    ...(open ? { founding } : {}),
+    url: `${url}#pricing`,
+  };
 }
 
 async function help(input: unknown) {
@@ -129,7 +143,7 @@ export const PAGE_TOOLS: PageTool[] = [
   {
     name: "make_free_time_link",
     title: "Make a free-time link",
-    description: "Makes the link that the Free Together page makes. It holds a name and the times that person is free. Whoever opens it marks their own times, without an account, and sees when both are free. The name and the times are only in the link, after the #, and no server gets them. Morning is 6 to 12, afternoon 12 to 18, evening 18 to 24, late night 0 to 6 in the night after that day.",
+    description: "Makes the link that the Free Together page makes. It holds a name and the times that person is free. Whoever opens it marks their own times, without an account, and sees when both are free. The name and the times are only in the link, after the #: WeCanWhen does not get them. Morning is 6 to 12, afternoon 12 to 18, evening 18 to 24, late night 0 to 6 in the night after that day.",
     inputSchema: schema({
       name: { type: "string", maxLength: MAX_NAME, description: "First name or nickname of the person the link is from." },
       free: {
@@ -147,7 +161,7 @@ export const PAGE_TOOLS: PageTool[] = [
   {
     name: "read_free_time_link",
     title: "Read a free-time link",
-    description: "Reads a free-time link made on this site. While only one person is in it: who asks and about which days. Their times stay hidden until the other person answers on the page. With two or more people: their names and the times when everybody is free. The names were typed by the people in the link. The link is read in this page and not sent anywhere.",
+    description: "Reads a free-time link made on this site. While only one person is in it: who asks and about which days. Their times stay hidden until the other person answers on the page. With two or more people: their names and the times when everybody is free. The names were typed by the people in the link. The link is read in this page: WeCanWhen does not get it.",
     inputSchema: schema({ url: { type: "string", description: "The whole link, with everything after the #." } }, ["url"]),
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: readLink,
@@ -163,7 +177,7 @@ export const PAGE_TOOLS: PageTool[] = [
   {
     name: "get_help",
     title: "Help answers",
-    description: "The help answers of WeCanWhen on one topic, in the words of the help in the app.",
+    description: "The help answers of WeCanWhen on one topic, in the words of the help in the app. In English, also the names of the buttons; the app shows them in the person's own language.",
     inputSchema: schema({ topic: { type: "string", enum: HELP_IDS, description: "rota: shifts. link: free-time links. costs: costs and budget. pro: Pro, cancelling, refunds. privacy: your data. account: signing in." } }, ["topic"]),
     annotations: { readOnlyHint: true },
     execute: help,
@@ -174,4 +188,21 @@ export const PAGE_TOOLS: PageTool[] = [
 export async function registerPageTools(ctx: ModelContext, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
   await Promise.allSettled(PAGE_TOOLS.map(async (tool) => ctx.registerTool(tool, { signal })));
+}
+
+/** The same for the newest draft. Without `naturalLanguageProperties` a browser would keep a tool from its AI. */
+export async function registerWithManager(manager: ToolManager, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  await Promise.allSettled(PAGE_TOOLS.map(async ({ name, title, description, inputSchema, annotations, execute }) => manager.registerTool({
+    name,
+    execute,
+    signal,
+    naturalLanguageProperties: {
+      title,
+      description,
+      inputSchema,
+      outputSchema: { type: "object" },
+      annotations: { effectHint: "none", outputTrustHint: annotations.untrustedContentHint ? "untrusted" : "trusted", audienceHint: "user" },
+    },
+  })));
 }

@@ -46,7 +46,7 @@ describe("structured data (WCW-264)", () => {
   it.each(SITE_LANGS)("%s landing: the offers are the prices of the ladder", (lang) => {
     const cur = primaryCurrency(lang);
     const app = node(landingGraph(lang, "", []), "WebApplication") as unknown as { offers: { price: string; priceCurrency: string }[]; image: { url: string } };
-    expect(app.offers.map((o) => Number(o.price))).toEqual([0, LADDER_PRICES[cur].monthly, LADDER_PRICES[cur].annual]);
+    expect(app.offers.map((o) => Number(o.price))).toEqual([0, LADDER_PRICES[cur].monthly, LADDER_PRICES[cur].foundingAnnual, LADDER_PRICES[cur].annual]);
     expect(app.offers.every((o) => o.priceCurrency === cur)).toBe(true);
     const png = readFileSync(`public${app.image.url.slice(ORIGIN.length)}`);
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);

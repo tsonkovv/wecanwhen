@@ -130,7 +130,7 @@ function blocks(nodes, ctx) {
     else {
       const inner = blocks(n.children, ctx);
       // The price cards: the table right under the section's own heading, then what each plan holds.
-      if (n.attrs.id === "pricing") inner.splice(1, 0, ...priceBlocks(ctx.facts));
+      if (n.attrs.id === "pricing") inner.splice(1, 0, ...priceBlocks(ctx.facts, ctx.language));
       if (n.tag === "blockquote") out.push(inner.join("\n\n").replace(/^/gm, "> "));
       else out.push(...inner);
     }
@@ -141,10 +141,12 @@ function blocks(nodes, ctx) {
 
 const group = (n) => n.toLocaleString("en-US");
 
-export function priceBlocks({ plans: { free, pro, founding, prices, currencyRule } }) {
+export function priceBlocks({ plans: { free, pro, founding, prices, currencyRule } }, language = "en") {
   const currencies = Object.keys(prices);
-  const line = (name, key) => [name, ...currencies.map((c) => group(prices[c][key]))];
+  // No comma for thousands: in Czech, Polish, Ukrainian and Bulgarian it is the decimal sign.
+  const line = (name, key) => [name, ...currencies.map((c) => String(prices[c][key]))];
   return [
+    ...(language === "en" ? [] : ["Prices and limits, in English:"]),
     table([
       ["Plan", ...currencies],
       line("Free", "free"),
@@ -157,8 +159,8 @@ export function priceBlocks({ plans: { free, pro, founding, prices, currencyRule
     [
       `- Free: ${free.sharedSpaces} shared spaces, one for up to ${free.peopleInBigSpace} people and one for ${free.peopleInSmallSpace}.`,
       `- Pro: the price is per ${pro.per}. Up to ${pro.people} people.`,
-      `- Founding yearly price: for the first ${group(founding.yearlyForFirstGroups)} groups, until ${founding.until}.`,
-      `- Founding lifetime: ${group(founding.lifetimePlaces)} places in all, until ${founding.until}.`,
+      `- Founding yearly price: for the first ${group(founding.yearlyForFirstGroups)} groups that start by ${founding.until}. It stays the same ${founding.yearlyPriceStays}.`,
+      `- Founding lifetime (the page calls it Founding patron): ${group(founding.lifetimePlaces)} places in all, until ${founding.until}.`,
       `- Currency: ${currencyRule}.`,
     ].join("\n"),
   ];
@@ -190,7 +192,7 @@ export function toMarkdown(html, path, facts) {
   const description = find(doc, (n) => n.tag === "meta" && n.attrs.name === "description")?.attrs.content ?? "";
   // <html lang> is "en" in the file for every language (a script sets it), so the address decides.
   const language = facts.languages.find((l) => l.code !== "en" && `${path}/`.startsWith(`${new URL(l.url).pathname}/`))?.code ?? "en";
-  const body = main ? blocks(main.children, { base: url, facts }) : [];
+  const body = main ? blocks(main.children, { base: url, facts, language }) : [];
   if (!title || !body.some((b) => b.startsWith("# "))) throw new Error(`${path}: no title or no <h1> in <main>, so no Markdown copy`);
   if (path === "/t") body.push(...togetherBlocks(facts));
   const head = Object.entries({ title, description, url, language }).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);

@@ -13,7 +13,7 @@ const FACTS = {
   plans: {
     free: { sharedSpaces: 2, peopleInBigSpace: 4, peopleInSmallSpace: 2 },
     pro: { per: "shared space", people: 8 },
-    founding: { yearlyForFirstGroups: 10, lifetimePlaces: 3, lifetimeFirstPlaces: 1, until: "2999-01-01" },
+    founding: { yearlyForFirstGroups: 10, yearlyPriceStays: "while it runs", lifetimePlaces: 3, lifetimeFirstPlaces: 1, until: "2999-01-01" },
     currencyRule: "CZK in Czechia, EUR elsewhere",
     prices: {
       EUR: { free: 0, proMonthly: 1.5, proYearly: 15, proYearlyFounding: 10, lifetimeFoundingFirst: 20, lifetimeFounding: 30 },
@@ -134,7 +134,7 @@ describe.skipIf(spawnSync("php", ["-v"]).status !== 0)("the public MCP server (W
       currency: "CZK", currencyRule: FACTS.plans.currencyRule,
       free: { price: 0, ...FACTS.plans.free }, pro: { monthly: 40, yearly: 400, ...FACTS.plans.pro },
       founding: {
-        until: "2999-01-01", onlyWhilePlacesAreLeft: true, proYearly: { price: 300, forFirstGroups: 10 },
+        until: "2999-01-01", onlyWhilePlacesAreLeft: true, proYearly: { price: 300, forFirstGroups: 10, priceStays: "while it runs" },
         proLifetimePaidOnce: { places: 3, price: 700, priceForFirstPlaces: 500, firstPlaces: 1 },
       },
     });
@@ -224,7 +224,7 @@ describe.skipIf(spawnSync("php", ["-v"]).status !== 0)("the public MCP server (W
   it("speaks 2026-07-28 without a handshake", async () => {
     const server = { [`${M}serverInfo`]: { name: "wecanwhen", title: "WeCanWhen", version: "1.2.3" } };
     const hour = { ttlMs: 3600000, cacheScope: "public" };
-    expect((await modern("server/discover")).json.result).toEqual({ resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, ...hour, _meta: server });
+    expect((await modern("server/discover")).json.result).toEqual({ resultType: "complete", supportedVersions: ["2026-07-28", ...VERSIONS], capabilities: { tools: {} }, ...hour, _meta: server });
     expect((await modern("tools/list")).json.result).toMatchObject({ resultType: "complete", ...hour, _meta: server, tools: [{ name: "about_wecanwhen" }, {}, {}, {}, {}] });
     const read = { name: "read_page", arguments: { path: "/" } };
     const ok = { resultType: "complete", content: [{ type: "text", text: "# Home\n" }], isError: false, _meta: server };

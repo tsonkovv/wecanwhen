@@ -25,7 +25,7 @@ export function ContactPage({ lang }: { lang: SiteLang }) {
       <section>
         <h2>{t("If something doesn’t work")}</h2>
         <p>{t("Tell us which phone or browser you use and what you tapped before it went wrong.")}</p>
-        <p>{t("The app can copy an error report for you: in Settings, at the very bottom, tap Troubleshooting, then Copy diagnostics, and paste it into your email. Nothing is sent until you send it yourself.")}</p>
+        <p>{t("The app can copy an error report for you: in Settings, at the very bottom, open Troubleshooting, then tap Copy diagnostics, and paste it into your email. Nothing is sent until you send it yourself.")}</p>
       </section>
       <section>
         <h2>{t("Billing and refunds")}</h2>

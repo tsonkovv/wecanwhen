@@ -10,7 +10,7 @@ describe("public facts for AI agents (WCW-264)", () => {
       vi.stubEnv("NEXT_PUBLIC_BILLING_ENABLED", on);
       vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", url);
       vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
-      expect(agentFacts().plans.pro.onSale).toBe(billingEnv().enabled);
+      expect(agentFacts().plans.pro.canBeBoughtNow).toBe(billingEnv().enabled);
     }
   });
   it("leaves no placeholder in an answer", () => {

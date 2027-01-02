@@ -63,7 +63,7 @@ export function AboutPage({ lang }: { lang: SiteLang }) {
       <section>
         <h2>{t("What you can do with it")}</h2>
         <ul>
-          <li>{t("Send a free-time link. The others mark when they’re free in their browser, with no app and no account, and you see the time you share.")}</li>
+          <li>{t("Send a free-time link. The others mark when they’re free in their browser, with no app and no account, and send the time you share back to you.")}</li>
           <li>{t("Share a space: one calendar, polls, lists and costs that everyone in it can see.")}</li>
         </ul>
       </section>

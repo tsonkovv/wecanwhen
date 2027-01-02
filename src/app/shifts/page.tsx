@@ -48,7 +48,7 @@ export default function Shifts() {
       </section>
       <section>
         <h2>They don’t need the app</h2>
-        <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and you both see the overlap the moment they answer.</p>
+        <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and send it back. Then you both see the overlap.</p>
       </section>
       <section>
         <h2>Only free or busy is shared</h2>

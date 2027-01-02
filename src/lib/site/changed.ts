@@ -16,6 +16,7 @@ const LANDING = [...["Landing.tsx", "StoryFlow.tsx", "LandingDemo.tsx", "Pricing
 export const PAGE_SOURCES: Record<string, readonly string[]> = {
   ...Object.fromEntries(SITE_LANGS.map((l) => [SITE_LANG_INFO[l].path, [...LANDING, ...messages(l)]])),
   ...Object.fromEntries(SITE_LANGS.flatMap((l) => INFO_PAGES.map((p) => [infoPath(l, p), [landing(p === "about" ? "AboutPage.tsx" : "ContactPage.tsx"), ...messages(l)]]))),
+  "/shifts": ["src/app/shifts/page.tsx", "src/lib/domain/rotation.ts"],
   "/t": ["src/components/together/FreeTogether.tsx", "src/app/t/page.tsx"],
 };
 
