@@ -67,6 +67,17 @@ const nightFree = (p) => p.evaluate(() => [...document.querySelectorAll('.ft-gri
     await panel.getByRole('button', { name: t('Fill my week') }).click();
     const nights = await A.p.locator('.ft-grid [aria-pressed="true"]').count();
     ok(nights > 0 && nights !== pitman, `${lang}: 12 h nights refills the week (${nights} blocks)`);
+    // It asks for the day the whole pattern began, which is what it counts from (WCW-258): four days ago is the first of three shifts.
+    await A.p.getByTestId('rota-open').click();
+    await panel.locator('select').first().selectOption('pitman');
+    await panel.getByLabel(t('Day this pattern last started')).selectOption({ index: 4 });
+    await panel.getByRole('button', { name: t('Fill my week') }).click();
+    const perDay = await A.p.evaluate(() => [...document.querySelectorAll('.ft-grid .ft-row:not(.ft-head)')].map((r) => r.querySelectorAll('[aria-pressed="true"]').length));
+    ok(perDay.join(' ') === '1 1 1 3 3 1 1', `${lang}: 2-2-3 that began four days ago: three shifts, two days off, two shifts (${perDay.join(' ')})`);
+    await A.p.getByTestId('rota-open').click();
+    await panel.locator('select').first().selectOption('4on4off-night');
+    await panel.getByLabel(t('Day this pattern last started')).selectOption({ index: 0 });
+    await panel.getByRole('button', { name: t('Fill my week') }).click();
     // still editable: tap one marked block off
     await A.p.locator('.ft-grid [aria-pressed="true"]').first().click();
     ok((await A.p.locator('.ft-grid [aria-pressed="true"]').count()) === nights - 1, `${lang}: blocks stay tappable after a template`);

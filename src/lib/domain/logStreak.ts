@@ -52,9 +52,10 @@ const num = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_
 const isoOf = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
 
 /** The streak on `today`. `kept` is what the device remembers from days it no longer holds. */
-export function logStreak(days: readonly string[], today: string, kept: { best?: number; earned?: Earned } = {}): LogStreak {
+export function logStreak(days: readonly string[], today: string, kept: { best?: number; earned?: Earned; /** Low-battery days (WCW-260): a day off that costs none. */ rest?: readonly string[] } = {}): LogStreak {
   const end = num(today);
   const logged = new Set(days.filter(isISO).map(num).filter((n) => n <= end));
+  const rest = new Set((kept.rest ?? []).filter(isISO).map(num));
   const marks = new Map<string, LogMark>();
   const earned: Earned = { ...kept.earned };
   let run = 0;
@@ -69,6 +70,7 @@ export function logStreak(days: readonly string[], today: string, kept: { best?:
       const hit = REWARDS.find((r) => r.at === run);
       if (hit && !earned[hit.at]) earned[hit.at] = isoOf(n);
     } else if (n === end) mark = "open";
+    else if (run && rest.has(n)) mark = "off";
     else if (run && off) { mark = "off"; off--; }
     else { mark = "none"; run = 0; off = OFF_START; }
     marks.set(isoOf(n), mark);
@@ -107,7 +109,7 @@ export function logsSomething(prev: Lists, next: Lists): boolean {
 interface Stamped { createdAt?: number; by?: string; addedBy?: string; doneBy?: string; doneAt?: number; editedBy?: string; editedAt?: number }
 
 /** In the history, but nothing was put in the planner. */
-const TAKEN_OUT = ["removed", "cleared"];
+const TAKEN_OUT = ["removed", "cleared", "reopened"];
 
 /** Days that carry your name in the planner already, so the streak starts from what you did, on a second device too. */
 export function daysFound(s: { tasks: readonly Stamped[]; shopping: readonly Stamped[]; activity: readonly { by: string; at: number; action: string }[] }, me: string, dayOf: (ms: number) => string): string[] {

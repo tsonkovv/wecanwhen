@@ -6,10 +6,15 @@ import { fmtTimeRange } from "./dates";
 import type { AvailabilityEntry } from "./store";
 import { withUse, type Uses } from "./dayButtons";
 
+/** A shift in the app's language. "Off" is a day off here; without the context it is a switch that is off (WCW-258). */
+export function shiftWord(id: string): string | undefined {
+  const word: Record<string, string> = { early: trc("shift", "Early"), late: trc("shift", "Late"), night: trc("shift", "Night"), off: trc("shift", "Off") };
+  return word[id];
+}
+
 /** The starter buttons in the app's language (WCW-099); once saved, a button keeps its name. */
 function starters(): Stamp[] {
-  const name: Record<string, string> = { early: trc("shift", "Early"), late: trc("shift", "Late"), night: trc("shift", "Night"), off: trc("shift", "Off") };
-  return STARTER_STAMPS.map((s) => ({ ...s, name: name[s.id] ?? s.name }));
+  return STARTER_STAMPS.map((s) => ({ ...s, name: shiftWord(s.id) ?? s.name }));
 }
 
 /**

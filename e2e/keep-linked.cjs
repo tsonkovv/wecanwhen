@@ -214,7 +214,7 @@ async function keep(P, link) {
     await P.p.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); }).catch(() => {});
     await P.p.getByRole('button', { name: 'Keep it in WeCanWhen' }).click();
     await P.p.getByText('Couldn’t reach your account, so nothing is kept yet.').waitFor();
-    ok((await couples(P)).length === 0 && /\/t#/.test(P.p.url()), 'the account can’t be reached: it says so, and nothing is kept');
+    ok((await couples(P)).length === 0 && /\/t(\/result)?#/.test(P.p.url()), 'the account can’t be reached: it says so, and nothing is kept');
     await P.ctx.unroute(/\/_next\/static\/chunks\/.*\.js/);
     await P.ctx.close();
   });

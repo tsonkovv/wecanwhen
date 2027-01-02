@@ -6,6 +6,31 @@
   .today-widget:empty { display: none; }
 
 
+  /* ---------- What the others asked (WCW-259): the answers share the width, each a thumb wide ---------- */
+  .asked-answers > * { flex: 1 1 auto; }
+  .asked-new { pointer-events: none; }
+  .asked-name:focus { outline: none; }
+
+  /* ---------- Low-battery day (WCW-260): the battery fills as you let go of things ---------- */
+  .low-card { scroll-margin-block: 12px; }
+  /* Large text: a long word or a time breaks inside its row, never past the card. */
+  .low-card, .low-card * { min-width: 0; overflow-wrap: anywhere; }
+  :is(.low-card, .week-plans) .meta-part { position: relative; }
+  :is(.low-card, .week-plans) .meta-part.is-whole { white-space: normal; }
+  :is(.low-card, .week-plans) .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  /* Beside the words, not in front of them: a line breaks after a dot, and a long link left the dot a line of its own. */
+  :is(.low-card, .week-plans) .meta-dot { position: absolute; inset-inline-start: 0; margin: 0; }
+  .low-choose { padding-block: 8px 4px; padding-inline-start: 36px; }
+  .low-more { flex: none; margin-block: -6px; margin-inline-end: -8px; }
+  .low-more svg { transition: transform var(--dur-quick) var(--ease-out); }
+  .low-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .low-battery { position: relative; flex: none; width: 48px; height: 26px; margin-inline-end: 5px; padding: 3px; border-radius: 9px; border: 2px solid var(--color-text-primary); color: var(--color-text-primary); }
+  .low-battery::after { content: ""; position: absolute; inset-block: 6px; inset-inline-end: -6px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
+  .low-cell { display: block; height: 100%; overflow: hidden; border-radius: 4px; }
+  .low-fill { display: block; height: 100%; border-radius: 4px; background: var(--color-border-green); transition: transform var(--dur-move) var(--ease-out), background-color var(--dur-move) var(--ease-out); }
+  .low-battery[data-low] .low-fill { background: var(--color-border-orange); }
+  @media (prefers-reduced-motion: reduce) { .low-fill { transition: background-color var(--dur-quick) linear; } .low-more svg { transition: none; } }
+
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .week-day { display: grid; justify-items: center; gap: 6px; }
@@ -196,6 +221,7 @@
 .streak-week[data-mark="covered"] { border-style: dashed; border-color: var(--color-accent); }
 .streak-week[data-mark="paused"] { background: repeating-linear-gradient(135deg, var(--color-background-surface) 0 3px, var(--color-border) 3px 4px); }
 .streak-week[data-mark="open"] { border-color: var(--color-border-emphasized); }
+.week-run .streak-week[data-mark="none"] { border-color: var(--color-border-emphasized); } /* seen on the sheet's white too */
 @media (prefers-reduced-motion: no-preference) {
   .streak-week[data-mark="kept"]:last-child { animation: streak-in 420ms var(--ease-standard, ease) both; }
   @keyframes streak-in { from { transform: scaleX(0.4); opacity: 0.4; } to { transform: none; opacity: 1; } }
@@ -205,3 +231,71 @@
 .install-how { list-style: decimal; margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
 .install-how li { display: list-item; }
 .install-how li::marker { color: var(--color-accent); font-weight: 600; }
+
+/* ---------- Today together (WCW-261) ---------- */
+@layer app {
+  .score { all: unset; box-sizing: border-box; display: grid; gap: 6px; width: 100%; padding: 14px 14px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: var(--radius-container) var(--radius-container) 0 0; transition: var(--press-back); }
+  .score:last-child { border-radius: var(--radius-container); }
+  .score:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+  .score-top { display: flex; align-items: end; justify-content: space-between; gap: 12px; min-height: 58px; }
+  .score-n, .score-head { font-family: var(--font-family-heading); font-weight: 800; color: var(--color-text-primary); }
+  .score-n { flex: none; font-size: 32px; line-height: 1; letter-spacing: -.02em; }
+  .score-head { font-size: 20px; line-height: 1.15; min-width: 0; text-wrap: balance; }
+  /* On the narrowest phones the words of a week with nothing yet stand where its dots will be, over the days. */
+  @media (max-width: 359px) {
+    .score-top:has(.score-head) { display: grid; grid-template-columns: 1fr; }
+    .score-top:has(.score-head) > * { grid-area: 1 / 1; justify-self: end; }
+    .score-top > .score-head { align-self: start; justify-self: start; }
+  }
+  .score-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* What may stand here after the next tick lies under it, unseen: the row is as tall before as after. */
+  .score-words { min-width: 0; display: grid; }
+  .score-words > * { grid-area: 1 / 1; min-width: 0; }
+  .score-room { visibility: hidden; }
+  .score.is-quiet { padding-block: 12px; }
+  /* Seven narrow days, each as tall as five pairs of dots, so the row never grows as the week fills. */
+  .score-days { flex: none; display: grid; grid-template-columns: repeat(7, 20px); column-gap: 5px; }
+  .score-day { display: grid; justify-items: center; gap: 4px; }
+  .score-dots { display: flex; flex-flow: row wrap-reverse; align-content: flex-start; gap: 2px; width: 14px; height: 38px; }
+  .score-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+  .score-letter { box-sizing: border-box; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid transparent; font-size: 11px; font-weight: 700; line-height: 1; color: var(--color-text-primary); }
+  .score-day[data-ahead] .score-letter { color: var(--color-text-secondary); }
+  .score-day[data-now] .score-letter { color: var(--color-text-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .score-letter[data-together] { background: var(--color-background-green); border-color: var(--color-border-green); }
+  .score-day[data-now] .score-letter[data-together] { color: var(--color-text-primary); }
+  @media (min-width: 600px) {
+    .score { grid-template-columns: auto 1fr; align-items: end; column-gap: 20px; }
+    .score > .score-top { display: contents; }
+    .score-top > .score-days { order: 3; }
+    .score:has(.score-days) { grid-template-columns: auto 1fr auto auto; }
+    .score-foot { min-height: 20px; }
+    .score:has(.score-days) .score-foot { display: contents; }
+    .score:has(.score-days) .score-foot > :last-child { order: 4; } /* the way in stands at the end of the row */
+    .score.is-quiet { grid-template-columns: 1fr; }
+    .score-words > :first-child { align-self: end; } /* on the line of the number, whatever is kept free above it */
+  }
+  /* What was just ticked arrives; what was there when the screen opened is simply there. */
+  @media (prefers-reduced-motion: no-preference) {
+    .score[data-live] .score-dots i { transition: opacity var(--dur-move) var(--ease-out), scale var(--dur-move) var(--ease-out); @starting-style { opacity: 0; scale: .5; } }
+    .score[data-live] .score-letter { transition: background-color var(--dur-move) var(--ease-out), border-color var(--dur-move) var(--ease-out); }
+    .score-dots[data-full] { animation: score-full 420ms var(--ease-out); }
+  }
+
+  .day-rows[data-under] { border-block-start: 1px solid var(--color-border); }
+  .day-more { border-block-start: 1px solid var(--color-border); }
+  .day-glyph { width: 24px; display: grid; place-items: center; }
+  /* Two quiet answers under the question, their words in line with it. */
+  .day-no { margin-inline: -12px -44px; margin-block-end: -6px; }
+  .day-said .plan-acts { margin-inline-end: -44px; }
+  @media (max-width: 359px) { .day-no { margin-inline-start: -8px; } }
+
+  .score-how { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .score-how li { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; gap: 10px; }
+  .score-how strong { font-family: var(--font-family-heading); font-size: 20px; font-weight: 800; line-height: 1.2; text-align: end; font-variant-numeric: tabular-nums; }
+}
+@layer app-overrides {
+  @media (max-width: 359px) { .day-no .astryx-button { padding-inline: 8px; } }
+  /* The sheet's lines begin where its headings do. */
+  .week-plans { margin-inline: calc(-1 * var(--spacing-2)); }
+}
+@keyframes score-full { 40% { translate: 0 -3px; } }

@@ -12,7 +12,7 @@
  *  - with "follow my sleep" on (WCW-203), the hours after a night shift are quiet too.
  */
 
-export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together" | "remind";
+export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together" | "remind" | "ask_new" | "ask_answered";
 
 export interface Item {
   id: number;
@@ -70,10 +70,14 @@ export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in",
 export const TYPE_OF: Record<Kind, NotifyType> = {
   plan_soon: "plans", poll_new: "polls", poll_closing: "polls", whos_in: "whos_in",
   task_assigned: "tasks", task_due: "tasks", groceries: "groceries", together: "together", remind: "reminders",
+  ask_new: "whos_in", ask_answered: "whos_in", // questions with a one-tap answer (WCW-259)
 };
 export const PRO_KINDS: ReadonlySet<Kind> = new Set(["task_assigned", "task_due", "groceries", "together", "remind"]);
 /** Kinds that wait for the daily round-up instead of going out straight away. */
 export const ROUNDUP_KINDS: ReadonlySet<Kind> = new Set(["task_due", "groceries", "together"]);
+
+/** Questions and answers (WCW-259): a busy day of them leaves the day's last alert for a plan that begins. */
+const ASK_KINDS: ReadonlySet<Kind> = new Set(["ask_new", "ask_answered"]);
 
 /** What actually applies: stored choices, with free limits for people without Pro. */
 export function effectivePrefs(stored: Partial<Prefs> | null | undefined, pro: boolean): Prefs {
@@ -177,7 +181,7 @@ export function decide(items: Item[], ctx: Ctx): Decision {
   const later = roundupDue ? live.filter((i) => ROUNDUP_KINDS.has(i.kind)) : [];
   const out = [...urgent, ...later];
   if (!out.length) return none;
-  if (sentToday >= prefs.max_per_day) {
+  if (sentToday >= (out.every((i) => ASK_KINDS.has(i.kind)) ? Math.max(1, prefs.max_per_day - 1) : prefs.max_per_day)) {
     // Over the cap: urgent things would be stale tomorrow, so let them go; round-up items wait.
     return { ...none, dropped: [...dropped, ...urgent.map((i) => ({ id: i.id, why: "capped" as const }))] };
   }
@@ -200,6 +204,12 @@ const dayAndTime = (iso: string, tz: string) => {
     return "";
   }
 };
+/** A day in numbers, the hour with it unless it is midnight (whole days): "19.12. 19:00". Reads the same in every language. */
+const numbers = (iso: string, tz: string) => {
+  const { date } = localClock(new Date(iso), tz), [, m, d] = date.split("-").map(Number), at = time(iso, tz);
+  return `${d}.${m}.${at && at !== "00:00" ? ` ${at}` : ""}`;
+};
+const asked = (it: Item) => (/[?]\s*$/.test(it.subject) ? it.subject : `${it.subject}?`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /**
  * How far off a long-term reminder's date is on the day it is sent, in the same steps as the
@@ -224,11 +234,13 @@ export function line(it: Item, tz: string, today: string): string {
     case "poll_new": return `New poll: ${it.subject}`;
     case "poll_closing": return `Vote before it closes ${it.detail || "soon"}: ${it.subject}`;
     case "whos_in": return `${it.detail}: ${it.subject}`;
-    case "task_assigned": return `New to-do for you: ${it.subject}`;
+    case "task_assigned": return `New task for you: ${it.subject}`;
     case "task_due": return it.at ? `${it.subject} at ${time(it.at, tz)}` : `${it.subject}, due today`;
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
     case "remind": return [it.subject, away(it.detail, today)].filter(Boolean).join(", ");
+    case "ask_new": return [it.detail, asked(it), it.at && numbers(it.at, tz)].filter(Boolean).join(" · ");
+    case "ask_answered": return `${it.subject} · ${it.detail}`;
   }
 }
 
@@ -241,12 +253,15 @@ function single(it: Item, tz: string, today: string): Pick<Message, "title" | "b
     case "whos_in": return { title: it.subject, body: it.detail };
     case "task_assigned": {
       const when = it.at ? dayAndTime(it.at, tz) : capital(away(it.detail, today));
-      return { title: "New to-do for you", body: `${it.subject}${when ? ` · ${when}` : ""}${where}` };
+      return { title: "New task for you", body: `${it.subject}${when ? ` · ${when}` : ""}${where}` };
     }
     case "task_due": return { title: "Due today", body: line(it, tz, today) };
     case "groceries": return { title: "Shopping list", body: line(it, tz, today) };
     case "together": return { title: "You’re all free", body: `${it.space_name}: ${dayAndTime(it.at ?? it.due_at, tz)}. Make a plan?` };
     case "remind": return { title: it.subject, body: [capital(away(it.detail, today)), it.space_name].filter(Boolean).join(" · ") };
+    // Names, the thing and numbers: no English sentence for a question that asks for a quick answer. `at`: another time.
+    case "ask_new": return { title: asked(it), body: [it.detail || it.space_name, it.at && numbers(it.at, tz)].filter(Boolean).join(" · ") };
+    case "ask_answered": return { title: it.subject, body: it.detail };
   }
 }
 

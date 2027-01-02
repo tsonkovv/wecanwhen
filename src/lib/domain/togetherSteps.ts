@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql 20261220131349_landing_demo.sql, 20261220170000_weekly_streak.sql, 20261220190000_limit_hits.sql, 20261220210000_sample_templates.sql and 20261221090000_install_after_aha.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql 20261220131349_landing_demo.sql, 20261220170000_weekly_streak.sql, 20261220190000_limit_hits.sql, 20261220210000_sample_templates.sql and 20261221090000_install_after_aha.sql, 20261230090500_wave1_counts.sql, 20261230190000_group_links.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -42,7 +42,12 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   "sample_view", "sample_convert", "template_use", "idea_search",
   // WCW-205 install after the aha (Muse item 14): the Home Screen offer shown / opened, the app installed
   // (once per device), and the week-4 return of a device split by installed or browser. Off until FUNNEL_COUNT_ON.
-  "install_offer_shown", "install_offer_tap", "app_installed", "w4_back_installed", "w4_back_browser"] as const;
+  "install_offer_shown", "install_offer_tap", "app_installed", "w4_back_installed", "w4_back_browser",
+  // WCW-259 Wave 1: a typed line read and shown as a card, that card added, another person's question answered, a lighter
+  // day shown / taken, something ticked off on Today, the week's picture sent. Off until WAVE1_COUNT_ON (domain/waveCount.ts).
+  "drop_created", "drop_confirmed", "partner_answered", "low_battery_proposed", "low_battery_accepted", "score_tick", "week_picture_shared",
+  // WCW-263 groups on a free-time link: the third and the fourth person in one link, a link made by somebody who answered one.
+  "three_in", "four_in", "own_link"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);

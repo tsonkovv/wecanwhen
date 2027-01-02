@@ -25,6 +25,7 @@ Switches (in code, so a change is a reviewed PR):
 | `PLAN_COUNT_ON` | `src/lib/domain/planCount.ts` | **on** (Plamen 2026-12-20, PR 338) | pricing → checkout steps |
 | `CHANNEL_COUNT_ON` | `src/lib/domain/channels.ts` | off (waits on Plamen, WCW-D77 privacy paragraph) | from_/join_/page_ steps |
 | `FUNNEL_COUNT_ON` | `src/lib/domain/funnelCount.ts` | **on** (Plamen 2026-12-20, WCW-D110; live from the next release) | visit, plan_made, sunday_*, rota_saved and all segments |
+| `WAVE1_COUNT_ON` | `src/lib/domain/waveCount.ts` | off (waits on Plamen: its sentence on the privacy page, WCW-D162) | the seven Wave 1 steps below; needs `FUNNEL_COUNT_ON` too |
 
 Setting `FUNNEL_COUNT_ON` back to false and releasing stops all new counting and hides its privacy paragraph (rollback).
 
@@ -37,6 +38,8 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 counted the tap, and the sender and the app as well; now they count what happened: `visit` leaves out the app and links
 that hold somebody's times, `link_sent`, `link_nudged`, `link_extended` and `result_shared` count once the share sheet or
 the clipboard took the link, `link_opened` once per link and tab, `answered` leaves out the sender's own second answer.
+From the release with WCW-263 `answered` and `link_opened` also leave out whoever answered that link before and now opens
+somebody else's answer to it: in a group they counted once per link that came back.
 What no counter can tell without an identifier: the sender who opens the own link in another browser counts as
 `link_opened`, and a share sheet that took a link doesn't say that anybody got it.
 
@@ -49,6 +52,8 @@ What no counter can tell without an identifier: the sender who opens the own lin
 | 2a | Link sent | `link_sent`, `link_nudged`, `link_extended` | together_counts | the share sheet or the clipboard took the link: sent / a nudge after a day (a plain "Send again" isn't counted) / kept going a week. A closed sheet counts nothing | live |
 | 3 | Partner opens | `link_opened` | together_counts + segments | somebody who isn't in it opens a link, once per link and tab, never on the phone it was sent from | live |
 | 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | somebody gives their free times, also somebody added on the sender's phone; not the sender's own second answer | live |
+| 4a | Groups | `three_in`, `four_in` | together_counts | somebody's times made it three, or four, people in one link: by answering a link that had two in it, or by putting the answers together. `four_in` is "a link that got 3 answers" (WCW-263) | from the release with WCW-263; its migration first |
+| 4b | The loop | `own_link` | together_counts | a link made on a phone that has answered somebody else's, as long as that one still runs (WCW-263) | from the release with WCW-263; its migration first |
 | 5 | Overlap | `overlap_shown` (Today only, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | Today shows a shared time / the result left the phone / the picture was saved or shared / tapped into a calendar. `overlap_shown` stays Today's: `private.loop_metrics` divides plans by it, and /t makes none (WCW-252) | live |
 | 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | live |
 | 7 | Plan kept | `plan_kept` ("it happened" tap), `kept` (Free Together kept as a space) | together_counts | | live |
@@ -69,6 +74,24 @@ Seven of these steps can also go to PostHog EU, only after a visitor taps Yes, s
 `visit`→`visitor_landing`, `link_made`→`link_created`, `answered`→`partner_answered`, `overlap_shown` (+ /t result)→`overlap_shown`,
 `plan_made`→`plan_created`, sign-up screen shown→`signup_started`, `checkout_view`→`checkout_started`. The counter above stays the
 number of record. Off until `POSTHOG_ON`; details and Plamen's steps in `engineering/POSTHOG.md`.
+
+## Wave 1 (WCW-259 to WCW-262)
+
+Seven more steps of the same daily counter, `count_together_step(step)`: a day, a step name and a number. They never go to
+PostHog and are never split into segments. What somebody typed, a name, a time or an id is not in them.
+
+| Step | When it fires | Slice |
+| --- | --- | --- |
+| `drop_created` | a line in the one field was read and shown as a card, once each time the field is opened (not per letter) | 1 |
+| `drop_confirmed` | the card's button was tapped and the thing was added | 1 |
+| `partner_answered` | somebody answered a question another person asked them (a plan, a poll, a task, shopping, a cost), on Today, in *Who’s in* or in the poll itself. Changing the answer counts again. A vote from a poll's link, without the app, isn't counted here | 1 |
+| `low_battery_proposed` / `low_battery_accepted` | “Take it easy today” was tapped and a lighter day shown / it was taken (“Make it lighter” or “Take it easy”) | 2, on since 0.9.0 |
+| `score_tick` | something ticked off that gave the week a point: a task, a chore, something bought, or a plan that happened, while Today was on the screen. Taking it back counts nothing | 3, on since 0.9.0 |
+| `week_picture_shared` | the week's picture was handed to another app or saved, from any of the places it opens from. Closing the phone's own share sheet counts nothing | 4, off until `NEXT_PUBLIC_WEEK_PICTURE` |
+
+`private.wave1_weekly` (SQL editor) gives them per ISO week, with `confirmed_per_created` (guardrail) and
+`answered_per_confirmed` (north star). The second is an upper bound: in a group one thing can get several answers, and a
+thing somebody added for themselves gets none.
 
 ### WeCanEat (WCW-212, off)
 
@@ -97,6 +120,7 @@ is credited to the ad it came from. They are removed from the address bar on arr
 | `private.funnel_weekly_segments` | week × step × labels | splits; any cell under 5 merged into one `(small)` row per week and step |
 | `private.space_cohorts` | shared spaces by creation week | trial within 14 d, paid within 28 d, active in week 2 and week 4 |
 | `private.funnel_export(weeks)` | JSON | the three above in one document, for the weekly export |
+| `private.group_links_weekly` | ISO week | links made, answers, three and four people in one link, own links after an answer; `three_answers_per_link` and `own_links_per_answer`. Upper bounds: two people of a group can each put the same answers together (WCW-263) |
 | older, still valid | | `together_funnel`, `signup_funnel`, `channel_funnel`, `app_funnel`, `loop_metrics`, `space_retention`, `plan_intent_funnel`, `pro_moments`, `checkout_by_moment` |
 
 Note: `paid` in `funnel_weekly` and `plan_intent_funnel` counts any new subscription row (trialing

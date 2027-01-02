@@ -18,6 +18,7 @@
  *    runs, link fragments, query strings, tokens).
  * No framework imports.
  */
+import { isTogetherPath } from "./togetherPath";
 import { MEAL_COUNT_ON } from "./mealFlag";
 import type { SegmentLang, Device, Medium } from "./funnelCount";
 import type { Channel } from "./channels";
@@ -72,7 +73,7 @@ const INTENT = new Set(["/couples-planner", "/plan-with-friends", "/shared-groce
 export function surfaceOf(pathname: string): Surface {
   const p = (pathname || "/").replace(/\.html$/, "").replace(/\/+$/, "").replace(/^\/(cs|pl|uk|bg)(?=\/(t|vote)$)/, "") || "/";
   if (LANDINGS.has(p)) return "landing";
-  if (p === "/t") return "t";
+  if (isTogetherPath(p)) return "t";
   if (p === "/app/pro" || p.startsWith("/app/pro/")) return "pricing";
   if (p === "/app" || p.startsWith("/app/")) return "app";
   if (INTENT.has(p) || /^\/(guides|cs\/navody)(\/|$)/.test(p)) return "intent_page";

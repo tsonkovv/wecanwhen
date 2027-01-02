@@ -7,6 +7,7 @@
 import { addDays, atLocal, fmtRange, isoFromMs, parseISODate } from "./dates";
 import { PARTS, PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
+import type { LinkKind } from "./domain/togetherPath";
 import { formatLocale, tr, trn } from "./i18n";
 import { untilWords } from "./untilWords";
 
@@ -29,6 +30,10 @@ export function blockRange(days: string[], block: number): { start: number; end:
 
 /** Whether the link is about the seven days people call "this week": not the longer spans, and not a week that is still to come. */
 export const isThisWeek = (t: Together, now: number): boolean => (t.span ?? "week") === "week" && t.week <= isoFromMs(now);
+
+/** Which preview the link gets in the chat (WCW-263). `null`: this week, which is what /t has always asked about. */
+export const linkKind = (t: Together, now: number): LinkKind | null =>
+  t.people.length > 1 ? "result" : t.span === "weekends" ? "weekends" : isThisWeek(t, now) ? null : "days";
 
 /** "2 Jan – 8 Jan": which days a link asks about. */
 export function spanWords(days: string[]): string {
@@ -112,7 +117,7 @@ const overThree = (a: { start: number; end: number }) => {
   return d.setHours(3, 0, 0, 0) < a.end;
 };
 /** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour, or a whole day off from a calendar file (WCW-254). */
-const isFromLink = (a: { start: number; end: number; status: AvailabilityStatus; label?: string }) =>
+export const isFromLink = (a: { start: number; end: number; status: AvailabilityStatus; label?: string }) =>
   !a.label && !(a.status === "busy" && overThree(a)) && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
 
 /**

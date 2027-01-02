@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { othersWithAccount } from "../domain/people";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
+import { askRow, availabilityRow, expenseArgs, mealRow, mealTemplateRow, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -335,7 +335,7 @@ const says = (v: unknown, text: string): boolean => v === text || (!!v && typeof
 
 /** What a row belongs to, as the database knows it: its column, and the table that has to have it. */
 const BELONGS: Record<string, [string, string]> = {
-  events: ["from_poll_id", "polls"], polls: ["event_id", "events"], poll_options: ["poll_id", "polls"], poll_votes: ["option_id", "poll_options"], event_responses: ["event_id", "events"], expense_thanks: ["expense_id", "expenses"],
+  events: ["from_poll_id", "polls"], polls: ["event_id", "events"], poll_options: ["poll_id", "polls"], poll_votes: ["option_id", "poll_options"], event_responses: ["event_id", "events"], ask_answers: ["ask_id", "asks"], expense_thanks: ["expense_id", "expenses"],
 };
 
 /** Columns that are emptied when what they point at is deleted; every other row in BELONGS goes with it. */
@@ -374,8 +374,8 @@ class FakeDb {
     if (says(q.payload, "me")) return { data: null, error: { code: "22P02", message: 'invalid input syntax for type uuid: "me"' }, status: 400 };
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
-    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : true));
-    const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id}|${r.member_id}` : (r.space_id as string));
+    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : op === "gt" ? r[col] === undefined || String(r[col]) > String(v) : true));
+    const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id ?? r.ask_id}|${r.member_id}` : (r.space_id as string));
     const t = this.rows(q.table);
     switch (q.action) {
       case "rpc": return { data: null, error: null, status: 200 };
@@ -434,7 +434,7 @@ class Query {
   is(col: string, v: unknown) { this.filters.push(["is", col, v]); return this; }
   in(col: string, v: unknown) { this.filters.push(["in", col, v]); return this; }
   not(col: string, op: string, v: string) { if (op === "in") this.filters.push(["notin", col, v.slice(1, -1).split(",")]); return this; }
-  gt() { return this; }
+  gt(col: string, v: unknown) { this.filters.push(["gt", col, v]); return this; }
   order() { return this; }
   range() { return this; }
   maybeSingle() { this.one = true; return this; }
@@ -1128,6 +1128,182 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
   });
 
+  it("an answer given on a phone that hasn't heard of the new time counts for the old one only: the plan stays where it is now, and is asked about again (WCW-259)", async () => {
+    const E = "00000000-0000-0000-0000-0000000000e7";
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00.000Z", ends_at: "2026-12-19T20:00:00.000Z", all_day: false, created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    Object.assign(db.rows("events")[0], { starts_at: "2026-12-20T18:00:00.000Z", ends_at: "2026-12-20T20:00:00.000Z", title: "Late dinner" }); // moved on another phone meanwhile
+    store.actions.answerEvent(E, "going");
+    await sync.syncNow();
+    expect(db.rows("events")).toMatchObject([{ title: "Late dinner", starts_at: "2026-12-20T18:00:00.000Z", ends_at: "2026-12-20T20:00:00.000Z" }]);
+    expect(db.rows("event_responses")).toEqual([]);
+    expect([store.getState().events[0].title, store.getState().events[0].rsvp, outbox()]).toEqual(["Late dinner", undefined, []]);
+  });
+
+  it("a new name alone doesn't undo an answer, and taking one back needs no check (WCW-259)", async () => {
+    const E = "00000000-0000-0000-0000-0000000000e7";
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00+00:00", ends_at: "2026-12-19T20:00:00+00:00", all_day: false, created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    Object.assign(db.rows("events")[0], { title: "Late dinner" });
+    store.actions.answerEvent(E, "going");
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toMatchObject([{ event_id: E, member_id: MY, answer: "going" }]);
+    Object.assign(db.rows("events")[0], { starts_at: "2026-12-20T18:00:00+00:00", ends_at: "2026-12-20T20:00:00+00:00" });
+    store.actions.answerEvent(E, null);
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toEqual([]);
+  });
+
+  describe("whose task it is, changed on a phone that is behind (WCW-259)", () => {
+    const take = () => store.actions.putTask({ ...store.getState().tasks[0], assignee: "me" });
+    beforeEach(async () => {
+      db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, created_at: "2026-12-14T08:00:00Z" }];
+      await boot(linked());
+    });
+    it("changes nothing else about it", async () => {
+      Object.assign(db.rows("tasks")[0], { title: "Bins and glass", due_on: "2026-12-20" });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Bins and glass", due_on: "2026-12-20", assignee_id: MY, done: false }]);
+      expect(outbox()).toEqual([]);
+    });
+    it("comes too late once it is done or somebody else's", async () => {
+      Object.assign(db.rows("tasks")[0], { assignee_id: JAMIE });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ assignee_id: JAMIE }]);
+      expect(store.getState().tasks[0].assignee).toBe(JAMIE);
+      Object.assign(db.rows("tasks")[0], { assignee_id: null, done: true });
+      await sync.syncNow();
+      expect(store.getState().tasks[0].done).toBe(true);
+    });
+    it("goes up with the rest when more of it changed first, and a chain of hands counts as one", async () => {
+      store.actions.putTask({ ...store.getState().tasks[0], title: "Glass" });
+      take();
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Glass", assignee_id: MY }]);
+      store.actions.putTask({ ...store.getState().tasks[0], assignee: undefined });
+      store.actions.putTask({ ...store.getState().tasks[0], assignee: JAMIE });
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Glass", assignee_id: JAMIE }]);
+    });
+  });
+
+  it("a plan changed and then answered, both still waiting: the change goes up too (WCW-259)", async () => {
+    const E = "00000000-0000-0000-0000-0000000000e7";
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00.000Z", ends_at: "2026-12-19T20:00:00.000Z", all_day: false, created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    store.actions.put("events", { ...store.getState().events[0], title: "Pizza" });
+    store.actions.answerEvent(E, "going");
+    await sync.syncNow();
+    expect(db.rows("events")).toMatchObject([{ title: "Pizza" }]);
+    expect(db.rows("event_responses")).toMatchObject([{ answer: "going" }]);
+  });
+
+  describe("questions with a one-tap answer (WCW-259)", () => {
+    const Q = "00000000-0000-0000-0000-0000000000c1";
+    const members = [{ id: MY, space_id: S, user_id: U, display_name: "Alex", role: "owner" }, { id: JAMIE, space_id: S, user_id: "u2", display_name: "Jamie", role: "member" }];
+    const theirs = () => ({ id: Q, space_id: S, item_kind: "task", item_ids: [T1], starts_at: null, ends_at: null, created_by: "u2", created_at: "2026-12-14T08:00:00Z" });
+    beforeEach(() => {
+      vi.stubEnv("NEXT_PUBLIC_DROP_IT_IN", "beta");
+      db.tables.space_members = members;
+      db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, created_at: "2026-12-14T08:00:00Z" }];
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("mine goes up once, without a time of its own, and is taken back by Undo", async () => {
+      // the database says who asked, and when
+      db.hook = (c) => { if (c.table === "asks" && c.action === "upsert") Object.assign(c.payload as object, { created_by: U, created_at: "2026-12-14T10:00:00Z" }); };
+      await boot(linked());
+      const id = store.actions.ask({ spaceId: S, kind: "task", items: [T1] });
+      expect(Object.keys(askRow(store.getState().asks[0]))).not.toContain("created_by");
+      await sync.syncNow();
+      expect(db.rows("asks")).toMatchObject([{ id, space_id: S, item_kind: "task", item_ids: [T1], starts_at: null, ends_at: null }]);
+      expect(outbox()).toEqual([]);
+      store.actions.unask(id);
+      await sync.syncNow();
+      expect(db.rows("asks")).toEqual([]);
+    });
+
+    it("of somebody else's only my answer goes up, and a second tap takes it back", async () => {
+      db.tables.asks = [theirs()];
+      await boot(linked());
+      expect(store.getState().asks).toMatchObject([{ id: Q, by: JAMIE, kind: "task", items: [T1] }]);
+      store.actions.answerAsk(Q, "yes");
+      await sync.syncNow();
+      expect(db.rows("ask_answers")).toEqual([{ space_id: S, ask_id: Q, member_id: MY, answer: "yes" }]);
+      expect(db.calls.filter((c) => c.table === "asks" && c.action !== "select")).toEqual([]);
+      expect(store.getState().asks[0].answers).toEqual({ me: "yes" });
+      store.actions.answerAsk(Q, null);
+      await sync.syncNow();
+      expect([db.rows("ask_answers"), outbox()]).toEqual([[], []]);
+    });
+
+    it("answered after it was taken back: nothing comes back, and nothing is held", async () => {
+      db.tables.asks = [theirs()];
+      await boot(linked());
+      db.tables.asks = [];
+      store.actions.answerAsk(Q, "no");
+      await sync.syncNow();
+      expect([db.rows("ask_answers"), store.getState().asks, outbox(), heldOps()]).toEqual([[], [], [], []]);
+    });
+
+    it("before the tables exist everything else syncs, and the question stays on this device", async () => {
+      db.hook = (c) => (c.table === "asks" || c.table === "ask_answers" ? { error: { code: "PGRST205", message: `Could not find the table 'public.${c.table}' in the schema cache` }, status: 404 } : undefined);
+      await boot(linked());
+      const id = store.actions.ask({ spaceId: S, kind: "task", items: [T1] });
+      await sync.syncNow();
+      await sync.syncNow(); // pulls again
+      expect([outbox(), heldOps()]).toEqual([[], []]);
+      expect(store.getState().asks.map((a) => a.id)).toEqual([id]);
+      store.actions.unask(id); // Undo
+      await sync.syncNow();
+      expect([outbox(), heldOps(), store.getState().asks]).toEqual([[], [], []]);
+    });
+
+    it("says why when I want it said, and still asks where the database can't hold that yet (WCW-260)", async () => {
+      const start = Date.parse("2026-12-19T18:00:00Z"), late = { start: start + 86_400_000, end: start + 88_200_000 };
+      let isOld = false;
+      db.hook = (c) => {
+        if (c.table !== "asks" || c.action !== "upsert") return;
+        const row = [c.payload].flat()[0] as object;
+        if (isOld && "reason" in row) return { error: { code: "PGRST204", message: "Could not find the 'reason' column of 'asks' in the schema cache" }, status: 400 };
+        Object.assign(row, { created_by: U, created_at: "2026-12-14T10:00:00Z" });
+      };
+      await boot(linked());
+      const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
+      const a = store.actions.ask({ spaceId: S, kind: "event", items: [E], ...late, why: "low_battery" }), b = store.actions.ask({ spaceId: S, kind: "event", items: [E] });
+      await sync.syncNow();
+      expect(db.rows("asks").map((r) => [r.id, r.reason])).toEqual([[a, "low_battery"], [b, undefined]]);
+      store.actions.unask(a);
+      await sync.syncNow();
+      isOld = true;
+      const again = store.actions.ask({ spaceId: S, kind: "event", items: [E], ...late, why: "low_battery" });
+      await sync.syncNow();
+      expect([db.rows("asks").map((r) => r.id).sort(), outbox(), heldOps()]).toEqual([[again, b].sort(), [], []]);
+    });
+
+    it("reads why somebody asks, and nothing it doesn't know", () => {
+      const why = (reason: string | null) => rowsToLocal(rows({ members: members as never, asks: [{ ...theirs(), reason }] }), U).data.asks?.[0].why;
+      expect([why("low_battery"), why("hungover"), why(null)]).toEqual(["low_battery", undefined, undefined]);
+    });
+
+    it("the public release doesn't read them", async () => {
+      vi.stubEnv("NEXT_PUBLIC_DROP_IT_IN", "");
+      await boot(linked());
+      expect(db.calls.filter((c) => c.table === "asks" || c.table === "ask_answers")).toEqual([]);
+    });
+
+    it("answers count only from people themselves, and a question of somebody who left is gone", () => {
+      const { data } = rowsToLocal(rows({
+        members: [...members, { id: "m3", space_id: S, user_id: null, display_name: "Kai", role: "member" }] as never,
+        asks: [theirs(), { ...theirs(), id: "c2", created_by: "gone" }, { ...theirs(), id: "c3", item_kind: "banana" }],
+        askAnswers: [{ space_id: S, ask_id: Q, member_id: MY, answer: "change", created_by: U }, { space_id: S, ask_id: Q, member_id: "m3", answer: "yes", created_by: "u2" }, { space_id: S, ask_id: Q, member_id: JAMIE, answer: "maybe" as never }],
+      }), U);
+      expect(data.asks).toEqual([{ id: Q, spaceId: S, kind: "task", items: [T1], by: JAMIE, at: Date.parse("2026-12-14T08:00:00Z"), answers: { me: "change" } }]);
+    });
+  });
+
   it("keeps plans syncing and answers on this device before the who's-in table exists", async () => {
     const start = Date.parse("2026-12-19T18:00:00Z");
     const missing = { error: { code: "PGRST205", message: "Could not find the table 'public.event_responses' in the schema cache" }, status: 404 };
@@ -1714,7 +1890,7 @@ describe("sync engine (WCW-036)", () => {
   }
 
   /** What a change of one table is written to: a poll's votes have their own. */
-  const writtenTo = (table: string) => (table === "polls" ? ["polls", "poll_votes"] : [table]);
+  const writtenTo = (table: string) => (table === "polls" ? ["polls", "poll_votes"] : table === "events" ? ["events", "event_responses"] : [table]);
   const CHANGES = [
     ["a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.put("events", { ...store.getState().events[0], title: "Theatre" })],
     ["free time", "availability", "availability", { member_id: MY, status: "free", ...evening }, () => { const a = store.getState().availability[0]; store.actions.swapAvailability([X], [{ ...a, status: "busy" }]); }],
@@ -2322,6 +2498,60 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow();
     await sync.syncNow();
     expect(store.saveFailedNow()).toBe(false);
+  });
+
+  it("the line about a tick is up before the tick itself: whoever reads the item then has the line too (WCW-261)", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false }];
+    await boot(linked());
+    db.calls.length = 0;
+    store.actions.toggleTask(T1);
+    await vi.advanceTimersByTimeAsync(1000);
+    const up = db.calls.filter((c) => c.action !== "select" && ["tasks", "list_activity"].includes(c.table)).map((c) => c.table);
+    expect(up).toEqual(["list_activity", "tasks"]);
+  });
+
+  it("what was said about plans comes down for longer than the rest of the history, once each (WCW-261)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TOGETHER_SCORE", "beta");
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const line = (n: number, list: string, action: string, days: number) => ({ id: `00000000-0000-0000-0000-0000000000a${n}`, space_id: S, list, item_id: N1, title: "Plan", action, member_id: MY, at: ago(days) });
+    await boot(linked());
+    db.tables.list_activity = [line(1, "plans", "kept", 100), line(2, "plans", "missed", 2), line(3, "tasks", "done", 2), line(4, "tasks", "done", 100)];
+    await sync.syncNow();
+    expect(store.getState().activity.map((a) => [a.action, a.id.slice(-1)]).sort()).toEqual([["done", "3"], ["kept", "1"], ["missed", "2"]]);
+    vi.unstubAllEnvs();
+  });
+
+  it("an answer about a plan waits here until the account takes it, a line about a list doesn't (WCW-261)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TOGETHER_SCORE", "beta");
+    const E = "00000000-0000-0000-0000-0000000000e7", ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    db.tables.events = [{ id: E, space_id: S, title: "Dinner", starts_at: ago(3), ends_at: ago(1), all_day: false, created_at: ago(90) }];
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false }];
+    Object.assign(db.rows("spaces")[0], { kind: "couple" });
+    await boot(linked());
+    db.hook = (c) => (c.table === "list_activity" && c.action !== "select" ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+    store.actions.toggleTask(T1);
+    store.actions.sayPlan(E, "kept");
+    await vi.advanceTimersByTimeAsync(3000);
+    const waits = () => (JSON.parse(storage.get("wcw-outbox-held-v1") ?? "[]") as { kind: string }[]).map((o) => o.kind);
+    expect(waits()).toEqual(["activity"]);
+    db.hook = null;
+    await sync.syncNow();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(db.rows("list_activity").map((r) => r.action)).toEqual(["kept"]);
+    expect(waits()).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+
+  it("signed out: what this phone noted about my plans waits for me, and nobody else gets it (WCW-261)", async () => {
+    await boot(linked());
+    storage.set("wcw-kept", JSON.stringify({ [N1]: { a: "kept", day: "2026-12-10" } }));
+    await sync.onSession(null);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession({ user: { id: "00000000-0000-0000-0000-0000000000ee" } } as never);
+    expect(storage.has("wcw-kept")).toBe(false);
+    await sync.onSession(null);
+    await sync.onSession(session);
+    expect(JSON.parse(storage.get("wcw-kept")!)).toEqual({ [N1]: { a: "kept", day: "2026-12-10" } });
   });
 
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {

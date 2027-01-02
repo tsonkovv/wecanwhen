@@ -1,3 +1,6 @@
+import { DROP_IT_IN } from "./domain/dropFlag";
+import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 import type { StartStepId, TipDef } from "./domain/tips";
 import type { IconName } from "@/components/Icon";
@@ -121,7 +124,10 @@ export interface GoodToKnow {
 }
 
 export const GOOD_TO_KNOW: GoodToKnow[] = [
-  { id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true },
+  ...(DROP_IT_IN
+    ? [{ id: "drop-in", title: msg("Type it the way you’d say it"), body: msg("In Add, write one line: “Dinner Fri 7pm” is a plan, “cinema or theatre?” a poll, “rent 4500” a cost. Tap another type if it guessed wrong."), href: "/app", icon: "pencil" } satisfies GoodToKnow]
+    : [{ id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true } satisfies GoodToKnow]),
+  ...(LOW_BATTERY ? [{ id: "low-battery", title: msg("Take it easy today"), body: msg("This button on Today moves what can wait and asks for a shorter evening. Nothing changes before your yes, and Undo takes all of it back."), href: "/app", icon: "battery" } satisfies GoodToKnow] : []),
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
@@ -130,8 +136,11 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "arrange-budget", title: msg("Arrange Budget"), body: msg("Choose which cards Budget shows and in what order: Edit, then “Arrange this page”."), href: "/app/budget", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
+  ...(TOGETHER_SCORE ? [{ id: "score", title: msg("Your week together"), body: msg("Tap the top of “Today together” to see how it counts, change what you said about a plan, or pause a week."), href: "/app", icon: "calendarCheck" } satisfies GoodToKnow] : []),
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
-  { id: "log-streak", title: msg("Six stamps to collect"), body: msg("Every day you log something prints the next stamp a little further. Tap your streak on Today to see them all, and the days off you have saved up."), href: "/app", icon: "sparkles" },
+  { id: "log-streak", title: msg("Six stamps to collect"), ...(TOGETHER_SCORE
+    ? { body: msg("Every day you log something prints the next stamp a little further. Tap your streak on your profile to see them all, and the days off you have saved up."), href: "/app/you" }
+    : { body: msg("Every day you log something prints the next stamp a little further. Tap your streak on Today to see them all, and the days off you have saved up."), href: "/app" }), icon: "sparkles" },
   { id: "reminders", title: msg("Things easy to forget"), body: msg("Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time."), href: "/app/reminders", icon: "tag" },
   { id: "mute-alert", title: msg("Turn an alert off from the alert"), body: msg("On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens."), href: "/app/notifications", icon: "bell" },
   { id: "rota-link", title: msg("Fill a link from your rota"), body: msg("On a Free Together link, “From my rota” marks your week from a 2-2-3, 12 h nights or another rota. “See an example first” shows what an overlap looks like."), href: "/t", icon: "repeat" },
@@ -145,5 +154,5 @@ export const START_STEPS: Record<StartStepId, { title: string; body: string; hre
   mark: { title: msg("Mark when you’re free"), body: msg("Paint your shifts or mark a few free evenings."), href: "/app/paint", icon: "calendar" },
   invite: { title: msg("Bring someone in"), body: msg("Plans need two. Send an invite from your space."), href: "/app/spaces", icon: "users" },
   plan: { title: msg("Make a plan"), body: msg("Pick a free time you share and turn it into a plan."), href: "/app/find-time", icon: "calendarCheck" },
-  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a to-do, for everyone in the space."), href: "/app/spaces", icon: "list" },
+  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a task, for everyone in the space."), href: "/app/spaces", icon: "list" },
 };

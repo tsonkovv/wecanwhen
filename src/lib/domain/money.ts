@@ -2,8 +2,9 @@
  * Group expense ledger maths. Integer minor units only (cents, haléře).
  * Records money owed; never moves money (PRODUCT-CONTRACT.md).
  */
+import { DROP_IT_IN } from "./dropFlag";
 
-export type Currency = "CZK" | "EUR" | "USD" | "GBP";
+export type Currency = "CZK" | "EUR" | "USD" | "GBP" | "PLN";
 
 export interface Money {
   amountMinor: number;
@@ -134,7 +135,7 @@ export function suggestSettlements(currency: Currency, bal: Map<string, number>)
   return out;
 }
 
-const MINOR_DIGITS: Record<Currency, number> = { CZK: 2, EUR: 2, USD: 2, GBP: 2 };
+const MINOR_DIGITS: Record<Currency, number> = { CZK: 2, EUR: 2, USD: 2, GBP: 2, PLN: 2 };
 
 export function formatMoney(m: Money, locale: string): string {
   const digits = MINOR_DIGITS[m.currency];
@@ -150,6 +151,7 @@ export function formatMoney(m: Money, locale: string): string {
 /** "36.50" for 3650: how a saved amount goes back into its field. */
 export const amountText = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2) : String(minor / 100));
 
+const SIGN = `€|\\$|£|eur|czk|usd|gbp|kč|kc${DROP_IT_IN ? "|pln|zł|zl" : ""}`, SIGN_FIRST = new RegExp(`^(${SIGN})`, "i"), SIGN_LAST = new RegExp(`(${SIGN})$`, "i");
 /**
  * Reads an amount the way people type it (Postel's law) into integer minor units,
  * or null when it can't be read without guessing. Accepts "12,50", "12.5",
@@ -160,7 +162,7 @@ export const amountText = (minor: number) => (minor % 100 ? (minor / 100).toFixe
  */
 export function parseAmountMinor(raw: string): number | null {
   let t = raw.normalize("NFKC").replace(/[\s\u00a0\u202f]/g, "");
-  t = t.replace(/^(€|\$|£|eur|czk|usd|gbp|kč|kc)/i, "").replace(/(€|\$|£|eur|czk|usd|gbp|kč|kc)$/i, "");
+  t = t.replace(SIGN_FIRST, "").replace(SIGN_LAST, "");
   t = t.replace(/[.,]-$/, ""); // "120,-"
   if (!/^\d[\d.,']*$/.test(t) || /[.,']$/.test(t)) return null;
   t = t.replace(/'/g, "");

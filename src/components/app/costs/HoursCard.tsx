@@ -16,7 +16,7 @@ import { todayISO } from "@/lib/dates";
 import { hourRecap, perHour } from "@/lib/domain/costsTogether";
 import { monthOf } from "@/lib/domain/budget";
 import { formatMoney } from "@/lib/domain/money";
-import { loadKept } from "@/lib/kept";
+import { keptLog } from "@/lib/planAnswer";
 import { capital, formatLocale, tr } from "@/lib/i18n";
 import type { Space, State } from "@/lib/store";
 
@@ -25,7 +25,7 @@ const num = (n: number) => new Intl.NumberFormat(formatLocale(), { maximumFracti
 
 export function HoursCard({ s, sp }: { s: State; sp: Space }) {
   const [now] = useState(() => Date.now());
-  const [log] = useState(loadKept);
+  const [log] = useState(() => keptLog(s));
   if (sp.members.length < 2) return null;
   const month = monthOf(todayISO());
   const r = hourRecap(s.events, s.expenses, sp.id, month, now, (id) => log[id]?.a === "missed" || log[id]?.a === "moved");

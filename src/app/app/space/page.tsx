@@ -45,6 +45,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
+import { countIfAsked } from "@/lib/askCount";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
@@ -312,7 +313,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label={tr("Add task")} placeholder={tr("New task")} onAdd={(v) => actions.addTask(sp.id, v)} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
-      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
+      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One task was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} task was added for you since you last looked. Tap one for the details.", "{n} tasks were added for you since you last looked. Tap one for the details.")}</Text>}
       <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.every((t) => t.quiet) ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
@@ -442,7 +443,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               label={o.label}
                               description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ") : undefined}
                               value={mine}
-                              onChange={(on) => { if (on !== mine) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id); } }}
+                              onChange={(on) => { if (on !== mine) { if (on) { haptic("tap"); countIfAsked("poll", p.id); } actions.toggleVote(p.id, o.id); } }}
                             />
                           )}
                           {total > 0 && <Text weight="semibold" hasTabularNumbers><RollingNumber value={String(o.votes.length)} /></Text>}

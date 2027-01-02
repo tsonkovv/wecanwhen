@@ -19,7 +19,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
 import {
-  ACCENTS, LOOKS, getPrefs, haptic, isOn, localeWeekStart, resetPrefs, setPrefs, settingsChanged, usePrefs, weekStartDay,
+  ACCENTS, LOOKS, getPrefs, haptic, isOn, localeWeekStart, resetPrefs, setPrefs, settingsChanged, showsScore, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
 import { partTitle, settingPart, type SettingPart } from "@/lib/settingParts";
@@ -28,6 +28,8 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { MEALS } from "@/lib/domain/mealFlag";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { visibleWidgets } from "@/lib/todayLayout";
 import { enableMeals, mealCountNote } from "@/lib/meals";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
@@ -43,8 +45,9 @@ const FEATURES: { f: Feature; label: string; description: string }[] = [
 
 const TODAY: { c: TodayCard; label: string }[] = [
   { c: "next", label: msg("Next shared time") },
+  ...(TOGETHER_SCORE ? [{ c: "day" as const, label: msg("Today together") }] : []),
   { c: "upcoming", label: msg("Coming up this week") },
-  { c: "tasks", label: msg("To do") },
+  { c: "tasks", label: msg("Tasks") },
 ];
 
 /**
@@ -100,6 +103,8 @@ function Settings() {
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const pro = useTodayPro();
   const arranged = pro && !!p.todayLayout;
+  // The score stands in "Today together": without that card there is nothing to show or hide (WCW-261).
+  const isScoreOffered = !TOGETHER_SCORE || (arranged ? visibleWidgets(p.todayLayout!).includes("day") : !p.todayHidden.includes("day"));
   const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
 
   return (
@@ -287,14 +292,13 @@ function Settings() {
             </VStack>
           </Card>
         )}
-        <Switch
-          label={tr("Logging streak")}
-          description={tr("On Today: days in a row with something logged, and the stamps they earn.")}
-          value={p.logStreak}
-          onChange={(on) => change({ logStreak: on })}
+        {isScoreOffered && <Switch
+          {...(TOGETHER_SCORE
+            ? { label: tr("Show the score on Today"), description: tr("Off hides the number and the days. What to tick off stays."), value: showsScore(p), onChange: (on: boolean) => change({ score: on }) }
+            : { label: tr("Logging streak"), description: tr("On Today: days in a row with something logged, and the stamps they earn."), value: p.logStreak, onChange: (on: boolean) => change({ logStreak: on }) })}
           labelPosition="start" labelSpacing="spread"
           width="100%"
-        />
+        />}
         {/* Sunday minute (WCW-160): opt-in, waits on Today, no alerts */}
         <Switch
           label={tr("Sunday minute")}

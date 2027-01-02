@@ -21,6 +21,12 @@ import { InviteFirst } from "@/components/today/InviteFirst";
 import { ImportPrompt } from "@/components/today/ImportPrompt";
 import { ThanksCard } from "@/components/app/costs/ThanksCard";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { joinedSpaces, takesTask } from "@/lib/dayRows";
+import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
+import { AskedCard } from "@/components/today/AskedCard";
+import { LowBattery } from "@/components/today/LowBattery";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
@@ -47,7 +53,9 @@ import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { canBuyPro, useExperimentStates } from "@/lib/proTrial";
-import { useAppState, ME, type Space } from "@/lib/store";
+import { inScope, useAppState, ME, type Space } from "@/lib/store";
+import { logOwner } from "@/lib/logWatch";
+import { useLowDay } from "@/lib/lowDay";
 import { togetherLine } from "@/lib/togetherLine";
 import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
@@ -93,7 +101,11 @@ export default function TodayPage() {
   const work = prefs.work;
   // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
   const saved = pro ? prefs.todayLayout : null;
-  const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);
+  // What somebody added shows, also where that card is off by default; it stays for the visit, so the last tick can play (WCW-259).
+  const [filled, setFilled] = useState<Widget[]>([]);
+  const filling = DROP_IT_IN ? ([["tasks", inScope(s, s.tasks).some((t) => !t.done)], ["shopping", inScope(s, s.shopping).some((x) => !x.done)], ["polls", inScope(s, s.polls).some((p) => !p.confirmedOptionId)]] as const).filter(([w, on]) => on && !filled.includes(w)).map(([w]) => w) : [];
+  if (filling.length) setFilled([...filled, ...filling]);
+  const layout = effectiveLayout(saved, kind, prefs.todayHidden, work, filled);
   // Nothing about Pro until these people have had a first time or plan together: value first (review
   // 2026-12-16). A marked day isn't that yet, setup itself marks some (WCW-252).
   const shared = useMemo(() => new Set(s.spaces.filter((x) => hasShared(s, x)).map((x) => x.id)), [s]);
@@ -130,12 +142,20 @@ export default function TodayPage() {
   const ask = locked.find((l) => canBuyPro(l.sp, trials.get(l.sp.id)));
   const proAsk = !!ask && locked.length === 1 && ask.w === "shifts";
   const prompt = proAsk ? undefined : ask;
-  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders"), proAsk };
+  // "Today together" (WCW-261): what the spaces somebody has joined share today. The lists leave it that much.
+  const joined = joinedSpaces(s), takes = { tasks: shown.includes("tasks"), chores: shown.includes("chores"), shopping: shown.includes("shopping") };
+  const day = TOGETHER_SCORE && shown.includes("day") && joined.size > 0 ? { joined, takes, hasCountdown: shown.includes("next") } : undefined;
+  const ctx: WidgetCtx = { s, now, today, choresShown: takes.chores, remindersShown: shown.includes("reminders"), proAsk, day };
+  // It asks "Did it happen?" itself, in its rows.
+  const askElsewhere = day && ((spaceId: string) => !joined.has(spaceId));
 
   // What today holds. The next time you're all free has its own card right below; only when that
   // card is off does the line say it, and only from a confirmed window, never a guess (WCW-226).
   const next = shown.includes("next") ? null : nextSharedTime(s);
-  const line = (next && togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now)) ?? dayLine(s, today, now);
+  const line = (next && togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now)) ?? dayLine(s, today, now, day && { plan: (e) => joined.has(e.spaceId), task: (t) => takesTask(t, joined, today, takes) });
+
+  // A low-battery day (WCW-260) needs something to make lighter: a planner nobody has written in yet doesn't offer it.
+  const low = useLowDay(logOwner(s), now), hasAnything = s.tasks.length > 0 || s.events.length > 0 || s.availability.length > 0;
 
   const arrange = () => {
     haptic("tap");
@@ -155,7 +175,9 @@ export default function TodayPage() {
     );
   }
 
-  const streaks = <><LogStreak s={s} today={today} /><StreakRow key={`streak ${today}`} s={s} now={now} today={today} /></>; // the row anew each day, like the weekly card below
+  // With one system for the week (WCW-261) its run stands in "Today together" once somebody has joined, and the stamps on your profile.
+  const run = <StreakRow key={`streak ${today}`} s={s} now={now} today={today} />; // anew each day, like the weekly card below
+  const streaks = TOGETHER_SCORE ? !joined.size && run : <><LogStreak s={s} today={today} />{run}</>;
   return (
     <VStack gap={6}>
       <PageHeader
@@ -171,9 +193,11 @@ export default function TodayPage() {
           </HStack>
         }
       />
-      <SpaceFilter s={s} />
+      {LOW_BATTERY && hasAnything ? <VStack gap={3}><SpaceFilter s={s} /><LowBattery s={s} now={now} /></VStack> : <SpaceFilter s={s} />}
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
+      {/* What the others asked, before anything the app would like to tell (WCW-259). */}
+      {DROP_IT_IN && <AskedCard s={s} now={now} but={low?.plans.map((p) => p.ask)} />}
       {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill)} isSignedIn={!!s.cloud} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}
@@ -183,12 +207,12 @@ export default function TodayPage() {
         <>
           <RescuePrompt s={s} now={now} />
           {/* Decided once per visit; another day is another visit, also with the app left open (WCW-251). */}
-          <WeeklyCard key={`week ${today}`} s={s} now={now} today={today} />
+          <WeeklyCard key={`week ${today}`} s={s} now={now} today={today} where={askElsewhere} />
         </>
       ) : (
         <>
           <MonthRecap s={s} today={today} />
-          <KeptPrompt s={s} now={now} today={today} />
+          <KeptPrompt s={s} now={now} today={today} where={askElsewhere} />
           <RescuePrompt s={s} now={now} />
           <SundayMinute s={s} now={now} today={today} />
         </>
@@ -199,7 +223,7 @@ export default function TodayPage() {
           {prompt && w === prompt.w && <TodayProPrompt spaceId={prompt.sp.id} spaceName={spaceLabel(prompt.sp)} what={locked.filter((l) => l.sp.id === prompt.sp.id).map((l) => l.what)} />}
           <TodayWidget w={w} ctx={ctx} />
           {/* WCW-205: the Home Screen, right under the first card (the time together it keeps close), and only after an overlap or a plan from one. */}
-          {i === 0 && <InstallCard />}
+          {i === (day && shown[1] === "day" ? 1 : 0) && <InstallCard />}
           {/* Your streaks come after the time together and your own days, not in front of them (WCW-250). */}
           {i === Math.min(1, shown.length - 1) && streaks}
         </Fragment>

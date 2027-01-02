@@ -12,6 +12,7 @@ import { asDate } from "@/components/ui/dateTypes";
 import { addDays, fmtWeekdayNarrow, todayISO } from "@/lib/dates";
 import { ROTATIONS, rotationById, shiftOn } from "@/lib/domain/rotation";
 import { weekStartDay } from "@/lib/prefs";
+import { shiftWord } from "@/lib/stamps";
 import { ME } from "@/lib/store";
 import { tr, useI18n } from "@/lib/i18n";
 
@@ -31,7 +32,7 @@ export function ShiftPattern({ members, onApply, canKeep = false }: { members: {
   const r = rotationById(rotationId)!;
   // A one-week preview so the person can check the cycle lines up with their roster.
   const preview = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => ({ d, sh: shiftOn(r, start, d) }));
-  const word = { day: tr("Day"), night: tr("Night"), long: tr("24 h"), off: tr("Off") };
+  const word = { day: tr("Day"), night: tr("Night"), long: tr("24 h"), off: shiftWord("off") ?? "" };
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(memberId, rotationId, start, offFree, afterFree, canKeep && memberId === ME && keep); }}>
       <VStack gap={4}>

@@ -1,3 +1,4 @@
+import { WEEK_PICTURE } from "./domain/weekPictureFlag";
 import { msg } from "./i18n/msg";
 
 /**
@@ -40,7 +41,10 @@ export const HELP: HelpArticle[] = [
     id: "rota-paint",
     topic: "rota",
     q: msg("How do I put in my shifts?"),
-    a: msg("Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is."),
+    // The picture of a week works out from its hours what a shift is (WCW-D166), so with it this can't say "never".
+    a: WEEK_PICTURE
+      ? msg("Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what you call the shift. A picture of the week counts shifts by their hours, and never says whose they are.")
+      : msg("Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is."),
     words: msg("rota shift pattern work nights calendar paint"),
     link: { href: "/app/paint", label: msg("Paint my days") },
   },
@@ -67,6 +71,14 @@ export const HELP: HelpArticle[] = [
     q: msg("My partner hasn’t answered my link"),
     a: msg("Links get buried in busy chats. Open Free Together: while there’s no answer, Nudge them sends your link again in one tap. If you’ve only copied it so far, the button says Send the link. Each link shows the date it works until; after that, compare next week or start a fresh one."),
     words: msg("partner no reply answer waiting nudge resend expired"),
+    link: { href: "/t", label: msg("Open Free Together") },
+  },
+  {
+    id: "link-group",
+    topic: "link",
+    q: msg("Can a whole group answer one link?"),
+    a: msg("Yes. If everyone taps the first link, each answer comes back as a link of its own: open them one after another on the phone you asked from and tap “Put the answers together”. Then send the joined link to everyone. Whoever answers the newest link is added to the answers already in it."),
+    words: msg("group friends several people answers together"),
     link: { href: "/t", label: msg("Open Free Together") },
   },
   {

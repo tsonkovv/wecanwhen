@@ -7,6 +7,7 @@ import { WIDGET_META, WIDGETS, type TodayLayout, type Widget } from "@/lib/today
 
 const WIDGET_LOOK: Record<Widget, CardLook> = {
   next: { icon: "calendarCheck", hue: "green" },
+  day: { icon: "checkCircle", hue: "green" },
   tonight: { icon: "users", hue: "purple" },
   upcoming: { icon: "calendar", hue: "blue" },
   polls: { icon: "poll", hue: "orange" },

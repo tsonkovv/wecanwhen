@@ -1,5 +1,8 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 import type { InstallBrowser } from "./domain/install";
+import { DROP_IT_IN } from "./domain/dropFlag";
+import { LOW_BATTERY } from "./domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { msg } from "./i18n/msg";
 
 /**
@@ -14,7 +17,7 @@ import { msg } from "./i18n/msg";
  *     if it lives on another page, `route`. If the target isn't on screen the card
  *     is simply centred, so a highlight never breaks.
  * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
- * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
+ * settings, day-together, low-battery and, without Today together, log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
  * spend-goals (Budget page: the goals, or the card that says what they come with).
  */
 
@@ -110,6 +113,24 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  * translation in the language files is used when there is one; new notes may stay English.
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  ...(TOGETHER_SCORE || LOW_BATTERY
+    ? [{
+        version: "0.9.0",
+        highlights: [
+          ...(TOGETHER_SCORE ? [{ route: "/app", target: "day-together", title: msg("Today together"), body: msg("Everything shared today is on one card. Tick it off and the week’s points go up for all of you.") }] : []),
+          ...(LOW_BATTERY ? [{ route: "/app", target: "low-battery", title: msg("Take it easy today"), body: msg("Tired? See what can wait and ask for a shorter evening. Nothing changes before your yes.") }] : []),
+        ],
+      }]
+    : []),
+  ...(DROP_IT_IN
+    ? [{
+        version: "0.8.0",
+        highlights: [
+          { target: "add", title: msg("Type it the way you’d say it"), body: msg("Tap Add and write one line: “Pizza Fri?”, “milk” or “rent 4500”. Look at the card, then add it.") },
+          { target: "nav-today", title: msg("One tap to answer"), body: msg("Ask about a plan, a task, the shopping or a cost. The others answer on Today: Yes, Change or No.") },
+        ],
+      }]
+    : []),
   {
     version: "0.7.4",
     highlights: [
@@ -130,7 +151,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     highlights: [
       { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
       { target: "nav-budget", feature: "expenses", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
-      { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
+      ...(TOGETHER_SCORE ? [] : [{ route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") }]),
       { route: "/app/reminders", target: "year-ahead", title: msg("Things easy to forget"), body: msg("Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time.") },
     ],
   },

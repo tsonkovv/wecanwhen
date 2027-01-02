@@ -7,10 +7,10 @@
  * paused week is skipped by the streak, never counted, never breaking it.
  */
 export type KeptAnswer = "kept" | "moved" | "missed";
-export interface KeptEntry { a: KeptAnswer; /** the plan's day, "YYYY-MM-DD" */ day: string }
+export interface KeptEntry { a: KeptAnswer; /** the plan's day, "YYYY-MM-DD" */ day: string; /** the last day of one that went on into another week */ to?: string }
 export type KeptLog = Record<string, KeptEntry>;
 
-interface PlanLike { id: string; spaceId: string; title: string; start: number; end: number }
+interface PlanLike { id: string; spaceId: string; title: string; start: number; end: number; allDay?: boolean }
 
 /** Ask about plans that ended in the last 7 days, newest first, once each. */
 export const ASK_WINDOW_MS = 7 * 86_400_000;
@@ -46,6 +46,9 @@ export interface Streak {
   marks: WeekMark[];
 }
 
+/** How far back a run is counted, in weeks. What holds it together (pauses, weeks a plan left) is kept as long. */
+export const RUN_WEEKS = 60;
+
 /** Weeks-in-a-row milestones worth a small moment (Muse queue item 9). */
 export const MILESTONES = [2, 4, 8, 12] as const;
 
@@ -68,7 +71,7 @@ export function streakState(log: KeptLog, today: string, paused: string[] = []):
   // Whether the next later week (paused ones aside) kept a plan, or is this week and still open.
   let laterOk = true;
   let ended = false;
-  for (let w = cur, guard = 0; guard < 60 && !ended; w--, guard++) {
+  for (let w = cur, guard = 0; guard < RUN_WEEKS && !ended; w--, guard++) {
     if (kept.has(w)) { weeks++; laterOk = true; mark.set(w, "kept"); continue; }
     if (skip.has(w)) { mark.set(w, "paused"); continue; }
     if (w === cur) { mark.set(w, "open"); laterOk = true; continue; }
@@ -83,15 +86,21 @@ export function streakState(log: KeptLog, today: string, paused: string[] = []):
   // A covered week with no run behind it covered nothing: show it as a plain quiet week.
   for (const [w, m] of mark) if (m === "covered" && ![...mark].some(([v, x]) => v < w && x === "kept")) mark.set(w, "none");
   const marks: WeekMark[] = [];
-  for (let w = cur - 7; w <= cur; w++) marks.push(mark.get(w) ?? (w === cur ? "open" : skip.has(w) ? "paused" : kept.has(w) ? "kept" : "none"));
+  for (let w = cur - 7; w <= cur; w++) marks.push(mark.get(w) ?? (w === cur ? "open" : kept.has(w) ? "kept" : skip.has(w) ? "paused" : "none"));
   return { weeks, frozen: frozen && weeks > 0, marks };
 }
 
-/** The milestone just reached when the streak went from `before` to `after` weeks, or null. */
-export function milestoneReached(before: number, after: number): number | null {
-  const hit = MILESTONES.filter((m) => before < m && after >= m);
-  return hit.length ? hit[hit.length - 1] : null;
-}
+/**
+ * Days whose weeks never count against the run (WCW-260, Plamen 2026-12-30: "Missed/moved never zeroes any streak"): a plan
+ * that moved or didn't happen, low-battery days, and the later weeks of a long holiday together (WCW-261), which counts in its
+ * first. Given to `streakState` as paused; a plan kept in such a week counts.
+ */
+export const gentleDays = (log: KeptLog, low: readonly string[]): string[] => [...Object.values(log).flatMap((e) => weeksFrom(e.day, e.to ?? e.day).slice(e.a === "kept" ? 1 : 0)), ...low];
+/** A day of every week from `day`'s up to the one `to` is in. */
+export const weeksFrom = (day: string, to: string) => Array.from({ length: Math.min(RUN_WEEKS, Math.max(0, weekOf(to) - weekOf(day))) + 1 }, (_, i) => new Date(utc(day) + i * 7 * DAY).toISOString().slice(0, 10));
+
+/** The milestone the run stands at now that it went from `before` to `after` weeks, or null. One that was jumped over isn't where it is. */
+export const milestoneReached = (before: number, after: number): number | null => (before < after && MILESTONES.some((m) => m === after) ? after : null);
 
 /** The next milestone ahead of `weeks`, or null past the last one. */
 export const nextMilestone = (weeks: number): number | null => MILESTONES.find((m) => m > weeks) ?? null;
@@ -103,12 +112,13 @@ const isISO = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2
 
 /** The same week (Monday-based) as `day`? Used for "this week is paused". */
 export const sameWeek = (a: string, b: string) => weekOf(a) === weekOf(b);
+export const weeksAgo = (day: string, today: string) => weekOf(today) - weekOf(day);
 
 /** Paused weeks, kept as any day of the week; old ones dropped like answers. */
 export function readPaused(raw: string | null, today: string): string[] {
   try {
     const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.filter(isISO).filter((d) => weekOf(d) >= weekOf(today) - 26) : [];
+    return Array.isArray(v) ? v.filter(isISO).filter((d) => weekOf(d) >= weekOf(today) - RUN_WEEKS) : [];
   } catch {
     return [];
   }
@@ -121,7 +131,7 @@ export function monthRecap<P extends PlanLike>(plans: P[], members: Map<string, 
   const inMonth = plans.filter((p) => members.has(p.spaceId) && isoOf(p.start).startsWith(month));
   const answers = inMonth.map((p) => log[p.id]?.a);
   const kept = answers.filter((a) => a === "kept").length;
-  const hours = Math.round(inMonth.filter((p) => log[p.id]?.a !== "missed").reduce((h, p) => h + (p.end - p.start) / 3_600_000, 0));
+  const hours = Math.round(inMonth.filter((p) => !p.allDay && log[p.id]?.a !== "missed" && log[p.id]?.a !== "moved").reduce((h, p) => h + (p.end - p.start) / 3_600_000, 0));
   const people = Math.max(0, ...inMonth.map((p) => members.get(p.spaceId) ?? 0));
   // Streak as it stood at the end of that month.
   const [y, m] = month.split("-").map(Number);

@@ -13,7 +13,7 @@ import { fmtDayShort, fmtDayTime, fmtTime, isoFromMs, isPastNight, stampParts } 
 import type { FaceHue } from "./domain/faceHue";
 import { formatLocale, tr } from "./i18n";
 import { shownName } from "./pollCardText";
-import { fontOf, wrap } from "./togetherCard";
+import { cardFonts, fontOf, wrap } from "./togetherCard";
 
 export interface PlanPage {
   /** The same seed draws the same wobbles and specks. */
@@ -44,9 +44,7 @@ export async function drawPlanPage(p: PlanPage, bare = false): Promise<HTMLCanva
   const pal = p.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`), document.fonts.load(`700 36px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 96px ${display}`, `600 36px ${ui}`, `700 36px ${ui}`]);
   const rnd = seeded(p.seed);
   const lang = formatLocale();
   const start = new Date(p.start);

@@ -19,12 +19,15 @@ import { SlidingPill } from "@/components/ui/SlidingPill";
 import { Swap } from "@/components/ui/Swap";
 import { addDays, fmtDateLong, fmtMonth, fmtRange, fmtWeekdayNarrow, startOfWeek, weekDays } from "@/lib/dates";
 import { dayMarks } from "@/lib/dayMarks";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
 import { useI18n } from "@/lib/i18n";
 import { addMonths, monthGrid, type Stamp } from "@/lib/paint";
 import { haptic, prefersReducedMotion, setPrefs, usePrefs, weekStartDay } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
+import { openWeekPicture } from "@/lib/shareCards";
 import { EASE_OUT } from "@/lib/spring";
 import type { State } from "@/lib/store";
+import { pictureSpaces } from "@/lib/weekPicture";
 import "./calendar.css";
 
 type Props = {
@@ -57,6 +60,7 @@ export function DayPicker({ s, now, today, selected, onSelect, shiftOn }: Props)
   const turnTo = (p: string) => { setLeft({ page, day: selected }); onSelect(opensOn(p)); };
   const go = (n: number) => turnTo(next(n));
   const box = useUnfold(month, page);
+  const canShare = WEEK_PICTURE && pictureSpaces(s).length > 0; // two in words fit beside each other on a phone, with drawings they don't
 
   const shows = month ? fmtMonth(page) : fmtRange(page, addDays(page, 6));
   return (
@@ -88,7 +92,9 @@ export function DayPicker({ s, now, today, selected, onSelect, shiftOn }: Props)
         <MakeRoom id={away ? "away" : "here"}>
           <HStack justify="center" gap={2} wrap="wrap">
             {away && <Button variant="ghost" label={tr("Back to today")} onClick={() => turnTo(month ? today.slice(0, 7) : startOfWeek(today, first))} />}
-            <Button variant="ghost" label={tr("Paint my days")} href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
+            <Button variant="ghost" label={tr("Paint my days")} href="/app/paint" icon={canShare ? undefined : <Icon icon={glyph("pencil")} />} />
+            {/* A week that is over has nothing left to ask anybody. */}
+            {canShare && addDays(startOfWeek(selected, first), 6) >= today && <Button variant="ghost" label={tr("Share your week")} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(selected, first) }); }} />}
           </HStack>
         </MakeRoom>
       </VStack>
@@ -124,7 +130,7 @@ function Days({ s, now, page, first, today, on, onSelect, shiftOn }: Pick<Props,
                 style={i === 0 && lead ? { gridColumnStart: lead + 1 } : undefined}
                 {...pressable}
                 aria-pressed={d === on}
-                aria-label={[fmtDateLong(d), trn(plans, "{n} plan", "{n} plans"), todos ? trn(todos, "{n} to-do", "{n} to-dos") : "", together ? tr("everyone free") : "", sh?.name].filter(Boolean).join(", ")}
+                aria-label={[fmtDateLong(d), trn(plans, "{n} plan", "{n} plans"), todos ? trn(todos, "{n} task", "{n} tasks") : "", together ? tr("everyone free") : "", sh?.name].filter(Boolean).join(", ")}
                 onClick={() => onSelect(d)}
               >
                 {!month && <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>}
@@ -142,7 +148,7 @@ function Days({ s, now, page, first, today, on, onSelect, shiftOn }: Pick<Props,
       {(has.plans || has.todos || has.together) && (
         <HStack gap={3} justify="center" wrap="wrap" aria-hidden className="avail-legend days-legend">
           {has.plans && <span><i className="is-plan" />{tr("plan")}</span>}
-          {has.todos && <span><i className="is-todo" />{tr("to-do")}</span>}
+          {has.todos && <span><i className="is-todo" />{tr("task")}</span>}
           {has.together && <span><i className="is-together" />{tr("everyone free")}</span>}
         </HStack>
       )}

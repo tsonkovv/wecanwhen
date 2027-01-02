@@ -19,6 +19,7 @@ import { BottomSheet, useLeaving } from "@/components/ui/Sheet";
 import { Stamp } from "@/components/ui/Stamp";
 import { celebrate } from "@/lib/celebrate";
 import { addDays, fmtDateShort, fmtWeekdayNarrow, startOfWeek } from "@/lib/dates";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
 import { logRow, nextReward, REWARDS, type LogMark, type LogStreak as Streak, type Reward } from "@/lib/domain/logStreak";
 import { looked, takeJustLogged, useLogStreak } from "@/lib/logDays";
 import { logOwner } from "@/lib/logWatch";
@@ -105,6 +106,7 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
   const days = logRow(st, addDays(first, 27), 28);
   const kept = days.filter((d) => d.mark === "logged").length;
   const have = REWARDS.filter((r) => st.earned[r.at]);
+  const longest = tr("Your streak is kept on this device. Your longest: {days}.", { days: trn(st.best, "{n} day", "{n} days") });
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={tr("Your streak")} padding={4}>
       <VStack gap={5} data-testid="log-sheet">
@@ -114,7 +116,7 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
         </HStack>
         <VStack gap={1}>
           <span className="ls-count">{headWords(st)}</span>
-          <Text color="secondary" textWrap="pretty">{tr("A day counts when you add, change or tick off anything: a plan, free time, a to-do, groceries, a note, a cost or a vote.")}</Text>
+          <Text color="secondary" textWrap="pretty">{tr("A day counts when you add, change or tick off anything: a plan, free time, a task, groceries, a note, a cost or a vote.")}</Text>
         </VStack>
         <VStack gap={3}>
           <div className="ls-month" role="img" aria-label={trn(kept, "{n} day logged in the last four weeks", "{n} days logged in the last four weeks")}>
@@ -148,7 +150,8 @@ export function LogSheet({ st, today, landed, isOpen, onOpenChange }: { st: Stre
             })}
           </ul>
         </VStack>
-        <Switch label={tr("Show on Today")} description={tr("Your streak is kept on this device. Your longest: {days}.", { days: trn(st.best, "{n} day", "{n} days") })} labelPosition="start" labelSpacing="spread" value={prefs.logStreak} onChange={(v) => { haptic("tap"); setPrefs({ logStreak: v }); }} />
+        {/* With "Today together" (WCW-261) the stamps have their place on your profile, not on Today. */}
+        {TOGETHER_SCORE ? <Text type="supporting" color="secondary" textWrap="pretty">{longest}</Text> : <Switch label={tr("Show on Today")} description={longest} labelPosition="start" labelSpacing="spread" value={prefs.logStreak} onChange={(v) => { haptic("tap"); setPrefs({ logStreak: v }); }} />}
       </VStack>
     </BottomSheet>
   );

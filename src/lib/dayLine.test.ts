@@ -33,12 +33,12 @@ describe("dayLine: what today holds, under the greeting (WCW-226)", () => {
   });
   it("counts the to-dos of the day that are yours or anyone's", () => {
     const tasks = [todo("Bins", today), todo("Bread", today, { assignee: ME }), todo("Theirs", today, { assignee: "jamie" }), todo("Done", today, { done: true }), todo("Later", "2026-12-26"), todo("Someday")];
-    expect(line({ tasks })).toBe("2 to-dos for today.");
-    expect(line({ tasks: tasks.slice(0, 1) })).toBe("1 to-do for today.");
+    expect(line({ tasks })).toBe("2 tasks for today.");
+    expect(line({ tasks: tasks.slice(0, 1) })).toBe("1 task for today.");
   });
   it("adds one more fact after a plan, never a list", () => {
     const events = [plan("Dinner", at(24, 19), at(24, 20))];
-    expect(line({ events, tasks: [todo("Bins", today)], polls: [poll("When?", [])] })).toBe(`Today at ${t(19)}: Dinner. 1 to-do for today.`);
+    expect(line({ events, tasks: [todo("Bins", today)], polls: [poll("When?", [])] })).toBe(`Today at ${t(19)}: Dinner. 1 task for today.`);
     expect(line({ events, polls: [poll("When?", ["jamie"])] })).toBe(`Today at ${t(19)}: Dinner. 1 poll is waiting for your vote.`);
   });
   it("counts only polls that are open and still need you", () => {
@@ -55,5 +55,12 @@ describe("dayLine: what today holds, under the greeting (WCW-226)", () => {
   it("follows the space picked on the page", () => {
     const events = [plan("Dinner", at(24, 19), at(24, 20)), plan("Climbing", at(24, 17), at(24, 18), false, "crew")];
     expect(dayLine(state({ events, activeSpaceId: "home" }), today, now)).toBe(`Today at ${t(19)}: Dinner.`);
+  });
+  it("leaves out what the card right under it shows, and says nothing rather than “nothing planned” (WCW-261)", () => {
+    const s = state({ events: [plan("Dinner", at(24, 19), at(24, 20)), plan("Dentist", at(24, 17), at(24, 18), false, "mine")], tasks: [todo("Bins", today)] });
+    const under = { plan: (e: { spaceId: string }) => e.spaceId === "home", task: () => true };
+    expect(dayLine(s, today, now, under)).toBe(`Today at ${t(17)}: Dentist.`);
+    expect(dayLine({ ...s, events: s.events.slice(0, 1) }, today, now, under)).toBeNull();
+    expect(dayLine({ ...s, events: [], tasks: [] , polls: [poll("mine", [ME])] }, today, now, under)).toBe("Nothing planned today.");
   });
 });

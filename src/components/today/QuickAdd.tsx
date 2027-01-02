@@ -43,7 +43,7 @@ export type QuickKind = "task" | "chore" | "shopping" | "plan";
 // chips are the examples, so the line asks plainly instead of saying one of them again
 // (QA lesson L-008 #2: "Milk, eggs, bread" sat right above the chips Milk, Bread, Eggs).
 const COPY: Record<QuickKind, { label: string; placeholder: string; ask: string }> = {
-  task: { label: msg("Add a to-do"), placeholder: msg("Call the vet tomorrow"), ask: msg("What needs doing?") },
+  task: { label: msg("Add a task"), placeholder: msg("Call the vet tomorrow"), ask: msg("What needs doing?") },
   chore: { label: msg("Add a chore"), placeholder: msg("Bins every Tue"), ask: msg("What, and how often?") },
   shopping: { label: msg("Add to the list"), placeholder: msg("Milk, eggs, bread"), ask: msg("What do you need?") },
   plan: { label: msg("Add a plan"), placeholder: msg("Dinner Friday 7pm"), ask: msg("What, and when?") },

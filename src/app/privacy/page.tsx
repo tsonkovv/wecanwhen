@@ -5,12 +5,25 @@ import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { IMPORT_COUNT_ON } from "@/lib/domain/importCount";
 import { posthogLive } from "@/lib/domain/posthog";
+import { DROP_IT_IN } from "@/lib/domain/dropFlag";
+import { LOW_BATTERY } from "@/lib/domain/lowBatteryFlag";
+import { TOGETHER_SCORE } from "@/lib/domain/scoreFlag";
+import { WEEK_PICTURE } from "@/lib/domain/weekPictureFlag";
+import { WAVE1_COUNT_ON } from "@/lib/domain/waveCount";
 import { MEAL_COUNT_ON } from "@/lib/domain/mealFlag";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
+
+/** What Wave 1 counts, as far as this build has it. */
+const WAVE1_COUNTED = [
+  "a line you typed was read and shown as a card", "the card was added", "a question from another person was answered",
+  ...(LOW_BATTERY ? ["a lighter day was suggested or taken"] : []),
+  ...(TOGETHER_SCORE ? ["something you ticked off added to a week’s points"] : []),
+  ...(WEEK_PICTURE ? ["a picture of a week was shared or saved"] : []),
+];
 
 // T-004 / T-015: written against what the code does on main (Supabase EU, email-code sign-in,
 // device-only storage without an account, Free Together in the URL fragment, local .ics import,
@@ -39,7 +52,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="27 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="30 December 2026" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -83,9 +96,9 @@ export default function Privacy() {
         <li>your email address, to send you sign-in codes and, rarely, messages about your account or these terms;</li>
         <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
         <li>
-          the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks
+          the spaces you sync and what you and other members add to them: {TOGETHER_SCORE ? "plans, who is going, and whether they happened, were moved or didn’t, with who said so (for 14 months, also if the plan is deleted)" : "plans and who is going"}, availability, tasks
           and reminders, shopping lists and who added or bought what, notes, polls and votes, costs, shares and
-          payments between members, monthly budgets and spend goals;
+          payments between members, monthly budgets and spend goals{LOW_BATTERY ? ", and what you ask each other about them, the answers and, if you leave the line that tells them why on, that you are taking it easy that day (for 14 days)" : DROP_IT_IN && ", and what you ask each other about them and the answers"};
         </li>
         <li>
           if you turn on alerts: the address your browser gives us to reach your device, which alerts you want, your
@@ -107,6 +120,15 @@ export default function Privacy() {
         Only the members of a space can see what is in it. Availability is shared as free or busy, never what you are
         doing. We do not read your contacts or your calendars.
       </p>
+      {WEEK_PICTURE && (
+        <p>
+          Anyone in a space can make a picture of its week and share it with people outside the space. It shows when
+          everybody is free, when somebody is busy, on how many days a shift of each kind begins (worked out from the
+          hours that are marked), and on which days there are plans. It never says who is busy, though people who know
+          you may be able to tell. A plan’s title is on it only if the person sharing it picks that plan, and then as
+          it was written. The picture is made on their device and is never sent to us.
+        </p>
+      )}
       <p>
         If you add someone else’s name or details to a space, please make sure they are happy with that. They can
         write to us at {mail} to ask about it.
@@ -216,6 +238,11 @@ export default function Privacy() {
           from or anything you wrote. Small groups are merged before we look at them, so no single visit stands out.
         </p>
       )}
+      {FUNNEL_COUNT_ON && WAVE1_COUNT_ON && (
+        <p>
+          We count, the same way, that {WAVE1_COUNTED.slice(0, -1).join(", that ")}, and that {WAVE1_COUNTED.at(-1)}. Never what you typed: it is read on your device.
+        </p>
+      )}
       {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (
         <p>
           We also count calendar imports the same way: an import started, its preview shown, kept, failed (with a general
@@ -273,7 +300,7 @@ export default function Privacy() {
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
         when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings, when you work and your town or area,
-        the days you logged something and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
+        the days you logged something{LOW_BATTERY && ", the days you took it easy"}{(LOW_BATTERY || TOGETHER_SCORE) && ", the days your shared plans have stood on"}{TOGETHER_SCORE && ", the weeks you paused and the points you saw last"} and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>

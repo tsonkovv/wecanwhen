@@ -86,6 +86,8 @@ export interface Prefs {
   mealKcal: boolean;
   /** The logging streak on Today (WCW-223). Off only hides it: the days still count. */
   logStreak: boolean;
+  /** The week's points on Today (WCW-261); null = not chosen: as somebody left the logging streak before. Off hides the number, the rows stay. */
+  score: boolean | null;
   /** The first ideas for long-term reminders on Today, put away (WCW-224). */
   remindIdeasOff: boolean;
   /** The calendar shows the whole month (WCW-226): the way you left it, so not a setting. */
@@ -115,9 +117,12 @@ export const DEFAULT_PREFS: Prefs = {
   mealCost: false,
   mealKcal: false,
   logStreak: true,
+  score: null,
   remindIdeasOff: false,
   calendarMonth: false,
 };
+
+export const showsScore = (p: Pick<Prefs, "score" | "logStreak">) => p.score ?? p.logStreak;
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
 const list = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
@@ -158,6 +163,7 @@ export function parsePrefs(raw: string | null): Prefs {
     mealCost: o.mealCost === true,
     mealKcal: o.mealKcal === true,
     logStreak: o.logStreak !== false,
+    score: typeof o.score === "boolean" ? o.score : null,
     remindIdeasOff: o.remindIdeasOff === true,
     calendarMonth: o.calendarMonth === true,
   };

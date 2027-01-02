@@ -14,7 +14,7 @@ const entry = (memberId: string, day: string, from: string, to: string, status: 
 const at = (ms: number) => `${isoFromMs(ms)} ${hhmmFromMs(ms)}`;
 const space: Space = { id: "s", name: "Us", kind: "couple", createdAt: 0, owner: "me", members: [{ id: "me", name: "Me" }, { id: "p", name: "Sam" }] };
 const state = (availability: AvailabilityEntry[]): State =>
-  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events: [], availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null }) as State;
+  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events: [], availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], asks: [], activeSpaceId: null }) as State;
 
 describe("recovery after a night shift", () => {
   it("knows a night shift from a long day", () => {
@@ -27,6 +27,16 @@ describe("recovery after a night shift", () => {
     expect(isNightShift({ status: "busy", start, end: start + 24 * 3_600_000 }, localHour)).toBe(false);
     expect(isNightShift({ status: "busy", start, end: start + 16 * 3_600_000 }, localHour)).toBe(true);
   });
+  it("the sleep marked busy after a shift is no shift of its own, whenever the shift ends (WCW-260)", () => {
+    for (const end of ["02:30", "03:00", "03:30", "03:59", "04:00", "06:00"]) {
+      const shift = { status: "busy" as const, ...intervalFrom("2026-12-21", "18:00", end) }, sleep = { status: "busy" as const, start: shift.end, end: shift.end + 7 * 3_600_000 };
+      expect([end, ...recoveryAfter([shift, sleep], localHour)]).toEqual([end, { start: sleep.start, end: sleep.end }]);
+    }
+    // Two shifts back to back are two.
+    const one = { status: "busy" as const, ...intervalFrom("2026-12-21", "18:00", "03:00") }, two = { status: "busy" as const, start: one.end, end: one.end + 8 * 3_600_000 };
+    expect(recoveryAfter([one, two], localHour)).toHaveLength(2);
+  });
+
   it("sleep runs seven hours from the end of the shift", () => {
     const r = recoveryAfter([{ status: "busy", ...intervalFrom("2026-12-21", "22:00", "06:00") }], localHour);
     expect(r.map((x) => `${at(x.start)}–${at(x.end)}`)).toEqual(["2026-12-22 06:00–2026-12-22 13:00"]);

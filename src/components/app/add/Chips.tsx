@@ -39,9 +39,9 @@ export function ChipStrip({ children }: { children: ReactNode }) {
     shown.current = key;
     const left = on.offsetLeft - strip.offsetLeft;
     const fits = left >= strip.scrollLeft && left + on.offsetWidth <= strip.scrollLeft + strip.clientWidth - 20;
-    if (!fits) strip.scrollTo({ left: Math.max(0, left - 6), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
+    if (!fits) strip.scrollTo({ left: Math.max(0, left - 26), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
   });
-  return <span ref={ref} className="chip-strip">{children}</span>;
+  return <span ref={ref} className="chip-strip" onScroll={(e) => { e.currentTarget.toggleAttribute("data-past", e.currentTarget.scrollLeft > 6); }}>{children}</span>;
 }
 
 /**
@@ -137,7 +137,7 @@ const dot = (kind: string) => <span className={`swatch-dot hue-${hueFor(kind)}`}
 const MAX_SPACE_CHIPS = 5;
 
 /** Where it goes. Few spaces: chips with each space's colour. Many: a menu you can search. */
-export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean }) {
+export function SpaceChoice({ s, value, onChange, sharedOnly = false, isLabelHidden = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean; isLabelHidden?: boolean }) {
   const spaces = s.spaces.filter((x) => !sharedOnly || x.kind !== "personal");
   // One space is no choice: say nothing rather than show a lone chip.
   if (spaces.length <= 1) return null;
@@ -145,7 +145,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
     return (
       <ChipRow
         label={tr("Space")}
-        isLabelShown
+        isLabelShown={!isLabelHidden}
         chips={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), icon: dot(x.kind) }))}
         isPressed={(v) => v === value}
         onPress={(v) => onChange(v)}
@@ -155,6 +155,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
   return (
     <Selector
       label={tr("Space")}
+      isLabelHidden={isLabelHidden}
       hasSearch
       searchPlaceholder={tr("Find a space")}
       presentation="adaptive"

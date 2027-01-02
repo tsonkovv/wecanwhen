@@ -7,6 +7,12 @@
  */
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
+import { forgetAskSeen } from "./askSeen";
+import { forgetAsk } from "./dropAsk";
+import { forgetLow } from "./lowDay";
+import { forgetPlanDays } from "./planDays";
+import { forgetKept } from "./kept";
+import { TOGETHER_SCORE } from "./domain/scoreFlag";
 import { forgetSeen } from "./seenLists";
 import { forgetInvitesSent } from "./invitesSent";
 import { forgetJoinedLinks } from "./joinedLinks";
@@ -28,11 +34,13 @@ import { newerWeek } from "./together";
 import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
+import { answered, withoutMine, type Ask, type AskAnswer } from "./domain/asks";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { FORMER_MEMBER, mayActFor, ownAnswersOnly } from "./domain/people";
 import { cloudEnabled } from "./cloud/client";
 import { formatLocale, tr, trc } from "./i18n";
-import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
+import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution, type PlanAction } from "./domain/activity";
+import { planWas } from "./domain/planAnswers";
 import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
@@ -86,6 +94,8 @@ export interface State {
   /** WeCanEat (WCW-212): planned dinners and the space's own meals. Seen only by the people in the space. */
   meals: Meal[];
   mealTemplates: MealTemplate[];
+  /** What people asked each other about these things, with the one-tap answers (WCW-259). */
+  asks: Ask[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -116,6 +126,7 @@ export const emptyState = (): State => ({
   activity: [],
   meals: [],
   mealTemplates: [],
+  asks: [],
   activeSpaceId: null,
 });
 
@@ -487,15 +498,25 @@ export class ActionError extends Error {}
  */
 function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.now(), was?: string): Activity[] {
   if (t.private) return list;
-  const entry: Activity = { id: uid(), spaceId: t.spaceId, list: "tasks", itemId: t.id, title: t.title, action, by: ME, at };
+  const entry: Activity = { id: uid(), spaceId: t.spaceId, list: "tasks", itemId: t.id, title: t.title, action, by: ME, at: after(list, t.id, action, at) };
   if (was && was !== t.title) entry.was = was;
   return trimActivity(logActivity(list, entry), at);
 }
 
+const TICKS: ReadonlySet<ActivityAction> = new Set<ActivityAction>(["done", "undone", "bought", "unbought"]);
+/** I tick or un-tick after what stands there already, also when the clock of whoever did that runs a little ahead of mine (WCW-261). */
+function after(list: Activity[], itemId: string, action: ActivityAction, at: number): number {
+  const last = TICKS.has(action) ? latestFor(list, itemId)?.at ?? 0 : 0;
+  return last > at && last - at < 60 * 60_000 ? last + 1 : at;
+}
+
+/** What a line about a plan is called: its real name stays with the plan (WCW-261). */
+const PLAN_LINE = "Plan";
+
 /** Logs what I did to these grocery items (WCW-103), then trims the history to its window. */
 function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number, was?: string): Activity[] {
   let out = list;
-  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at, ...(was && was !== x.title ? { was } : {}) });
+  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at: after(list, x.id, action, at), ...(was && was !== x.title ? { was } : {}) });
   return out === list ? list : trimActivity(out, at);
 }
 
@@ -511,7 +532,7 @@ const theirs = (ids: Iterable<string>) => {
   return new Set(get().availability.filter((a) => asked.has(a.id) && !mayWrite(a)).map((a) => a.id));
 };
 
-export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements" | "asks";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -622,6 +643,7 @@ export const actions = {
       activity: s.activity.filter((x) => x.spaceId !== id),
       meals: s.meals.filter((x) => x.spaceId !== id),
       mealTemplates: s.mealTemplates.filter((x) => x.spaceId !== id),
+      asks: s.asks.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -647,6 +669,19 @@ export const actions = {
       meals: s.meals.map((m) => (m.spaceId !== spaceId || m.cookedAt || !m.portions.some((p) => p.memberId === memberId) ? m : { ...m, portions: m.portions.filter((p) => p.memberId !== memberId) })),
     }));
   },
+  /**
+   * What I say about a shared plan that has passed, or `reopened` to take the answer back (WCW-261). A line for everybody in
+   * the space, see ./domain/planAnswers.ts; nothing about the plan itself changes.
+   */
+  sayPlan(id: string, action: PlanAction) {
+    update((s) => {
+      const e = s.events.find((x) => x.id === id);
+      if (!e || s.spaces.find((x) => x.id === e.spaceId)?.kind === "personal") return {};
+      // The newest word counts, so a second tap in the same millisecond, or after a clock that ran ahead, still comes last.
+      const at = Math.max(Date.now(), ...s.activity.filter((a) => a.list === "plans" && a.itemId === id).map((a) => a.at + 1));
+      return { activity: trimActivity(logActivity(s.activity, { id: uid(), spaceId: e.spaceId, list: "plans", itemId: id, title: PLAN_LINE, action, was: planWas(e, isoFromMs), by: ME, at }), Date.now()) };
+    });
+  },
 
   addEvent(e: Omit<CalEvent, "id">) {
     const ev = { ...e, id: uid() };
@@ -660,15 +695,33 @@ export const actions = {
   },
   /** Who's in (WCW-052): sets my answer; the same answer again, or null, clears it. Everybody else gives theirs on their own phone (WCW-256). */
   answerEvent(id: string, a: Answer | null) {
-    update((s) => ({
-      events: s.events.map((x) => {
+    update((s) => {
+      let off: CalEvent | undefined;
+      const events = s.events.map((x) => {
         if (x.id !== id) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
-        const rsvp = answerRsvp(x.rsvp, ME, a);
-        return rsvp ? { ...rest, rsvp } : rest;
-      }),
-    }));
+        const rsvp = answerRsvp(x.rsvp, ME, a), next = rsvp ? { ...rest, rsvp } : rest;
+        if (x.rsvp?.[ME] && !rsvp?.[ME]) off = next;
+        return next;
+      });
+      return { events, ...(off ? { asks: withoutMine(s.asks, off) } : {}) };
+    });
+  },
+
+  /** Asks the others in the space about something that is there (WCW-259). Returns its id, for Undo. */
+  ask(a: Pick<Ask, "spaceId" | "kind" | "items" | "start" | "end" | "why">): string {
+    const ask: Ask = { ...a, id: uid(), by: ME, at: Date.now() };
+    update((s) => ({ asks: [...s.asks, ask] }));
+    return ask.id;
+  },
+  /** Takes my own question back, as if never asked. */
+  unask(id: string) {
+    update((s) => ({ asks: s.asks.filter((x) => x.id !== id || x.by !== ME) }));
+  },
+  /** My answer to somebody's question; null takes it back. */
+  answerAsk(id: string, a: AskAnswer | null) {
+    update((s) => ({ asks: s.asks.map((x) => (x.id === id ? answered(x, ME, a) : x)) }));
   },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
@@ -753,6 +806,21 @@ export const actions = {
     };
   },
   /**
+   * Several tasks to another day in one change (WCW-260); everything else about them stays. `since`: this puts them back
+   * where a move at that time took them from, so its own lines leave the history again.
+   */
+  moveTasks(moves: readonly { id: string; due: string }[], { at: now = Date.now(), since }: { at?: number; since?: number } = {}) {
+    const to = new Map(moves.map((m) => [m.id, m.due]));
+    update((s) => {
+      const moved = s.tasks.filter((t) => to.has(t.id) && to.get(t.id) !== t.due);
+      if (!moved.length) return {};
+      const activity = since === undefined
+        ? moved.reduce((list, t) => logTask(list, t, "edited", now), s.activity)
+        : s.activity.filter((a) => !(to.has(a.itemId) && a.by === ME && a.action === "edited" && a.at >= since));
+      return { tasks: s.tasks.map((t) => (moved.includes(t) ? { ...t, due: to.get(t.id)!, editedBy: ME, editedAt: now } : t)), activity };
+    });
+  },
+  /**
    * Changes a long-term reminder (WCW-224): what, when, how often, how early, who. A changed
    * day or rhythm counts from the new date, and opens one that was over again. Returns the
    * Undo, like editTask.
@@ -812,11 +880,11 @@ export const actions = {
     update((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? after : x)), activity: logTask(st.activity, t, "done", now) }));
     return { before: t, after };
   },
-  /** Undo of finishTask: the to-do back as it was, and its "done" line gone. */
+  /** Undo of finishTask: the to-do back as it was. Its "done" line may have gone up already, so one that takes it back follows it. */
   unfinishTask(before: Task) {
     actions.putTask(before);
     const last = latestFor(get().activity, before.id);
-    if (last && last.by === ME && last.action === "done") update((s) => ({ activity: s.activity.filter((a) => a !== last) }));
+    if (last && last.by === ME && last.action === "done") update((s) => ({ activity: logTask(s.activity, before, "undone") }));
   },
   /** Puts a task back exactly as given (Undo of finishTask). */
   putTask(task: Task) {
@@ -1279,6 +1347,11 @@ export const actions = {
     forgetInvitesSent();
     forgetJoinedLinks();
     forgetLog();
+    forgetAsk();
+    forgetAskSeen();
+    forgetLow();
+    forgetPlanDays();
+    if (TOGETHER_SCORE) forgetKept();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

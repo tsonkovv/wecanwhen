@@ -14,7 +14,18 @@ import { EASE_OUT } from "@/lib/spring";
 /** "410ms" in the source, ".41s" once the CSS is minified. */
 const ms = (time: string) => parseFloat(time) * (time.trim().endsWith("ms") ? 1 : 1000) || 410;
 
-export function GlideCard({ children, ...rest }: Omit<ComponentProps<typeof Card>, "ref" | "height">) {
+/**
+ * What unfolds inside a row takes its room at once, and the rows under it make it at once: `start` it with the tap, and for as
+ * long as it `isOn` the card's edge goes with them instead of gliding after them. `const [hop] = useState(newHop)`.
+ */
+export interface Hop { start: () => void; isOn: () => boolean }
+const HOP_MS = 500;
+export function newHop(): Hop {
+  let at = 0;
+  return { start: () => { at = Date.now(); }, isOn: () => Date.now() - at < HOP_MS };
+}
+
+export function GlideCard({ children, hop, ...rest }: Omit<ComponentProps<typeof Card>, "ref" | "height"> & { hop?: Hop }) {
   const card = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -32,7 +43,7 @@ export function GlideCard({ children, ...rest }: Omit<ComponentProps<typeof Card
       was = size();
       const to = was.height;
       // Another width (a turned phone) is another layout, not a row that came or went.
-      if (from === undefined || !before || Math.abs(before.width - was.width) > 0.5 || Math.abs(from - to) < 1 || prefersReducedMotion()) return;
+      if (from === undefined || !before || Math.abs(before.width - was.width) > 0.5 || Math.abs(from - to) < 1 || prefersReducedMotion() || hop?.isOn()) return;
       const theme = getComputedStyle(box);
       const mine = edge = box.animate(
         [{ height: `${from}px`, marginBlockEnd: `${to - from}px` }, { height: `${to}px`, marginBlockEnd: "0px" }],
@@ -54,6 +65,6 @@ export function GlideCard({ children, ...rest }: Omit<ComponentProps<typeof Card
     });
     watch.observe(inside);
     return () => { watch.disconnect(); edge?.cancel(); };
-  }, []);
+  }, [hop]);
   return <Card {...rest} ref={card}><div ref={body}>{children}</div></Card>;
 }

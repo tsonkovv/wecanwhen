@@ -6,6 +6,7 @@
  * (actions.resetAll). The rules are in ./domain/logStreak.ts, what notes a day in ./logWatch.ts.
  */
 import { useSyncExternalStore } from "react";
+import { lowDays, useLowDays } from "./lowDay";
 import { logStreak, mergeDays, readLogStore, REWARDS, type LogStore, type LogStreak, type Reward } from "./domain/logStreak";
 
 const KEY = "wcw-log-v1";
@@ -42,7 +43,7 @@ export function addLogDays(who: string, days: readonly string[], today: string) 
   const have = logStore(who);
   const merged = mergeDays(have.days, days, today);
   if (merged === have.days) return;
-  const { best, earned } = logStreak(merged, today, have);
+  const { best, earned } = logStreak(merged, today, { ...have, rest: lowDays() });
   write({ ...read(), [who]: { ...have, days: merged, best, earned } });
 }
 
@@ -62,7 +63,7 @@ export function adoptLogDays(who: string, today: string) {
   const theirs = rest[who] ?? EMPTY;
   const days = mergeDays(theirs.days, mine.days, today);
   const kept = { best: Math.max(theirs.best, mine.best), earned: { ...mine.earned, ...theirs.earned } };
-  const { best, earned } = logStreak(days, today, kept);
+  const { best, earned } = logStreak(days, today, { ...kept, rest: lowDays() });
   write({ ...rest, [who]: { days, best, earned, seen: [...new Set([...theirs.seen, ...mine.seen])] } });
 }
 
@@ -87,6 +88,6 @@ const subscribe = (cb: () => void) => {
 /** Your streak as it stands, and the newest stamp you haven't looked at yet. */
 export function useLogStreak(who: string, today: string): LogStreak & { fresh?: Reward } {
   const kept = useSyncExternalStore(subscribe, () => logStore(who), () => EMPTY);
-  const st = logStreak(kept.days, today, kept);
+  const st = logStreak(kept.days, today, { ...kept, rest: useLowDays() });
   return { ...st, fresh: [...REWARDS].reverse().find((r) => st.earned[r.at] && !kept.seen.includes(r.at)) };
 }

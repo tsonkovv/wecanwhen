@@ -41,7 +41,7 @@ import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { isShowing } from "@/lib/onScreen";
 import { hasMarkedTime, hasShared } from "@/lib/people";
-import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
+import { PRO_CALL_OFF_EVENT, PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag } from "@/lib/cloud/proExperiment";
 import { canBuyPro, experimentState, useExperimentStates } from "@/lib/proTrial";
@@ -146,11 +146,13 @@ export function ProMoments() {
   useEffect(() => { latest.current = { facts, marked, states, quietPage, langReady, onboarded }; });
   useEffect(() => {
     if (!proExperimentBuildFlag || !PRO_TRIGGERS_ON) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined, waiting: ProTrigger | undefined;
+    const onOff = (e: Event) => { if ((e as CustomEvent<ProTrigger>).detail === waiting) clearTimeout(timer); };
     const onTrigger = (e: Event) => {
       const d = (e as CustomEvent<ProTriggerDetail>).detail;
       if (!d || !isProTrigger(d.trigger)) return;
       clearTimeout(timer);
+      waiting = d.trigger;
       timer = setTimeout(() => {
         const l = latest.current;
         if (shownThisVisit || !l.langReady || !l.onboarded || l.quietPage) return;
@@ -167,7 +169,8 @@ export function ProMoments() {
       }, Math.max(0, d.delayMs ?? 600));
     };
     window.addEventListener(PRO_TRIGGER_EVENT, onTrigger);
-    return () => { window.removeEventListener(PRO_TRIGGER_EVENT, onTrigger); clearTimeout(timer); };
+    window.addEventListener(PRO_CALL_OFF_EVENT, onOff);
+    return () => { window.removeEventListener(PRO_TRIGGER_EVENT, onTrigger); window.removeEventListener(PRO_CALL_OFF_EVENT, onOff); clearTimeout(timer); };
   }, []);
 
   const close = useCallback((outcome: "later" | "go") => {

@@ -134,8 +134,9 @@ function boxOf(id: string): Element | null {
 }
 
 /** A row's words, with a line drawn through them once they're done (the row itself waits for it). */
-function RowTitle({ done, children }: { done: boolean; children: ReactNode }) {
-  return <Text color={done ? "secondary" : "primary"} weight="medium" className="row-title"><span className="strike" data-on={done || undefined}>{children}</span></Text>;
+/** A link as a title goes on below, not under the menu (shell.css); a word people say keeps whole. */
+function RowTitle({ done, children }: { done: boolean; children: string }) {
+  return <Text color={done ? "secondary" : "primary"} weight="medium" className={/\S{25}/.test(children) ? "row-title is-long" : "row-title"}><span className="strike" data-on={done || undefined}>{children}</span></Text>;
 }
 
 /** What you can do to a to-do: one set for the tick, the swipe and the hold menu. */
@@ -222,7 +223,7 @@ export function useTaskMenu() {
       { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
     ];
   };
-  const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("to-do") });
+  const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("task") });
   // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
@@ -237,7 +238,7 @@ export function useTaskMenu() {
  * HoldMenu from useTaskMenu). Swipe right to left deletes (with Undo), left to
  * right shows Edit and More, the one rule on every list (WCW-101).
  */
-export function useTaskRows(s: State, showSpace: boolean) {
+export function useTaskRows(s: State, showSpace: boolean, /** The list is today's (WCW-261): only another day is worth a word, and none is a reproach. */ isToday = false) {
   const add = useAdd();
   const seenAt = useTasksSeenAt();
   const { finish } = useTaskVerbs();
@@ -246,7 +247,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
     const repeat = isRepeat(t.repeat) ? (t.repeat.rotate?.length ? tr("{repeat}, in turns", { repeat: repeatShortText(t.repeat) }) : repeatShortText(t.repeat)) : "";
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
     const remind = remindOf(t);
-    const when = remind ? (t.done ? "" : upText(t.due, todayISO())) : [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
+    const when = remind ? (t.done ? "" : upText(t.due, todayISO())) : [isToday ? (t.due && t.due !== todayISO() ? fmtDayShort(atLocal(t.due, "12:00")) : "") : dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
     const sp = spaceById(s, t.spaceId);
     const meta = [
       showSpace && sp ? spaceLabel(sp) : "",
@@ -277,7 +278,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
         endContent={
           // The quiet three-dot sits on every row that has actions (WCW-101), same menu as a hold.
           <HStack gap={1} vAlign="center">
-            {t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">{tr("Overdue")}</Text>
+            {!isToday && t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">{tr("Overdue")}</Text>
             : isNew ? <Badge label={tr("New for you")} variant="purple" />
             : null}
             <MoreButton label={tr("More for {title}", { title: t.title })} actions={actionsFor(t.id)} />
@@ -318,12 +319,16 @@ export function useShopMenu() {
 function useShopVerbs() {
   const undoToast = useUndoToast();
   // In the basket gets a tick you can feel; taking it out again stays quiet.
-  function tick(id: string) {
+  function tick(id: string, isSaid = false) {
     const x = getState().shopping.find((i) => i.id === id);
     if (!x) return;
     if (!x.done) haptic("tap");
-    if (!letGo(id)) holdRow(x); // ticks in place, then leaves; tapped again before that, it is simply back
+    const isBack = letGo(id);
+    if (!isBack) holdRow(x); // ticks in place, then leaves; tapped again before that, it is simply back
     actions.toggleShopping(id);
+    if (!isSaid) return;
+    if (isBack) doneToast?.();
+    else if (!x.done) doneToast = undoToast(tr("In the basket: {title}", { title: x.title }), () => { letGo(id); if (getState().shopping.find((i) => i.id === id)?.done) actions.toggleShopping(id); });
   }
   function remove(id: string) {
     const x = getState().shopping.find((i) => i.id === id);
@@ -335,7 +340,7 @@ function useShopVerbs() {
 }
 
 /** A shopping row: tick when it's in the basket; swipe left to remove (with Undo), right for Edit and More; hold for the menu. */
-export function useShopRows(s: State) {
+export function useShopRows(s: State, /** Away from its list (WCW-261): the row says which space it is for, and a tick can be taken back once it has left. */ away?: { showSpace: boolean }) {
   const { tick } = useShopVerbs();
   const { actionsFor } = useShopMenu();
   return function shopRow(x: ShopItem) {
@@ -346,8 +351,8 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<RowTitle done={x.done}>{x.title}</RowTitle>}
-      description={metaLine(shopTouchLine(s, x))}
-      startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
+      description={metaLine([away?.showSpace ? spaceLabel(spaceById(s, x.spaceId)!) : "", shopTouchLine(s, x)].filter(Boolean).join(" · "))}
+      startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id, !!away); }} />}
       endContent={
         <HStack gap={1} vAlign="center">
           {x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : null}

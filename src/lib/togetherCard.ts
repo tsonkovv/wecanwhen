@@ -5,6 +5,7 @@
  * the names as typed (or initials), the week with the shared blocks in lime and
  * where to find your own. Never shows anything the link doesn't already hold.
  */
+import { installBrowser } from "./domain/install";
 import { PARTS, daysOf, rankIdeas, sharedBlocks, verdict, type Together } from "./domain/together";
 import { dayMonth, isThisWeek, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
 import { formatLocale, msg, tr } from "./i18n";
@@ -16,6 +17,16 @@ const PALETTE = {
   dark: { bg: "#1A1225", surface: "#261B36", ink: "#FBF7FF", muted: "#C2B6D6", empty: "#33274A", shared: "#E6F29A", onShared: "#2E1649", accent: "#C9A7F2", pill: "#E6F29A", onPill: "#2E1649" },
 };
 const PART_SHORT = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
+
+/**
+ * Waits for the letters a card is drawn with; `letters` brings the parts of a font its words need. Next.js names a stand-in made of
+ * the phone's own Arial beside each font, and a phone without Arial (Android) refuses that one at once: one refusal must not end
+ * the wait for the others, or the card is drawn in the phone's own letters (WCW-262).
+ */
+export async function cardFonts(fonts: string[], letters?: string): Promise<void> {
+  await Promise.allSettled(fonts.map((f) => document.fonts.load(f, letters)));
+  await document.fonts.ready;
+}
 
 export function fontOf(cssVar: string): string {
   const probe = document.createElement("span");
@@ -73,9 +84,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   const p = opts.dark ? PALETTE.dark : PALETTE.light;
   const display = fontOf("--font-display");
   const ui = fontOf("--font-ui");
-  try {
-    await Promise.all([document.fonts.load(`800 80px ${display}`), document.fonts.load(`600 32px ${ui}`)]);
-  } catch {}
+  await cardFonts([`800 80px ${display}`, `600 32px ${ui}`]);
 
   const days = daysOf(t);
   const DAYS = days.length;
@@ -224,6 +233,24 @@ export async function shareOrSave(file: File, text: string): Promise<"shared" | 
       if ((e as DOMException)?.name === "AbortError") return "cancelled";
     }
   }
+  return download(file);
+}
+
+/** Kept, not sent: an iPhone puts a picture among its photos only from its own share sheet, so there it goes alone; everything else downloads it. */
+export async function savePicture(file: File): Promise<"shared" | "saved" | "cancelled"> {
+  const isApple = installBrowser(navigator.userAgent, navigator.maxTouchPoints).startsWith("ios-");
+  if (isApple && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return "shared";
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return "cancelled";
+    }
+  }
+  return download(file);
+}
+
+function download(file: File): "saved" {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file);
   a.download = file.name;
