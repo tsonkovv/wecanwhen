@@ -11,6 +11,7 @@ const sessions = {
   create: vi.fn(async () => ({ id: "cs_1", url: "https://checkout.stripe.test/c/1" })),
   list: vi.fn(async () => ({ data: [{ id: "cs_1" }] })),
   expire: vi.fn(async () => ({})),
+  retrieve: vi.fn(async () => ({ id: "cs_1" })),
 };
 vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; subscriptions = subscriptions; checkout = { sessions }; } }));
 vi.mock("npm:@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
@@ -45,6 +46,11 @@ it("one checkout per space: lists this customer's sessions, closes one by its id
   expect(sessions.expire).toHaveBeenCalledWith("cs_1");
   expect(await stripe.subscriptionsForSpace("11111111-2222-4333-8444-555555555555")).toEqual([{ id: "sub_2" }]);
   expect(subscriptions.search).toHaveBeenCalledWith({ query: "metadata['wcw_space_id']:'11111111-2222-4333-8444-555555555555'", limit: 100 });
+});
+
+it("a purchase is read with its price and with the charge that says whether it was given back (WCW-272)", async () => {
+  await (await gateway()).retrieveCheckoutSession("cs_1");
+  expect(sessions.retrieve).toHaveBeenCalledWith("cs_1", { expand: ["line_items.data.price", "payment_intent.latest_charge"] });
 });
 
 it.skipIf(!DB)("every database call uses the function's own argument names (Supabase calls by name)", async () => {

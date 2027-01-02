@@ -132,7 +132,8 @@ export interface StripeCheckoutSessionLike {
   client_reference_id: string | null;
   payment_status: string;
   customer: string | { id: string } | null;
-  payment_intent: string | { id: string } | null;
+  /** Read by its id, a session comes with its payment: the latest charge says whether all of it was given back. */
+  payment_intent: string | { id: string; latest_charge?: string | { refunded: boolean } | null } | null;
   created: number;
   metadata: Record<string, string> | null;
   line_items?: { data: Array<{ price: StripePriceLike | null }> } | null;
@@ -431,9 +432,16 @@ export function snapshotFromGiftSession(s: StripeCheckoutSessionLike): GiftSnaps
   };
 }
 
+function refundedInFull(s: StripeCheckoutSessionLike): boolean {
+  const charge = typeof s.payment_intent === "object" ? s.payment_intent?.latest_charge : null;
+  return typeof charge === "object" && charge?.refunded === true;
+}
+
 async function reconcileLifetime(sessionId: string, d: WebhookDeps): Promise<string> {
   const session = await d.stripe.retrieveCheckoutSession(sessionId);
   if (session.mode === "payment" && session.payment_status !== "paid") return "ignored:unpaid";
+  // The refund came first and found nothing to end: stored now, Pro would stay on for good (WCW-272).
+  if (refundedInFull(session)) return "ignored:refunded";
   // A gift is told apart by what Stripe holds, never by the event body.
   if (session.metadata?.wcw_gift) {
     const gift = snapshotFromGiftSession(session);

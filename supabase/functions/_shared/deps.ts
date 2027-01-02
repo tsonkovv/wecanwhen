@@ -59,7 +59,7 @@ export const stripe: StripeGateway = {
     await stripeClient.checkout.sessions.expire(id);
   },
   async retrieveCheckoutSession(id) {
-    return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price"] })) as unknown as StripeCheckoutSessionLike;
+    return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price", "payment_intent.latest_charge"] })) as unknown as StripeCheckoutSessionLike;
   },
   async cancelSubscriptionNow(id) {
     await stripeClient.subscriptions.cancel(id, { prorate: false, invoice_now: false });

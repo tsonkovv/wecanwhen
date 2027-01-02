@@ -153,10 +153,13 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       this.checkoutSessions.set(cs.id, cs);
       return cs;
     }
-    async retrieveCheckoutSession(id: string) {
+    /** Payments given back in full. */
+    refunded = new Set<string>();
+    async retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike> {
       const s = this.checkoutSessions.get(id);
       if (!s) throw new Error(`no such checkout session ${id}`);
-      return structuredClone(s);
+      const pi = s.payment_intent as string | null; // read by its id, a session comes with its payment and that one's latest charge
+      return structuredClone({ ...s, payment_intent: pi && { id: pi, latest_charge: { refunded: this.refunded.has(pi) } } });
     }
     /** What Stripe does when the customer pays a one-time (lifetime) Checkout. */
     payOnce(p: CheckoutSessionParams, paymentStatus = "paid"): StripeCheckoutSessionLike {
@@ -1289,6 +1292,28 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       // a disputed subscription renewal is not a one-time purchase: nothing is cancelled here
       expect((await deliver(dispute("dp_d", "pi_subscription_renewal"))).body.outcome).toBe("ignored:not_one_time");
       expect(fake.cancelled).toHaveLength(0);
+    });
+
+    it("given back in full before the purchase reached us: neither the lifetime pass nor the gift is stored (WCW-272)", async () => {
+      const buyer = await newUser("Gran");
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, gifts);
+      const pass = fake.payOnce(fake.sessions.at(-1)!.p);
+      await giftCheckout(buyer, { kind: "lifetime", currency: "EUR" });
+      const gift = fake.payGift(fake.giftSessions.at(-1)!.p);
+      const places = (await store.foundingStatus()).lifetime_sold;
+      for (const cs of [pass, gift]) {
+        fake.refunded.add(cs.payment_intent as string);
+        for (const type of ["checkout.session.completed", "checkout.session.async_payment_succeeded"]) {
+          expect((await deliver(event(type, { id: cs.id, mode: "payment" }))).body.outcome, `${cs.id} ${type}`).toBe("ignored:refunded");
+        }
+      }
+      expect(await isPro(space)).toBe(false);
+      expect(await myGifts(buyer)).toHaveLength(0);
+      expect((await store.foundingStatus()).lifetime_sold).toBe(places); // no founding place taken
+      // the space can still be bought
+      expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, gifts)).status).toBe(200);
     });
 
     it("a bank that only asks a question (an inquiry) ends nothing; the pass and the gift end once the money is taken (WCW-272)", async () => {
