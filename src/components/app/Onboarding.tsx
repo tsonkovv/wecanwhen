@@ -52,6 +52,14 @@ import type { PaidIntent } from "@/lib/domain/planIntent";
 
 type Mode = "signup" | "signin" | "local";
 
+/** The done moment on a finished step: its number, or its bar where a phone draws no numbers. */
+const landOn = (stepper: Element | null, i: number) => {
+  const s = stepper?.querySelectorAll(".astryx-step")[i];
+  moment("done", s?.querySelector(".astryx-step-indicator") ?? s?.querySelector(".astryx-step-bar") ?? null);
+};
+/** Set by a right sign-up code; the setup screen that follows lands "Code" once. */
+let codeLanded = false;
+
 /**
  * A new account is these steps, counted the same on every screen (funnel brief
  * 2026-12-19, "1 of 3" then "1 of 2" before; Muse P0-2: one state machine).
@@ -177,6 +185,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   const [msg, setMsg] = useState("");
   const errId = useId();
   const form = useRef<HTMLFormElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -213,9 +222,11 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
       noteCodeSent({ to, mode });
       setCode("");
       onSent(true);
+      // "Email" is done (not on a resend): the moment lands where the bar got to.
+      if (signup && !sentTo) requestAnimationFrame(() => moment("done", progress.current?.querySelector('[role="progressbar"]') ?? null));
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); noteCodeSent(null); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); noteCodeSent(null); if (signup) { codeLanded = true; noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
   // Right under "Create account", where it is seen without scrolling: a quiet button, the account stays first (WCW-252).
   const guest = (
@@ -229,7 +240,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
     <Card padding={6} elevation="med" width="100%">
       <VStack gap={5} hAlign="stretch">
         {signup && (
-          <ProgressBar label={tr("Step {step} of {total}", { step, total: SIGNUP_STEPS })} value={(step / SIGNUP_STEPS) * 100} />
+          <div ref={progress}><ProgressBar label={tr("Step {step} of {total}", { step, total: SIGNUP_STEPS })} value={(step / SIGNUP_STEPS) * 100} /></div>
         )}
         {shownIntent && <IntentNote plan={shownIntent} />}
         <VStack gap={1.5} hAlign="center">
@@ -386,8 +397,13 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   const advance = (to: number) => {
     const forward = shown(to) > shown(step);
     setStep(to);
-    if (forward) requestAnimationFrame(() => moment("done", stepper.current?.querySelectorAll(".astryx-step-indicator")[shown(to) - 1] ?? null));
+    if (forward) requestAnimationFrame(() => landOn(stepper.current, shown(to) - 1));
   };
+  useEffect(() => {
+    if (askName || !codeLanded) return;
+    codeLanded = false;
+    requestAnimationFrame(() => landOn(stepper.current, 1));
+  }, [askName]);
   const next = () => {
     if (askName && !name.trim()) {
       setNameErr(tr("Add your first name."));

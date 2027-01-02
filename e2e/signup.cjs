@@ -38,11 +38,13 @@ const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
   const cors = { 'access-control-allow-origin': '*' };
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
 
-  await ctx.route(`${SB}/**`, async (route) => {
+  let otpFails = false;
+  const supabase = async (route) => {
     const r = route.request();
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     const path = new URL(r.url()).pathname;
     calls.push(`${r.method()} ${path}`);
+    if (path === '/auth/v1/otp' && otpFails) return json(route, { msg: 'boom' }, 500);
     if (path === '/auth/v1/otp') { otpBody = JSON.parse(r.postData()); return json(route, {}); }
     if (path === '/auth/v1/verify') {
       const body = JSON.parse(r.postData());
@@ -66,7 +68,8 @@ const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
       return json(route, data ?? []);
     }
     return json(route, {}, 404);
-  });
+  };
+  await ctx.route(`${SB}/**`, supabase);
 
   const p = await ctx.newPage();
   const errors = [];
@@ -203,5 +206,71 @@ const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
   ok(await h.getByRole('heading', { name: 'Create your free account' }).isVisible(), 'new person on the Home Screen app: sign-up is one tap away');
 
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+
+  // WCW-117: the two account steps land like the setup steps (e2e/setup-payoff.cjs): one done
+  // moment each, none for a failed email, a wrong code or going back; reduced motion draws none.
+  const missed = [];
+  const check = (c, m) => { if (c) console.log('✓', m); else { missed.push(m); console.log('✗', m); } };
+  for (const reduced of [false, true]) {
+    const tag = reduced ? '[reduced] ' : '';
+    created = null;
+    const c = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await c.route(`${SB}/**`, supabase);
+    // Every moment is noted as it is added, with where it was put, so none slips by between two looks.
+    await c.addInitScript(() => {
+      window.__moments = [];
+      new MutationObserver((all) => all.forEach((x) => x.addedNodes.forEach((n) => {
+        if (n.classList?.contains('moment-done')) window.__moments.push(n.style.transform.match(/-?\d+/g).map(Number));
+      }))).observe(document, { subtree: true, childList: true });
+    });
+    const s = await c.newPage();
+    s.on('pageerror', (e) => errors.push(e.message));
+    // Two frames on, anything a step was going to draw is there.
+    const played = () => s.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(window.__moments)))));
+    const landsOn = async (count, target, fill, what) => {
+      if (reduced) return check((await played()).length === 0, `${tag}${what}: no drawn moment`);
+      await s.waitForFunction((n) => window.__moments.length >= n, count, { timeout: 1500 }).catch(() => {});
+      const all = await played();
+      const r = await target.boundingBox();
+      const at = all[count - 1];
+      check(all.length === count && Math.abs(at[0] - (r.x + r.width * fill)) < 4 && Math.abs(at[1] - (r.y + r.height / 2)) < 4, what);
+    };
+    let seen = 0; // what had played before the thing that must stay quiet
+    const quietly = async (what) => check((await played()).length === seen, `${tag}${what} plays nothing`);
+
+    await s.goto(B + '/app', { waitUntil: 'networkidle' });
+    await s.getByRole('textbox', { name: 'First name', exact: true }).fill('Pat');
+    await s.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+    otpFails = true;
+    await s.click('button:has-text("Create account")');
+    await s.getByText('Something went wrong. Check your connection').first().waitFor();
+    await quietly('a failed email');
+    otpFails = false;
+    await s.click('button:has-text("Create account")');
+    await s.getByRole('heading', { name: 'Check your email' }).waitFor();
+    // Half way along the bar is where the fill of step 2 of 4 ends.
+    await landsOn(1, s.getByRole('progressbar', { name: 'Step 2 of 4' }), 0.5, 'finishing "Email" plays the done moment where the bar got to');
+    seen = (await played()).length;
+    await s.fill('input[aria-label="Sign-in code"]', '87654321');
+    await s.getByText(/wrong or has expired/).first().waitFor();
+    await quietly('a wrong code');
+    await s.getByRole('button', { name: 'Change email' }).click();
+    await s.getByRole('heading', { name: 'Create your free account' }).waitFor();
+    await quietly('going back');
+    await s.click('button:has-text("Create account")');
+    await s.getByRole('heading', { name: 'Check your email' }).waitFor();
+    await landsOn(2, s.getByRole('progressbar', { name: 'Step 2 of 4' }), 0.5, '"Email" done again lands again');
+    await s.fill('input[aria-label="Sign-in code"]', '12345678');
+    await s.getByRole('heading', { name: 'When do you work, Pat?' }).waitFor({ timeout: 20000 });
+    // Four steps on a phone are drawn as bars without numbers: the moment lands on the step's bar.
+    const mark = (i) => s.locator('ol[aria-label="Setup progress"] > li').nth(i).locator('.astryx-step-indicator, .astryx-step-bar').first();
+    await landsOn(3, mark(1), 0.5, 'finishing "Code" plays the done moment on its step');
+    await s.click('button:has-text("Skip, I’ll send a free-time link instead")');
+    await s.getByRole('heading', { name: 'Who is it for?' }).waitFor();
+    await landsOn(4, mark(2), 0.5, 'and "Work" after it, the same way');
+    await c.close();
+  }
+  check(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  ok(missed.length === 0, missed.length ? 'the account steps: ' + missed.join('; ') : 'both account steps land');
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
