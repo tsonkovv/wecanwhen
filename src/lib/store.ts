@@ -449,6 +449,8 @@ export function keepBlock(s: State, t: Together, meIndex: number): { text: strin
 }
 /** The plan was made by closing this poll. The poll names one plan at most, and none once that was deleted and brought back; the plan always knows (WCW-251). */
 export const isPlanOf = (e: CalEvent, p: Poll) => e.id === p.eventId || e.fromPollId === p.id;
+/** What the plan made from a poll is called. Find time used to ask the first of these for you, and it is no name for a plan (WCW-252). */
+export const planTitle = (p: Poll) => ([tr("When works for everyone?"), "When works for everyone?"].includes(p.question) ? tr("Time together") : p.question.replace(/\?$/, ""));
 /** Someone's drawn character key, or undefined for initials (WCW-107). */
 export const memberAvatar = (s: State, id: string): string | undefined =>
   id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
@@ -1007,9 +1009,7 @@ export const actions = {
     const p = s.polls.find((x) => x.id === pollId);
     const o = p?.options.find((x) => x.id === optionId);
     if (!p || !o || p.confirmedOptionId) return false;
-    // Find time used to ask this for you, and it is no name for a plan (WCW-252).
-    const isUnnamed = [tr("When works for everyone?"), "When works for everyone?"].includes(p.question);
-    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: isUnnamed ? tr("Time together") : p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
+    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: planTitle(p), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
     // A plan can be left from an earlier closing, when a phone opened the poll without hearing of it: this one takes its place (WCW-251).
     if (plan.length || s.events.some((e) => isPlanOf(e, p))) update((st) => ({ events: [...st.events.filter((e) => !isPlanOf(e, p)), ...plan] }));
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId: plan[0]?.id } : x)) }));

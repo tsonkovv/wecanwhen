@@ -24,7 +24,7 @@ import { bringBackKept, setAsideKept } from "../kept";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type Budget, type CalEvent, type Expense, type State, type Task } from "../store";
+import { actions, emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, planTitle, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type Budget, type CalEvent, type Expense, type State, type Task } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, PLAN_KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
@@ -822,15 +822,24 @@ async function isThere(c: SupabaseClient, table: string, id: string): Promise<bo
  * read: when somebody was quicker, it looks again. Returns the row that has to go up as a whole instead, if any.
  */
 async function joinIntoBudget(c: SupabaseClient, b: Budget, change: BudgetChange): Promise<Partial<BudgetRow> | null> {
+  const read = async () => (check(await c.from("space_budgets").select("*").eq("space_id", b.id)).data as BudgetRow[])[0];
+  let there = await read();
   for (let tries = 1; ; tries++) {
-    const there = (check(await c.from("space_budgets").select("*").eq("space_id", b.id)).data as BudgetRow[])[0];
     if (!there || !("categories" in there)) return budgetRow(b);
-    const { monthlyMinor, ...parts } = joinBudget(budgetOf(there), b, change);
+    const { part: { monthlyMinor, ...parts }, keys } = joinBudget(budgetOf(there), b, change);
     if (!("goals" in there)) delete parts.goals; // they stay on this device
     const row: Partial<BudgetRow> = { ...(monthlyMinor === undefined ? {} : { monthly_minor: monthlyMinor }), ...parts };
     if (!Object.keys(row).length) return null;
-    if (check(await c.from("space_budgets").update(row).eq("space_id", b.id).eq("updated_at", there.updated_at!).select("space_id")).data?.length) return null;
-    if (tries === 3) return { space_id: b.id, currency: there.currency, monthly_minor: there.monthly_minor, ...row }; // not mine to change: then the answer says why
+    if (check(await c.from("space_budgets").update(row).eq("space_id", b.id).eq("updated_at", there.updated_at!).select("space_id")).data?.length) {
+      // Costs of mine in a category we both made are in theirs now.
+      for (const e of getState().expenses) if (e.spaceId === b.id && e.category && keys.has(e.category)) actions.sortExpense(e.id, keys.get(e.category));
+      return null;
+    }
+    const now = await read();
+    // Nobody was quicker, so it isn't mine to change: then the answer says why.
+    if (now?.updated_at === there.updated_at) return { space_id: b.id, currency: there.currency, monthly_minor: there.monthly_minor, ...row };
+    if (tries === 3) throw new SyncError("retry", "A change could not be saved");
+    there = now;
   }
 }
 
@@ -933,8 +942,10 @@ async function apply(c: SupabaseClient, op: Op) {
       const row = eventRow(item as never);
       const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
       // Somebody closed the poll with the same answer on their phone: theirs is the plan, and my yes is for that one
-      // (WCW-267). Unless I have written something into mine since.
-      if (!op.edit && won?.start === mine.start && !mine.note) {
+      // (WCW-267). Not once mine has become a plan of its own, or something here belongs to it.
+      const isAsMade = won?.start === mine.start && won.end === mine.end && !mine.allDay && !mine.note && mine.title === planTitle(poll!);
+      const isNamed = [...s.expenses.map((e) => e.eventId), ...s.meals.map((m) => m.eventId), ...s.asks.flatMap((a) => a.items)].includes(mine.id);
+      if (!op.edit && isAsMade && !isNamed) {
         const theirs = await planOfClosed(c, poll!.id, won.id);
         if (theirs && theirs !== mine.id) { if (mine.rsvp?.[LOCAL_ME]) await answer(theirs); return; }
       }
@@ -944,7 +955,8 @@ async function apply(c: SupabaseClient, op: Op) {
       else check(r);
       if (isGone) return;
       if (!op.fields) await syncResponse(c, mine, me);
-      else if (op.fields.includes(MY_ANSWER)) await answer();
+      // Whoever moves it stays in: somebody else's move meanwhile took my answer to the old day off (WCW-252).
+      else if (op.fields.includes(MY_ANSWER) || (op.fields.includes("starts_at") && mine.rsvp?.[LOCAL_ME])) await answer();
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
       // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
       if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === mine.start)) {
@@ -1063,7 +1075,8 @@ async function apply(c: SupabaseClient, op: Op) {
       const row = settlementRow(item as never, me);
       const { id: _id, ...what } = row;
       void _id;
-      const like = check(await Object.entries(what).reduce((q, [k, v]) => q.eq(k, v), c.from(table).select("id"))).data as { id: string }[];
+      const found = check(await Object.entries(what).reduce((q, [k, v]) => q.eq(k, v), c.from(table).select("id"))).data as { id: string }[];
+      const like = found.filter((x) => ![...held, ...queue].some((q) => q.kind === "settlement" && q.op === "del" && q.id === x.id)); // not one I am just taking away
       if (op.nth && like.length >= op.nth) return; // the other one has written it down too: the download that follows brings theirs
       check(await write(row));
       break;
@@ -1404,10 +1417,11 @@ async function pull(c: SupabaseClient) {
   // planner to storage, no redraw of every screen (WCW-094). After a failed save it is written
   // again regardless, so the warning can clear.
   if (saveFailedNow() || !sameState(cur, next)) replaceState(next);
-  // Somebody left the space, or a shared space of mine is gone: what there was no room for gets one more try. Only then,
+  // Somebody left the space, it may hold more people, or a shared space of mine is gone: what there was no room for gets one more try. Only then,
   // so that a space which is still full isn't asked with every download (WCW-267).
   const people = (at: State, id: string | undefined) => at.spaces.find((x) => x.id === id)?.members.length ?? 0;
-  if ((heldSpaces().length && ownedSharedCount(next) < ownedSharedCount(cur)) || heldPeople().some((o) => people(next, o.spaceId) < people(cur, o.spaceId))) {
+  const room = (at: State, id: string | undefined) => (id ? spaceMemberCap(at, id) : 0); // it holds more once the bigger of two is gone
+  if ((heldSpaces().length && ownedSharedCount(next) < ownedSharedCount(cur)) || heldPeople().some((o) => people(next, o.spaceId) < people(cur, o.spaceId) || room(next, o.spaceId) > room(cur, o.spaceId))) {
     tryAgain();
     schedule(0);
   }

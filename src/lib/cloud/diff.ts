@@ -294,7 +294,7 @@ function follow(was: Op, o: Op): Op {
     else delete next.change;
     if (was.fields && o.fields) next.fields = both(was.fields, o.fields);
     else delete next.fields;
-    if (was.budget && o.budget) next.budget = inOrder({ ...was.budget, ...o.budget, lines: both(was.budget.lines, o.budget.lines), added: both(was.budget.added, o.budget.added), goals: both(was.budget.goals, o.budget.goals) });
+    if (was.budget && o.budget) next.budget = inOrder({ ...was.budget, ...o.budget, lines: both(was.budget.lines, o.budget.lines), names: both(was.budget.names, o.budget.names), added: both(was.budget.added, o.budget.added), goals: both(was.budget.goals, o.budget.goals) });
     else delete next.budget;
   }
   return inOrder(next);

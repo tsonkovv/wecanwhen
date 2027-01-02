@@ -1351,6 +1351,25 @@ describe("sync engine (WCW-036)", () => {
       expect(store.getState().events[0].rsvp).toBeUndefined();
     });
 
+    it("whoever moves a plan stays in, also when somebody else had moved it meanwhile and the answers to the old day were gone", async () => {
+      db.tables.events = [{ id: X1, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00.000Z", ends_at: "2026-12-19T20:00:00.000Z", all_day: false, note: null, from_poll_id: null }];
+      db.tables.event_responses = [{ space_id: S, event_id: X1, member_id: MY, answer: "going", created_by: U }];
+      await boot(linked({ tasks: [] }));
+      Object.assign(db.rows("events")[0], { starts_at: "2026-12-20T18:00:00.000Z", ends_at: "2026-12-20T20:00:00.000Z" });
+      db.tables.event_responses = []; // the database takes them off (20261227090000_moved_plan_answers.sql)
+      const e = store.getState().events[0];
+      store.actions.put("events", { ...e, start: Date.parse("2026-12-21T18:00:00Z"), end: Date.parse("2026-12-21T20:00:00Z") });
+      await sync.syncNow();
+      expect(db.rows("events")).toMatchObject([{ starts_at: "2026-12-21T18:00:00.000Z" }]);
+      expect(store.getState().events[0].rsvp).toEqual({ me: "going" });
+    });
+    it("moved here by somebody whose yes is from another device, so not known here: the yes stays", async () => {
+      await behind("events", plan);
+      db.tables.event_responses = [{ space_id: S, event_id: X1, member_id: MY, answer: "going" }];
+      edit("events", { start: Date.parse(sun.starts_at), end: Date.parse(sun.ends_at) });
+      await sync.syncNow();
+      expect([db.rows("events"), db.rows("event_responses")]).toMatchObject([[sun], [{ event_id: X1, answer: "going" }]]);
+    });
     describe("when a to-do is: its day, its hour and how long it takes hold together in the database", () => {
       const at6 = { ...todo, due_time: "18:00", minutes: 45, kind: null, place: null, note: null, is_private: false };
       /** No hour without a day, no length without an hour (20261215054500_task_details.sql). */
@@ -1736,6 +1755,96 @@ describe("sync engine (WCW-036)", () => {
       await sync.syncNow();
       expect(row()).toMatchObject({ monthly_minor: 165_000, categories: [rent, { ...food, plannedMinor: 45_000 }, line(added[0], "Garden", 0)] });
       expect([budget(), outbox()]).toMatchObject([{ monthlyMinor: 165_000, categories: [{ id: "r" }, { id: "g", plannedMinor: 45_000 }, { name: "Garden" }] }, []]);
+    });
+    it("the same new category with a cost on both phones is one, with both costs in it", async () => {
+      await behind({ categories: [rent, food, line("x", "Garden", 7_000)], monthly_minor: 167_000, goals: [goal("2", "x", 9_000)] });
+      db.tables.expenses = [{ id: N1, space_id: S, title: "Spade", paid_by: MY, currency: "EUR", total_minor: 2_000, spent_on: "2026-12-14", category: "x" }];
+      db.tables.expense_shares = [{ space_id: S, expense_id: N1, member_id: MY, amount_minor: 2_000 }];
+      db.hook = (c) => {
+        if (c.table !== "save_expense") return;
+        const a = c.payload as Row;
+        db.rows("expenses").push({ id: a.p_id, space_id: a.p_space, title: a.p_title, paid_by: a.p_paid_by, currency: a.p_currency, total_minor: a.p_total, spent_on: a.p_spent_on, category: null });
+        for (const x of a.p_shares as Row[]) db.rows("expense_shares").push({ space_id: a.p_space, expense_id: a.p_id, ...x });
+        return { data: a.p_id };
+      };
+      const mine = (title: string, category: string) => store.actions.addExpense({ spaceId: S, title, paidBy: "me", currency: "EUR", totalMinor: 900, date: "2026-12-14", shares: [{ memberId: "me", amountMinor: 900 }], category });
+      const { keys } = store.actions.addCategories(S, [{ name: "garden" }]);
+      mine("Seeds", keys[0]!);
+      mine("Bread", "g");
+      await sync.syncNow();
+      await sync.syncNow();
+      const kept = [["Bread", "g"], ["Seeds", "x"], ["Spade", "x"]];
+      expect([db.rows("expenses").map((e) => [e.title, e.category]).sort(), store.getState().expenses.map((e) => [e.title, e.category]).sort()]).toEqual([kept, kept]);
+      expect([row(), outbox()]).toMatchObject([{ monthly_minor: 167_000, categories: [rent, food, line("x", "Garden", 7_000)], goals: [goal("2", "x", 9_000)] }, []]);
+    });
+    it("a usual category added on both, under another name on each: there is one, and it counts once", async () => {
+      await behind({ categories: [rent, food, { ...line("x", "Děti", 50_000), preset: "kids" }], monthly_minor: 210_000 });
+      set(rent, food, { ...line("y", "Kids", 50_000), preset: "kids" });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 210_000, categories: [{ id: "r" }, { id: "g" }, { id: "x", name: "Děti" }] });
+    });
+    it.each([["nothing planned for it there: my amount", 0, 9_000], ["an amount there: that one", 7_000, 7_000]])("a category added on both, %s", async (_, there, amount) => {
+      await behind({ categories: [rent, food, line("x", "Garden", there)], monthly_minor: 160_000 + there });
+      set(rent, food, line("y", "Garden", 9_000));
+      store.actions.setGoals(S, [goal("1", "y", 12_000)]);
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 160_000 + amount, categories: [rent, food, line("x", "Garden", amount)], goals: [goal("1", "x", 12_000)] });
+    });
+    it("a new name for a category on one phone, a new amount for it on the other: both", async () => {
+      await behind({ categories: [rent, { ...food, plannedMinor: 45_000 }], monthly_minor: 165_000 });
+      set(rent, { ...food, name: "Food" });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 165_000, categories: [rent, { ...food, name: "Food", plannedMinor: 45_000 }] });
+      Object.assign(row(), { categories: [{ ...rent, name: "Flat" }, (row().categories as object[])[1]], updated_at: "2026-12-14T10:01:00.000001+00:00" });
+      set({ ...rent, plannedMinor: 130_000 }, { ...food, name: "Food", plannedMinor: 45_000 });
+      await sync.syncNow();
+      expect(row()).toMatchObject({ monthly_minor: 175_000, categories: [{ ...rent, name: "Flat", plannedMinor: 130_000 }, { name: "Food", plannedMinor: 45_000 }] });
+    });
+    it("a usual category gets a name of its own here, and another amount in a second change, both offline: both, and a category from there", async () => {
+      const usual = { ...food, preset: "groceries" };
+      await behind({ categories: [rent, usual, fun], monthly_minor: 170_000 }, { categories: [rent, usual] });
+      online(false);
+      set(rent, { ...food, name: "Market" });
+      set(rent, { ...food, name: "Market", plannedMinor: 45_000 });
+      await backOnline();
+      expect(row().categories).toEqual([rent, { ...food, name: "Market", plannedMinor: 45_000 }, fun]);
+    });
+    it("a usual category here is one they made up themselves: its costs are in theirs now, those of another space stay as they are", async () => {
+      await behind({ categories: [rent, food, line("x", "Kids", 50_000)], monthly_minor: 210_000 });
+      const cost = (id: string, spaceId: string) => ({ id, spaceId, title: "Shoes", paidBy: "me", currency: "EUR" as const, totalMinor: 900, date: "2026-12-14", shares: [], category: "kids" });
+      online(false);
+      set(rent, food, { ...line("y", "Kids", 0), preset: "kids" });
+      store.replaceState({ ...store.getState(), expenses: [cost(N1, S), cost(X, FLAT)] });
+      await backOnline();
+      const sorted = db.calls.filter((c) => c.table === "expenses" && c.action === "update");
+      expect(sorted.map((c) => [c.payload, JSON.stringify(c.filters).includes(N1)])).toEqual([[{ category: "x" }, true]]);
+    });
+    const none = [{ ...rent, plannedMinor: 0 }, { ...food, plannedMinor: 0 }]; // what the sheet makes of emptied amounts: "Budget removed"
+    it("removed here by emptying the amounts: gone, whatever somebody added", async () => {
+      await behind({ categories: [rent, food, fun], monthly_minor: 170_000 });
+      set(...none);
+      await sync.syncNow();
+      expect([row().monthly_minor, budget().monthlyMinor]).toEqual([0, 0]);
+    });
+    it("removed there by emptying the amounts: another amount from here doesn't bring it back", async () => {
+      await behind({ categories: none, monthly_minor: 0 });
+      set(rent, { ...food, plannedMinor: 45_000 });
+      await sync.syncNow();
+      expect([row().monthly_minor, budget().monthlyMinor]).toEqual([0, 0]);
+    });
+    it("somebody else is quicker three times: mine waits for the next try, and the total stays what the categories add up to", async () => {
+      await behind({});
+      let n = 0;
+      db.hook = (c) => {
+        if (c.table !== "space_budgets" || c.action === "select" || n === 3) return;
+        n++;
+        db.tables.space_budgets = [{ ...row(), categories: [{ ...rent, plannedMinor: 120_000 + n * 10_000 }, food], monthly_minor: 160_000 + n * 10_000, updated_at: `2026-12-14T10:00:0${n}.000001+00:00` }];
+      };
+      store.actions.setGoals(S, [goal("1", "g", 30_000)]);
+      await sync.syncNow().catch(() => {});
+      expect([n, row().monthly_minor, outbox().length]).toEqual([3, 190_000, 1]);
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect([row().monthly_minor, budget().monthlyMinor, row().goals, outbox()]).toEqual([190_000, 190_000, [goal("1", "g", 30_000)], []]);
     });
     it("undone here before it goes up: only their amount is left", async () => {
       await behind({ categories: [rent, { ...food, plannedMinor: 45_000 }], monthly_minor: 165_000 });
@@ -2126,6 +2235,81 @@ describe("sync engine (WCW-036)", () => {
       expect(ids()).toEqual([[a], [a]]);
     });
 
+    it("deleted and written down again, both without a connection: it is there", async () => {
+      await couple();
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow();
+      online(false);
+      store.actions.deleteSettlement(X);
+      const again = store.actions.addSettlement(paid);
+      expect(store.getState().settlements.map((x) => x.id)).toEqual([again]);
+      await backOnline();
+      expect([ids(), outbox()]).toEqual([[[again], [again]], []]);
+    });
+    it("recorded, taken back with Undo and recorded again while a slow download runs: it is there", async () => {
+      await couple();
+      const first = store.actions.addSettlement(paid);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(ids()).toEqual([[first], [first]]);
+      db.wait = () => new Promise((r) => setTimeout(r, 300));
+      sync.schedule(0);
+      await vi.advanceTimersByTimeAsync(100);
+      store.actions.deleteSettlement(first);
+      await vi.advanceTimersByTimeAsync(100);
+      const again = store.actions.addSettlement(paid);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect([ids(), outbox()]).toEqual([[[again], [again]], []]);
+    });
+    it("the list shows it twice while mine waits: I delete one of them, and the other one stays", async () => {
+      await couple();
+      let busy = true;
+      db.hook = (c) => (busy && c.table === "settlements" && c.action === "upsert" ? { error: { message: "busy" }, status: 503 } : undefined);
+      store.actions.addSettlement(paid);
+      await sync.syncNow().catch(() => {});
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow();
+      expect(store.getState().settlements).toHaveLength(2);
+      store.actions.deleteSettlement(X);
+      busy = false;
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect([ids().map((x) => x.length), outbox()]).toEqual([[1, 1], []]);
+    });
+    it("theirs deleted here and brought back with Undo while mine waits: still one", async () => {
+      await couple();
+      online(false);
+      store.actions.addSettlement(paid);
+      store.replaceState({ ...store.getState(), settlements: [...store.getState().settlements, { ...paid, id: X }] });
+      db.rows("settlements").push({ ...theirs });
+      const was = store.getState().settlements.find((x) => x.id === X)!;
+      store.actions.deleteSettlement(X);
+      store.actions.restore("settlements", was);
+      await backOnline();
+      expect([ids(), outbox()]).toEqual([[[X], [X]], []]);
+    });
+    it("deleting it failed again and again and waits here, and it is written down once more: that one goes up", async () => {
+      await couple();
+      db.rows("settlements").push({ ...theirs });
+      await sync.syncNow();
+      db.hook = (c) => (c.table === "settlements" && c.action === "delete" ? { error: { message: "busy" }, status: 500 } : undefined);
+      store.actions.deleteSettlement(X);
+      await sync.syncNow().catch(() => {});
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(heldOps()).toMatchObject([{ kind: "settlement", id: X, op: "del" }]);
+      const again = store.actions.addSettlement(paid);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(ids()[0]).toEqual([X, again]);
+    });
+    it("two equal ones, one of them deleted and written down again: still two", async () => {
+      await couple();
+      db.rows("settlements").push({ ...theirs }, { ...theirs, id: Y });
+      await sync.syncNow();
+      online(false);
+      store.actions.deleteSettlement(X);
+      const again = store.actions.addSettlement(paid);
+      await backOnline();
+      expect(ids().map((x) => x.sort())).toEqual([[Y, again].sort(), [Y, again].sort()]);
+    });
+
     const P2 = "00000000-0000-0000-0000-0000000000f3";
     /** A poll about two days that is open on this phone. The other one closes it, and its plan is P2. */
     async function openPoll() {
@@ -2222,6 +2406,54 @@ describe("sync engine (WCW-036)", () => {
       await backOnline();
       expect(db.rows("events").map((e) => [e.id, e.note])).toEqual([[P2, null], [mine.id, "Bring wine"]]);
       expect(db.rows("polls")[0].event_id).toBe(P2);
+    });
+    it.each([["a new name", { title: "Dinner at Mario's" }], ["an earlier start", { start: Date.parse("2026-12-18T17:00:00Z") }], ["a later end", { end: Date.parse("2026-12-18T22:00:00Z") }], ["the whole day", { allDay: true }]])("nor is %s, and my yes stays with it", async (_, patch) => {
+      const { pollId, fri, closeThere } = await openPoll();
+      store.actions.confirmPoll(pollId, fri.id);
+      const mine = store.getState().events[0];
+      store.actions.put("events", { ...mine, ...patch });
+      store.actions.answerEvent(mine.id, "going");
+      closeThere(fri);
+      await backOnline();
+      expect(store.getState().events.find((e) => e.id === mine.id)).toMatchObject({ ...patch, rsvp: { me: "going" } });
+      expect(db.rows("polls")[0].event_id).toBe(P2);
+    });
+    it("what belongs to my plan isn't left without it: what it cost, a question about it, a meal", async () => {
+      const { pollId, fri, closeThere } = await openPoll();
+      closeThere(fri);
+      const again = store.getState();
+      for (const names of [
+        (id: string) => ({ expenses: [{ id: A1, spaceId: S, title: "Dinner", paidBy: "me", currency: "EUR" as const, totalMinor: 900, date: "2026-12-14", shares: [], eventId: id }] }),
+        (id: string) => ({ asks: [{ id: A1, spaceId: S, kind: "event" as const, items: [id], by: "me", createdAt: 0, answers: {} }] }),
+        (id: string) => ({ meals: [{ id: A1, spaceId: S, eventId: id, date: "2026-12-18", title: "Dinner", portions: [], ingredients: [], listed: 0, createdAt: 0 }] }),
+      ]) {
+        online(false);
+        store.replaceState(again);
+        store.actions.confirmPoll(pollId, fri.id);
+        const mine = store.getState().events.find((e) => e.fromPollId === pollId && e.id !== P2)!.id;
+        store.replaceState({ ...store.getState(), ...(names(mine) as object) });
+        await backOnline();
+        expect(db.rows("events").map((e) => e.id)).toContain(mine);
+      }
+    });
+    it("two plans of one poll, the second with a name of its own: deleted by mistake, Undo brings it back, and so does Undo of opening the poll", async () => {
+      const { pollId } = await closedOnFriday();
+      db.rows("events").push({ ...db.rows("events")[0], id: P2, title: "Late dinner" });
+      await sync.syncNow();
+      const was = store.getState().events.find((e) => e.id === P2)!, both = ["Dinner", "Late dinner"];
+      store.actions.deleteEvent(P2);
+      await sync.syncNow();
+      store.actions.restore("events", was);
+      await sync.syncNow();
+      await sync.syncNow();
+      expect([db.rows("events").map((e) => e.title), store.getState().events.map((e) => e.title)]).toEqual([both, both]);
+      const back = store.actions.reopenPoll(pollId)!;
+      await sync.syncNow();
+      expect(db.rows("events")).toEqual([]);
+      back();
+      await sync.syncNow();
+      await sync.syncNow();
+      expect(db.rows("events").map((e) => e.title).sort()).toEqual(both);
     });
     it("closed there, and its plan deleted again: mine is the plan", async () => {
       const { pollId, fri } = await openPoll();
@@ -2770,6 +3002,27 @@ describe("sync engine (WCW-036)", () => {
     db.tables.space_members = db.rows("space_members").filter((m) => m.id !== seat(9));
     await minutes(3);
     expect(asked()).toBe(0);
+  });
+
+  it("the bigger of my two spaces is deleted on another phone, so this one may hold four: who waits for a seat goes up (WCW-267)", async () => {
+    await bootWithInvites(0);
+    const CREW = "00000000-0000-0000-0000-0000000000c9";
+    db.rows("spaces").push({ id: CREW, name: "Crew", kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" });
+    await minutes(1);
+    const crew = () => db.rows("space_members").filter((m) => m.space_id === CREW).length, home = () => db.rows("space_members").filter((m) => m.space_id === S).length;
+    const others = db.hook!;
+    db.hook = (c) => {
+      if (c.table === "space_members" && c.action === "insert") return home() >= (crew() > 2 ? 2 : 4) ? { error: { code: "P0001", message: FULL }, status: 400 } : undefined;
+      return others(c);
+    };
+    db.rows("space_members").push({ ...guest(8), space_id: CREW, user_id: U, role: "owner" }, { ...guest(9), space_id: CREW }, { ...guest(7), space_id: CREW }, guest(1));
+    splitWith("Dinner", "Petra");
+    await minutes(1);
+    expect([there().costs, heldOps().length]).toEqual([[], 2]);
+    db.tables.space_members = db.rows("space_members").filter((m) => m.space_id !== CREW);
+    db.tables.spaces = db.rows("spaces").filter((x) => x.id !== CREW);
+    await minutes(5);
+    expect([there().costs, heldOps().length]).toEqual([["Dinner"], 0]);
   });
 
   it("the one who was invited joins and takes the last seat: the bill moves over to them, and the typed name can go", async () => {

@@ -327,43 +327,59 @@ export function cleanGoals(goals: readonly SpendGoal[], lines: readonly BudgetCa
 
 interface Plan { currency: Currency; monthlyMinor: number; categories?: readonly BudgetCategory[]; goals?: readonly SpendGoal[] }
 /**
- * What one change of a budget touched (WCW-267): the month's amount where there are no categories, the categories by
- * their id and which of them are new, and the goals by the line they are for ("": the whole month).
+ * What one change of a budget touched (WCW-267): the month's amount where there are no categories; by their id the
+ * categories that came, went or got another amount, those with another name, and which are new; and the goals by the line
+ * they are for ("": the whole month).
  */
-export interface BudgetChange { amount?: true; lines: string[]; added: string[]; goals: string[] }
-const kindOf = (b: Plan) => (b.categories?.length ? "lines" : b.monthlyMinor > 0 ? "amount" : "none");
+export interface BudgetChange { amount?: true; lines: string[]; names: string[]; added: string[]; goals: string[] }
+/** Nothing planned in any category is no budget, as everywhere in the app: the sheet removes one like that. */
+const kindOf = (b: Plan) => (b.monthlyMinor <= 0 ? "none" : b.categories?.length ? "lines" : "amount");
 const goalFor = (g: SpendGoal) => g.line ?? "";
 
 /** What is different now. Undefined: it is another budget altogether (set, removed, put into another currency or into categories), and all of it counts. */
 export function changedBudget(was: Plan, now: Plan): BudgetChange | undefined {
   if (was.currency !== now.currency || kindOf(was) !== kindOf(now)) return undefined;
-  const touched = <T>(a: readonly T[] = [], b: readonly T[] = [], key: (x: T) => string) => {
-    const before = new Map(a.map((x) => [key(x), JSON.stringify(x)])), after = new Map(b.map((x) => [key(x), JSON.stringify(x)]));
+  const touched = <T>(a: readonly T[] = [], b: readonly T[] = [], key: (x: T) => string, what: (x: T) => unknown = (x) => x) => {
+    const before = new Map(a.map((x) => [key(x), JSON.stringify(what(x))])), after = new Map(b.map((x) => [key(x), JSON.stringify(what(x))]));
     return [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k));
   };
-  const lines = touched(was.categories, now.categories, (c) => c.id);
+  const lines = touched(was.categories, now.categories, (c) => c.id, (c) => c.plannedMinor);
   return {
     ...(kindOf(now) === "amount" && was.monthlyMinor !== now.monthlyMinor ? { amount: true } : {}),
-    lines, added: lines.filter((id) => !was.categories?.some((c) => c.id === id)), goals: touched(was.goals, now.goals, goalFor),
+    lines, names: touched(was.categories, now.categories, (c) => c.id, (c) => [c.name, c.preset]),
+    added: lines.filter((id) => !was.categories?.some((c) => c.id === id)), goals: touched(was.goals, now.goals, goalFor),
   };
 }
 
 /**
  * My change put into the budget as somebody else has made it meanwhile: only what is different in it then. A category
  * they took out stays out, and a change to a budget they removed or put into another currency means nothing there.
+ * `keys`: a category both made is theirs, and what costs and goals remember of mine (its `categoryKey`) becomes this.
  */
-export function joinBudget(theirs: Plan, mine: Plan, change: BudgetChange): { monthlyMinor?: number; categories?: BudgetCategory[]; goals?: SpendGoal[] } {
-  if (theirs.currency !== mine.currency || kindOf(theirs) === "none") return {};
-  const out: ReturnType<typeof joinBudget> = {}, now = new Map((mine.categories ?? []).map((c) => [c.id, c]));
+export function joinBudget(theirs: Plan, mine: Plan, change: BudgetChange): { part: { monthlyMinor?: number; categories?: BudgetCategory[]; goals?: SpendGoal[] }; keys: Map<string, string> } {
+  const part: ReturnType<typeof joinBudget>["part"] = {}, keys = new Map<string, string>();
+  if (theirs.currency !== mine.currency || kindOf(theirs) === "none") return { part, keys };
+  const now = new Map((mine.categories ?? []).map((c) => [c.id, c]));
   let lines = theirs.categories ?? [];
-  if (lines.length && change.lines.length) {
-    const kept = lines.flatMap((c) => (change.lines.includes(c.id) ? now.get(c.id) ?? [] : c));
-    lines = out.categories = cleanCategories([...kept, ...(mine.categories ?? []).filter((c) => change.added.includes(c.id))]);
-    out.monthlyMinor = lines.reduce((n, c) => n + c.plannedMinor, 0);
-  } else if (!lines.length && change.amount) out.monthlyMinor = mine.monthlyMinor;
+  if (lines.length && (change.lines.length || change.names.length)) {
+    const kept = lines.flatMap((c) => {
+      const isNamed = change.names.includes(c.id), isPlanned = change.lines.includes(c.id), my = now.get(c.id);
+      if (!my) return isPlanned ? [] : c;
+      return { ...c, ...(isNamed ? { name: my.name, preset: my.preset } : {}), ...(isPlanned ? { plannedMinor: my.plannedMinor } : {}) };
+    });
+    for (const my of (mine.categories ?? []).filter((c) => change.added.includes(c.id))) {
+      const same = sameLine(my, kept);
+      if (!same) { kept.push(my); continue; }
+      if (!same.plannedMinor) kept[kept.indexOf(same)] = { ...same, plannedMinor: my.plannedMinor };
+      keys.set(categoryKey(my), categoryKey(same));
+    }
+    lines = part.categories = cleanCategories(kept);
+    part.monthlyMinor = lines.reduce((n, c) => n + c.plannedMinor, 0);
+  } else if (!lines.length && change.amount) part.monthlyMinor = mine.monthlyMinor;
   const isMine = (g: SpendGoal) => change.goals.includes(goalFor(g));
-  if (change.goals.length) out.goals = cleanGoals([...(theirs.goals ?? []).filter((g) => !isMine(g)), ...(mine.goals ?? []).filter(isMine)], lines);
-  return out;
+  const myGoals = (mine.goals ?? []).filter(isMine).map((g) => (g.line && keys.has(g.line) ? { ...g, line: keys.get(g.line)! } : g));
+  if (change.goals.length) part.goals = cleanGoals([...(theirs.goals ?? []).filter((g) => !isMine(g)), ...myGoals], lines);
+  return { part, keys };
 }
 
 /** Starting categories by kind of space, amounts left for the person to fill. */
