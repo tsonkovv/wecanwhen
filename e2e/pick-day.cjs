@@ -12,8 +12,8 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const NOW = new Date('2027-03-10T09:00:00+01:00'); // a Wednesday
 const PHONE = devices['iPhone 13'], COMPUTER = { viewport: { width: 1280, height: 900 } };
-/** Words only the date field's own code has, and only Node's Buffer. */
-const FIELD = '@astryx.dateInput.closeCalendar', BUFFER = 'must be a Buffer';
+/** Words only the code of the date field has, of the searchable list behind a space's name, and of Node's Buffer. */
+const FIELD = '@astryx.dateInput.closeCalendar', LIST = '@astryx.selector', BUFFER = 'must be a Buffer';
 
 const store = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
 const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/pick-day-${name}.png` }); } };
@@ -56,18 +56,22 @@ async function choose(p, root, onPhone) {
 async function firstLoad(b) {
   const files = new Map(), p = await b.newPage();
   const text = async (path) => files.get(path) ?? files.set(path, await (await p.request.get(B + path)).text()).get(path);
-  for (const [page, words] of [['/', [BUFFER, FIELD]], ['/t', [BUFFER, FIELD]], ['/privacy', [BUFFER, FIELD]], ['/app', [BUFFER, FIELD]]]) {
+  for (const page of ['/', '/t', '/privacy', '/app']) {
     const named = [...new Set((await text(page)).match(/\/_next\/static\/chunks\/[\w.~-]+\.js/g))];
     const has = [];
-    for (const f of named) for (const w of words) if ((await text(f)).includes(w)) has.push(`${f}: ${w}`);
-    ok(named.length > 5 && !has.length, `${page} starts without Node's Buffer and without the date field (${named.length} scripts looked at) ${has.join(' | ')}`);
+    for (const f of named) for (const w of [BUFFER, FIELD, LIST]) if ((await text(f)).includes(w)) has.push(`${f}: ${w}`);
+    ok(named.length > 5 && !has.length, `${page} starts without Node's Buffer, the date field and the list of spaces (${named.length} scripts looked at) ${has.join(' | ')}`);
   }
+  // Nor does a page fetch Node's Buffer later: every script the app's own scripts can ask for, the accounts' too.
+  const todo = (await text('/app')).match(/static\/chunks\/[\w.~-]+\.js/g), all = new Set(todo);
+  while (todo.length) for (const f of (await text(`/_next/${todo.pop()}`)).match(/static\/chunks\/[\w.~-]+\.js/g) ?? []) if (!all.has(f)) { all.add(f); todo.push(f); }
+  const buffers = [...all].filter((f) => files.get(`/_next/${f}`).includes(BUFFER));
+  ok(all.size > 100 && !buffers.length, `and nothing the app fetches later holds it (${all.size} scripts) ${buffers.join(' | ')}`);
   await p.close();
 }
 
-/** The field's files can't be had at first: its place is kept, nothing breaks, and it comes as soon as it can. */
-async function slow(b) {
-  const { ctx, p, errors } = await open(b, { ...PHONE, serviceWorkers: 'block' });
+/** A poor connection: everything arrives but the field's own code, until `back()`. */
+async function withoutField(p) {
   let isCut = true, refused = 0;
   await p.route('**/_next/static/chunks/*.js', async (r) => {
     const res = await r.fetch(), body = await res.text();
@@ -75,6 +79,13 @@ async function slow(b) {
     refused++;
     return r.abort();
   });
+  return { back: () => { isCut = false; }, refused: () => refused };
+}
+
+/** The field's files can't be had at first: its place is kept, nothing breaks, and it comes as soon as it can. */
+async function slow(b) {
+  const { ctx, p, errors } = await open(b, { ...PHONE, serviceWorkers: 'block' });
+  const net = await withoutField(p);
   await p.reload();
   await ask(p).waitFor();
   await ask(p).getByRole('button', { name: 'Change', exact: true }).click();
@@ -82,11 +93,12 @@ async function slow(b) {
   await waiting(ask(p)).waitFor();
   await p.waitForTimeout(600); // the card has made its room
   const place = await waiting(ask(p)).boundingBox(), tall = (await ask(p).boundingBox()).height;
-  ok(refused > 0 && !(await field(ask(p)).count()), `its files can’t be had (${refused} tries): the place is kept`);
+  ok(net.refused() > 0 && !(await field(ask(p)).count()), `its files can’t be had (${net.refused()} tries): the place is kept`);
   await shot(p, 'waiting');
-  await ask(p).getByRole('group', { name: 'Quick days' }).getByRole('button', { name: 'Pick day', pressed: true }).waitFor();
-  ok(!(await p.getByText('This screen couldn’t open').count()), 'and the screen stays, with every other day one tap away');
-  isCut = false;
+  const days = ask(p).getByRole('group', { name: 'Quick days' }).getByRole('button');
+  ok(await days.count() === 8 && (await days.evaluateAll((all) => all.every((d) => !d.disabled && d.ariaDisabled !== 'true'))), 'and the seven days beside it can still be tapped');
+  ok(await ask(p).getByRole('status').filter({ hasText: 'Loading…' }).count() === 1, 'and a screen reader hears that it is loading');
+  net.back();
   await field(ask(p)).waitFor();
   const now = await field(ask(p)).boundingBox();
   ok(Math.abs(now.y - place.y) < 1 && Math.abs(now.height - place.height) < 1 && Math.abs((await ask(p).boundingBox()).height - tall) < 1, `then it comes by itself, into its place: nothing moved (${place.height} px tall before, ${now.height} after)`);
@@ -95,6 +107,25 @@ async function slow(b) {
   await ask(p).waitFor({ state: 'hidden' });
   ok(await binsDue(p) === '2027-04-02', 'and it takes a day');
   const other = errors.filter((e) => !/chunk/i.test(e)); // the Add sheet, loaded ahead, says that its file didn't come
+  ok(!other.length, `no page errors ${other.join(' | ')}`);
+  await ctx.close();
+}
+
+/** Opened on another screen on a poor connection: the Add form, which has the same field, gets ready there and its files come only in part. */
+async function fromElsewhere(b) {
+  const { ctx, p, errors } = await open(b, { ...PHONE, serviceWorkers: 'block' });
+  const net = await withoutField(p);
+  await p.goto(`${B}/app/calendar`);
+  for (let i = 0; i < 100 && !net.refused(); i++) await p.waitForTimeout(100);
+  await p.waitForTimeout(500); // the other files of the form are in by now
+  await p.getByRole('navigation').getByRole('link', { name: 'Today' }).first().click();
+  await ask(p).getByRole('button', { name: 'Change', exact: true }).click();
+  await pick(ask(p)).click();
+  await waiting(ask(p)).waitFor();
+  net.back();
+  await field(ask(p)).waitFor();
+  ok(net.refused() > 0, `from another screen, where the form’s files came only in part (${net.refused()} tries): the field still comes`);
+  const other = errors.filter((e) => !/chunk/i.test(e)); // the form says that its file didn't come
   ok(!other.length, `no page errors ${other.join(' | ')}`);
   await ctx.close();
 }
@@ -154,6 +185,7 @@ async function everywhere(b, name, opts, onPhone) {
   const b = await chromium.launch();
   await firstLoad(b);
   await slow(b);
+  await fromElsewhere(b);
   await offline(b);
   await everywhere(b, 'phone', PHONE, true);
   await everywhere(b, 'computer', COMPUTER, false);

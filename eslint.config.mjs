@@ -6,10 +6,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // One mention of Node's Buffer puts a 22 KB copy of it into every page (WCW-269).
+    // A browser has no Buffer, and next.config.ts keeps the 22 KB copy of Node's out of the build (WCW-269).
     files: ["src/**"],
     ignores: ["**/*.test.*"],
-    rules: { "no-restricted-globals": ["error", { name: "Buffer", message: "Browsers have atob, btoa, TextEncoder and Uint8Array; this would ship a copy of Node's Buffer." }] },
+    rules: { "no-restricted-globals": ["error", { name: "Buffer", message: "There is no Buffer in a browser. Use atob, btoa, TextEncoder or Uint8Array." }] },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
