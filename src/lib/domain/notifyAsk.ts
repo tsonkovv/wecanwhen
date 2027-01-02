@@ -87,6 +87,5 @@ export function iosVersionOf(ua: string): number | null {
 /** VAPID public key (base64url) to the bytes pushManager.subscribe wants. */
 export function keyBytes(base64url: string): Uint8Array {
   const b64 = base64url.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64url.length / 4) * 4, "=");
-  const bin = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }

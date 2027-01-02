@@ -5,6 +5,12 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // One mention of Node's Buffer puts a 22 KB copy of it into every page (WCW-269).
+    files: ["src/**"],
+    ignores: ["**/*.test.*"],
+    rules: { "no-restricted-globals": ["error", { name: "Buffer", message: "Browsers have atob, btoa, TextEncoder and Uint8Array; this would ship a copy of Node's Buffer." }] },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

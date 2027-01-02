@@ -29,11 +29,12 @@ import { haptic } from "@/lib/prefs";
 import { repeatText } from "@/lib/repeatText";
 import { ME, memberName, type State } from "@/lib/store";
 import { SLOT_CHIPS } from "./AddForms";
-import { ChipStrip, SpaceChoice } from "./Chips";
+import { ChipStrip } from "./Chips";
 import { CURRENCY_OPTIONS } from "./currencies";
 import { DayRow, weekFrom } from "./DayRow";
 import { Form } from "./Form";
 import type { ADD_KINDS } from "./kinds";
+import { SpaceChoice } from "./SpaceChoice";
 
 type Kind = (typeof ADD_KINDS)[number];
 const MAX_ANSWERS = 8;
