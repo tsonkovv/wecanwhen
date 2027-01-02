@@ -33,7 +33,9 @@ const tourRun = (): Run => {
   const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
-const uses = (f: string) => (f === "company" ? hasSomebody(getState().spaces, cloudEnabled) : isOn(getPrefs(), f as Feature));
+/** With one space on screen only that one counts: a card about something that isn't there would point at nothing. */
+const inView = () => getState().spaces.filter((x) => [null, x.id].includes(getState().activeSpaceId));
+const uses = (f: string) => (f === "joined" || f === "named" ? hasSomebody(inView(), f === "joined" && cloudEnabled) : isOn(getPrefs(), f as Feature));
 const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses });
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
 const newsRun = (notes: ReleaseNote[], steps = changes(notes), count = steps.length): Run => ({

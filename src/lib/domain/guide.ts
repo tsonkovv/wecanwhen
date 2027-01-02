@@ -19,8 +19,8 @@ export interface GuideStep {
   notify?: boolean;
   /** The part of the app it is about (Settings → Features you use): left out for whoever switched that off. */
   feature?: string;
-  /** About something that is only there once somebody else has joined one of your spaces: left out until then. */
-  company?: boolean;
+  /** About something that is only there with somebody else in the space on screen (or in one of them, with all on screen), by name or with an account of their own: left out until then. */
+  company?: "named" | "joined";
 }
 
 /** Where the person is, for the install steps. "ios-inapp" is a browser inside another app (Instagram, Gmail…). */
@@ -82,9 +82,9 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Is this part of the app (Settings → Features you use) switched on here? "company": has somebody else joined? */
+/** Is this part of the app (Settings → Features you use) switched on here? "named", "joined": is there somebody else, have they joined? */
 type Uses = (feature: string) => boolean;
-const isFor = (uses: Uses) => (h: GuideStep) => (!h.feature || uses(h.feature)) && (!h.company || uses("company"));
+const isFor = (uses: Uses) => (h: GuideStep) => (!h.feature || uses(h.feature)) && (!h.company || uses(h.company));
 
 /** Release notes newer than `seen`, newest first. A release that is only about parts switched off here has nothing to show. */
 export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null, uses: Uses = () => true): ReleaseNote[] {

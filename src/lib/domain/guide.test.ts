@@ -93,12 +93,11 @@ describe("stored state and steps", () => {
   });
 
   it("says nothing of what is only there with somebody else, until somebody has joined", () => {
-    const news: ReleaseNote[] = [{ version: "0.9.0", highlights: [{ ...h("together"), company: true }, h("easy")] }];
+    const news: ReleaseNote[] = [{ version: "0.9.0", highlights: [{ ...h("together"), company: "joined" }, { ...h("picture"), company: "named" }, h("easy")] }];
     const titles = (uses: (f: string) => boolean) => whatsNewSteps(news, { uses }).map((x) => x.title);
-    expect(titles((f) => f !== "company")).toEqual(["easy"]);
-    expect(titles(() => true)).toEqual(["together", "easy"]);
-    const card = RELEASE_NOTES.flatMap((n) => n.highlights).find((x) => x.target === "day-together");
-    if (card) expect(card.company).toBe(true);
+    expect(titles((f) => f !== "joined" && f !== "named")).toEqual(["easy"]);
+    expect(titles((f) => f !== "joined")).toEqual(["picture", "easy"]);
+    expect(titles(() => true)).toEqual(["together", "picture", "easy"]);
   });
 });
 

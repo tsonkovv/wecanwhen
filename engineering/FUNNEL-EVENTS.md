@@ -87,7 +87,7 @@ PostHog and are never split into segments. What somebody typed, a name, a time o
 | `partner_answered` | somebody answered a question another person asked them (a plan, a poll, a task, shopping, a cost), on Today, in *Who’s in* or in the poll itself. Changing the answer counts again. A vote from a poll's link, without the app, isn't counted here | 1 |
 | `low_battery_proposed` / `low_battery_accepted` | “Take it easy today” was tapped and a lighter day shown / it was taken (“Make it lighter” or “Take it easy”) | 2, on since 0.9.0 |
 | `score_tick` | something ticked off that gave the week a point: a task, a chore, something bought, or a plan that happened, while Today was on the screen. Taking it back counts nothing | 3, on since 0.9.0 |
-| `week_picture_shared` | the week's picture was handed to another app or saved, from any of the places it opens from. Closing the phone's own share sheet counts nothing | 4, off until `NEXT_PUBLIC_WEEK_PICTURE` |
+| `week_picture_shared` | the week's picture was handed to another app or saved, from any of the places it opens from. Closing the phone's own share sheet counts nothing | 4, on since 0.10.0 |
 
 `private.wave1_weekly` (SQL editor) gives them per ISO week, with `confirmed_per_created` (guardrail) and
 `answered_per_confirmed` (north star). The second is an upper bound: in a group one thing can get several answers, and a

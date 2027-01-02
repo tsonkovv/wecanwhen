@@ -412,6 +412,36 @@ const WORDS = {
   en: ['Share your week', 'Our week', 'Share', 'Dark', 'Story'], cs: ['Sdílet týden', 'Náš týden', 'Sdílet', 'Tmavý', 'Příběh'], pl: ['Udostępnij tydzień', 'Nasz tydzień', 'Udostępnij', 'Ciemny', 'Relacja'],
   uk: ['Поділитися тижнем', 'Наш тиждень', 'Поділитися', 'Темна', 'Історія'], bg: ['Сподели седмицата', 'Нашата седмица', 'Сподели', 'Тъмна', 'История'],
 };
+/** What's new after the update: one card that shows the button in the calendar, whole on the smallest phone, and nothing for somebody alone. */
+async function news(b) {
+  for (const lang of Object.keys(WORDS)) {
+    const x = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }, { lang }), { p } = x, card = p.locator('.guide-card');
+    const update = async () => { await p.evaluate(() => localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '0.9.0' }))); await p.goto(`${B}/app`); };
+    await update();
+    await card.waitFor();
+    await p.waitForTimeout(700);
+    await card.getByRole('button').last().click(); // "Show me"
+    await p.waitForURL(/\/app\/calendar/);
+    await p.waitForTimeout(900);
+    await shot(p, `news-${lang}`);
+    const door = p.locator('[data-tour="share-week"]'), at = await door.boundingBox(), box = await card.boundingBox();
+    ok((await card.getByRole('heading').innerText()).trim() === WORDS[lang][0] && await door.isVisible(), `${lang}: What’s new names the button in the calendar`);
+    ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568 && (box.y >= at.y + at.height || box.y + box.height <= at.y), `${lang}: its card is on the screen and not over the button`);
+    const cut = await card.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((n) => n.clientWidth && (n.scrollWidth > n.clientWidth + 1 || (/auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight))).map((n) => n.textContent.slice(0, 30)));
+    ok(!cut.length, `${lang}: whole, with nothing to scroll ${cut.join(' | ')}`);
+    await card.getByRole('button').last().click();
+    await card.waitFor({ state: 'detached' });
+    if (lang === 'en') {
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.filter((q) => q.kind === 'personal'); s.activeSpaceId = null; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'somebody alone is told nothing of it');
+    }
+    await done(x, `${lang}, what’s new`);
+  }
+}
+
 async function language(b, lang) {
   const [door, title] = WORDS[lang];
   for (const [what, week] of [['a week', WEEK], ['a very full week', FULL], ['only plans', PLANS_ONLY]]) {
@@ -437,7 +467,7 @@ async function language(b, lang) {
 (async () => {
   // A machine without a language set would save every file with a “–” or a “č” in its name as “download”.
   const b = await chromium.launch({ ...WIDEST, env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const parts = { calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
+  const parts = { calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, news, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
   if (process.env.WEEK_OFF) await off(b);
   else for (const [name, run] of Object.entries(parts)) if (!process.env.WEEK_ONLY || process.env.WEEK_ONLY.split(',').includes(name)) await run(b);
   await b.close();
