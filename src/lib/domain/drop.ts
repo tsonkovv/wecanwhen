@@ -7,7 +7,7 @@
  * Pure: no framework, no clock of its own (pass `today` and `now`).
  */
 import { dayAndMonth, fold, monthIn, monthOf, MONTH_NAME, nextDayOfMonth, PART_HOURS, readWhen, type Part, type When, type WordLang } from "./dayWords";
-import { AND, ANYONE, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, CHORE, COST, DO, DUE, EITHER, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, INVITE, isInfinitive, LATE, MORNING, NEW, OR, PAID, PAID_BESIDE, PAID_LEAD, PARTY, PLACE, REQUEST, SLOTS, WITH } from "./dropWords";
+import { AND, ANYONE, ASK, ASK_ANY, ASK_LATER, ASK_YES_NO, BIRTHDAY, BUY, BY, BY_FIRST, CHORE, COST, DISH, DO, DUE, EITHER, EVENING, EVENT, FETCH, GIFT, GO, GROCERY, GROCERY_PAIR, HANGING, INVITE, isInfinitive, LATE, MORNING, NEW, OR, PAID, PAID_BESIDE, PAID_LEAD, PARTY, PLACE, REQUEST, SLOTS, WITH } from "./dropWords";
 import { parseAmountMinor, type Currency } from "./money";
 import { parseQuickPlan, parseQuickTask, plusDays, removeSpans, type RepeatPick } from "./quickEntry";
 
@@ -224,6 +224,12 @@ function readAll(typed: string, ctx: DropContext, langs: WordLang[]): Read {
       out.from = later(out.from);
       if (out.to) out.to = later(out.to);
     }
+  }
+  // "pizza tonight at 8": a whole hour, and the evening stands beside it.
+  const written = spans.find((s) => s.kind === "time" && /\d/.test(f.slice(s.start, s.end)));
+  if (out.from && written && EVENING.test(f) && /^(?:0[5-9]|1[01]):/.test(out.from) && !/(?:^|[^\d])0\d|\d\s*(?:am|a\.m|h)(?![\p{L}])/u.test(f.slice(written.start, written.end))) {
+    const plus12 = (t: string) => (t < "12" ? `${Number(t.slice(0, 2)) + 12}${t.slice(2)}` : t);
+    if (!out.to || out.to > out.from) { out.from = plus12(out.from); if (out.to) out.to = plus12(out.to); }
   }
   if (!out.date && !out.repeat && !out.from) {
     const some = monthIn(f, ctx.today);
@@ -504,6 +510,12 @@ export function readDrop(raw: string, ctx: DropContext): Drop {
   if (parts.length > 1 && !read.from && !asks && !social && !hasEvent && parts.every((x) => isBuyable(x, ctx)) && parts.some((x) => words(fold(x)).some((w) => GROCERY(w) && !EITHER(w)))) return out("shopping", true, { items: asItems(read.title), usual: undefined });
   if (hasEvent || (either && (read.date || asks || social)) || (goes && rest.length > 1)) return read.repeat && !read.from ? asTask(false) : out("event", true);
   if (read.repeat) return asTask(!!rest.length);
+
+  // "pasta tonight 8pm": one dish with an hour, from late morning on. An amount, a part of it, several of them or "by 6pm" is for the shop, and "steak 12.50 Fri" has a price there.
+  const hour = read.spans.find((x) => x.kind === "time");
+  const isMeal = !!hour && !!read.from && read.from >= "11:00" && parts.length === 1 && rest.length > 0 && rest.every((w) => DISH(w));
+  const isDue = () => read.spans.some((x) => BY.test(fold(line.slice(0, x.start))) || BY_FIRST.test(fold(line.slice(x.start, x.end))));
+  if (isMeal && !isDue() && !/^\s*\d{1,2}\.\d{2}\s*$/.test(line.slice(hour.start, hour.end))) return out("event", true);
 
   /* ---- a list ---- */
   const plain = list(foldKeep(read.title.replace(/^[^:,]{2,30}:\s+/u, "")));

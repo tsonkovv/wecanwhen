@@ -2,7 +2,7 @@
 // a yes asks for one plan for the week from the best shared time, and it steps aside once one exists.
 //   BASE_URL=http://localhost:3000 node e2e/sunday.cjs
 const { chromium, devices } = require('playwright');
-const { quiet } = require('./quiet-guide.cjs');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
@@ -21,7 +21,40 @@ async function fresh(b, when) {
   return { ctx, p };
 }
 
+/** The smallest phone with the largest text: every word of a step's buttons stands inside its button, and the button on the card. */
+async function narrow(b, lang) {
+  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 }, locale: 'en-GB' });
+  const p = await ctx.newPage(), card = p.getByTestId('sunday-minute');
+  await p.clock.setFixedTime(sunday());
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo data/i }).click();
+  await p.waitForSelector('main .today-widget');
+  await p.evaluate((l) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')), t = new Date(); t.setDate(t.getDate() - 10); t.setHours(19, 0, 0, 0);
+    s.events = [{ id: 'first', spaceId: s.spaces.find((x) => x.members.length > 1 && x.kind !== 'personal').id, title: 'Dinner', start: +t, end: +t + 7200e3, allDay: false }];
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+    localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: l, textSize: 'xl' }));
+  }, lang);
+  await p.reload();
+  await card.waitFor();
+  for (const step of ['offer', 'back', 'pick']) {
+    await p.waitForTimeout(700);
+    if (SHOTS) { await card.evaluate((n) => n.scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${SHOTS}/sunday-320-large-${lang}-${step}.png` }); }
+    const out = await card.evaluate((box) => [...box.querySelectorAll('.astryx-button')].filter((el) => el.innerText.trim()).flatMap((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = el.getBoundingClientRect(), bad = r.right > box.getBoundingClientRect().right - 12 ? ['the button'] : [];
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) { const at = document.createRange(); at.selectNodeContents(n); if ([...at.getClientRects()].some((q) => q.left < r.left + 4 || q.right > r.right - 4)) bad.push(n.data); }
+      return bad;
+    }));
+    ok(!out.length, `${lang}: the buttons of "${step}" fit 320 px with the largest text ${out.join(' | ')}`);
+    await card.locator('.astryx-button').first().click();
+  }
+  await ctx.close();
+}
+
 (async () => {
+  const wide = await chromium.launch(WIDEST);
+  await Promise.all(['cs', 'pl', 'uk', 'bg'].map((l) => narrow(wide, l)));
+  await wide.close();
   const b = await chromium.launch();
   const errors = [];
 
@@ -49,6 +82,8 @@ async function fresh(b, when) {
   await card.waitFor();
   ok(await card.getByText('A Sunday minute?').isVisible(), 'offered on a Sunday, opt-in');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/sunday-offer.png` });
+  const high = await card.getByRole('button').evaluateAll((all) => all.filter((x) => /^(Yes, every Sunday|No thanks|Next)$/.test(x.textContent.trim())).map((x) => Math.round(x.getBoundingClientRect().height)));
+  ok(high.length >= 2 && high.every((h) => h === 48), `buttons whose words may wrap are as high as the others: ${high.join(', ')}`);
   await card.getByRole('button', { name: 'Yes, every Sunday' }).click();
   await card.getByText('Your Sunday minute').waitFor();
   ok(await card.getByText('Step 1 of 3').isVisible() && await card.getByText(/A quiet week|plans? kept/).isVisible(), 'guided: step 1 looks back at the week, no guilt');

@@ -54,6 +54,52 @@ describe("one answer about a plan (WCW-261)", () => {
   });
 });
 
+describe("a plan that happened, was noted on this phone alone, and then moved on to a later week", () => {
+  const week = 7 * 24 * H;
+  /** The note from before answers were everybody's; then the plan moved on, and that evening has passed too. */
+  const movedOn = async () => {
+    const e = await evening(), day = isoFromMs(e.plan().start - week);
+    kept.set("wcw-kept", JSON.stringify({ [e.id]: { a: "kept", day } }));
+    return { ...e, day, now: isoFromMs(e.plan().start) };
+  };
+
+  it("keeps the earlier week when I answer for the new one", async () => {
+    const { answerPlan, keptLog, getState, plan, id, day, now } = await movedOn();
+    answerPlan(plan(), "kept");
+    expect(keptLog(getState())).toEqual({ [`${id}|${day}`]: { a: "kept", day }, [id]: { a: "kept", day: now } });
+  });
+
+  it("keeps it too when that answer is taken back, or is another one", async () => {
+    const { answerPlan, takeBackPlan, keptLog, getState, plan, id, day, now } = await movedOn();
+    answerPlan(plan(), "moved");
+    answerPlan(plan(), "missed");
+    expect(keptLog(getState())).toEqual({ [`${id}|${day}`]: { a: "kept", day }, [id]: { a: "missed", day: now } });
+    takeBackPlan(plan());
+    expect(keptLog(getState())).toEqual({ [`${id}|${day}`]: { a: "kept", day } });
+  });
+
+  it("is there once when everybody had that answer already", async () => {
+    const { answerPlan, keptLog, getState, plan, id } = await evening(), { replaceState } = await import("./store");
+    const moveBy = (ms: number) => replaceState({ ...getState(), events: getState().events.map((e) => (e.id === id ? { ...e, start: e.start + ms, end: e.end + ms } : e)) });
+    moveBy(-week);
+    answerPlan(plan(), "kept");
+    const first = isoFromMs(plan().start);
+    moveBy(week);
+    // what the note says is what the line says: a line written before the plan's new evening stays true for its own
+    replaceState({ ...getState(), activity: getState().activity.map((l) => ({ ...l, at: plan().start - 24 * H })) });
+    answerPlan(plan(), "kept");
+    expect(Object.values(keptLog(getState())).map((e) => e.day).sort()).toEqual([first, isoFromMs(plan().start)]);
+  });
+
+  it("is the same evening when only its day was put right within the week", async () => {
+    const { answerPlan } = await evening(), { addDays } = await import("./dates"), { weekDays } = await import("./domain/score");
+    const monday = weekDays(isoFromMs(Date.now()))[0];
+    kept.set("wcw-kept", JSON.stringify({ q: { a: "kept", day: monday } }));
+    answerPlan({ id: "q", start: Date.parse(`${addDays(monday, 1)}T12:00:00`) }, "kept");
+    expect(JSON.parse(kept.get("wcw-kept")!)).toEqual({ q: { a: "kept", day: addDays(monday, 1) } });
+  });
+});
+
 describe("which plan is asked about", () => {
   it("one that passed, until somebody has said something, whoever it was", async () => {
     const { keptPlanFor, actions, getState, id } = await evening();
@@ -79,6 +125,24 @@ describe("which plan is asked about", () => {
     expect(keptPlanFor(getState(), Date.now())).toBeNull();
     flag.on = false;
     expect(keptPlanFor(getState(), Date.now())).toBeNull();
+  });
+
+  it("where nobody has joined, what this phone noted is the answer: there is nobody to tell once more", async () => {
+    const { keptPlanFor, actions, getState, plan, id } = await evening();
+    const note = (day: string) => kept.set("wcw-kept", JSON.stringify({ [id]: { a: "kept", day } }));
+    const ask = (canJoin: boolean) => keptPlanFor(getState(), Date.now(), undefined, canJoin)?.id;
+    note(isoFromMs(plan().start));
+    expect([ask(true), ask(false)]).toEqual([undefined, id]);
+    // The plan is on another day since: that evening is a new one.
+    note(isoFromMs(plan().start - 7 * 24 * H));
+    expect(ask(true)).toBe(id);
+    // Somebody is there: everybody gets to know, so it is asked for once more.
+    note(isoFromMs(plan().start));
+    const { replaceState } = await import("./store"), s = getState();
+    replaceState({ ...s, spaces: s.spaces.map((x) => ({ ...x, members: x.members.map((m) => (m.name === "Ana" ? { ...m, account: true } : m)) })) });
+    expect(ask(true)).toBe(id);
+    actions.sayPlan(id, "kept");
+    expect(ask(true)).toBeUndefined();
   });
 
   it("only in the spaces that are asked for", async () => {
@@ -161,6 +225,24 @@ describe("the phone changes hands", () => {
 });
 
 describe("paused weeks", () => {
+  it("show in another window at once", async () => {
+    const heard: Record<string, (e: { key: string | null }) => void> = {};
+    vi.stubGlobal("window", { dispatchEvent() {}, addEventListener: (t: string, f: (e: { key: string | null }) => void) => void (heard[t] = f), removeEventListener: (t: string) => void delete heard[t] });
+    try {
+      const { watchPause, pauseTurn } = await import("./kept");
+      let calls = 0;
+      const stop = [watchPause(() => void calls++), watchPause(() => void calls++)], before = pauseTurn();
+      heard.storage({ key: "wcw-something-else" });
+      expect([calls, pauseTurn()]).toEqual([0, before]);
+      heard.storage({ key: "wcw-streak-pause" });
+      expect([calls, pauseTurn()]).toEqual([2, before + 1]);
+      stop[0]();
+      expect(heard.storage).toBeDefined();
+      stop[1]();
+      expect(heard.storage).toBeUndefined();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("go on again when I say so", async () => {
     const { pauseWeek, resumeWeek, loadPaused } = await import("./kept");
     const day = isoFromMs(Date.now()), last = isoFromMs(Date.now() - 7 * 24 * H);
