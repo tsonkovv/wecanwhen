@@ -10,6 +10,8 @@ const path = require('path');
   await page.goto('file://' + path.join(__dirname, 'ad.html') + '?lang=' + lang);
   await page.evaluate(v => window.build(v), video);
   await page.evaluate(() => document.fonts.ready);
+  // A missing picture stops the render instead of leaving a blank phone.
+  await page.evaluate(() => Promise.all([...document.images].map(i => i.decode())));
   await page.waitForTimeout(400);
   if (flag === '--frames') {
     for (const t of list.split(',').map(Number)) {
