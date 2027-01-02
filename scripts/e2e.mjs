@@ -13,6 +13,8 @@
  *      e2e/first-visit.cjs  WCW-225: a first visit to a public page caches only the offline page (no app, no analytics); the app is cached once opened and works offline
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
  *      e2e/site-languages.cjs /cs /pl /uk /bg landing, browser-language redirect, hreflang, D86 prices, short page
+ *      e2e/agent-pages.cjs  WCW-264: About and Contact in five languages on a phone, light and dark, and the way to them
+ *      e2e/page-tools.cjs  WCW-264: the tools a page offers to an AI in the browser: there once, they work, nothing is sent
  *      e2e/ad-landing.cjs  WCW-222: ad tags survive the language redirect; no public page prefetches the app
  *      e2e/site-look.cjs  WCW-221: the app's sky on every page outside it, first screen, lime only for shared time, three plans at a glance, drawings that play once, 320 px in five languages
  *      e2e/landing-demo.cjs  P0-3 homepage demo: sealed partner, reveal, best bet, one CTA, A/B arms, Czech 320 px
@@ -124,6 +126,8 @@ console.log("\n▶ text contrast, light and dark");
 failed += (await run("e2e/contrast.cjs")) ? 1 : 0;
 console.log("\n▶ Website languages and the short landing");
 failed += (await run("e2e/site-languages.cjs")) ? 1 : 0;
+failed += (await run("e2e/agent-pages.cjs")) ? 1 : 0;
+failed += (await run("e2e/page-tools.cjs")) ? 1 : 0;
 failed += (await run("e2e/ad-landing.cjs")) ? 1 : 0;
 failed += (await run("e2e/site-look.cjs")) ? 1 : 0;
 failed += (await run("e2e/landing-demo.cjs")) ? 1 : 0;

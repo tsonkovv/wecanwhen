@@ -1,4 +1,5 @@
 import { BRAND } from "../brand";
+import { parseCloudConfig } from "../cloud/config";
 import { OFFER } from "../domain/offer";
 import { LADDER_PRICES, LIFETIME_EARLY_PRICES, type LadderCurrency } from "../domain/priceLadder";
 import { HELP, HELP_TOPICS } from "../helpContent";
@@ -27,6 +28,10 @@ const prices = (c: LadderCurrency) => ({
   lifetimeFounding: LADDER_PRICES[c].foundingLifetime,
 });
 
+/** Whether Pro can be bought, as billingEnv() says it (that one lives with the app's hooks; facts.test.ts keeps them equal). */
+const onSale = () => process.env.NEXT_PUBLIC_BILLING_ENABLED === "true"
+  && !!parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+
 export function agentFacts() {
   return {
     name: BRAND.name,
@@ -37,7 +42,7 @@ export function agentFacts() {
     languages: SITE_LANGS.map((l) => ({ code: l, name: SITE_LANG_INFO[l].name, url: ORIGIN + SITE_LANG_INFO[l].path })),
     plans: {
       free: { sharedSpaces: OFFER.free.spaces, peopleInBigSpace: OFFER.free.bigSpace, peopleInSmallSpace: OFFER.free.smallSpace },
-      pro: { per: "shared space, paid by one person; everyone in the space gets it", people: OFFER.pro.people },
+      pro: { per: "shared space, paid by one person; everyone in the space gets it", people: OFFER.pro.people, onSale: onSale() },
       founding: { yearlyForFirstGroups: OFFER.founding.annualCap, lifetimePlaces: OFFER.founding.lifetimeCap, lifetimeFirstPlaces: OFFER.founding.lifetimeEarlyCap, until: OFFER.founding.ends },
       /** Which currency somebody pays in (WCW-D97). */
       currencyRule: "CZK in Czechia, EUR in every other EU country, USD elsewhere",

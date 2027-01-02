@@ -121,7 +121,38 @@ async function main() {
     check(www.status === 301 && www.headers.get("location") === "https://wecanwhen.app/t", "www redirects to wecanwhen.app", `HTTP ${www.status} ${www.headers.get("location") ?? ""}`);
   }
 
-  // 6. Unknown paths 404; internal files are never public.
+  // 6. For AI agents (WCW-264). The monitor runs this from main, so only once the live version has them.
+  const pages = await get("/md/index.json");
+  if (pages.status === 200) {
+    const type = (r) => r.headers.get("content-type") ?? "";
+    const llms = await get("/llms.txt");
+    check(llms.status === 200 && /text\/plain/.test(type(llms)) && (await llms.text()).startsWith("# WeCanWhen"), "llms.txt is served", `HTTP ${llms.status}`);
+    const listed = await pages.json();
+    for (const path of ["/index.md", "/about.md"]) {
+      const res = await get(path);
+      check(res.status === 200 && /text\/markdown/.test(type(res)) && /no-store/.test(res.headers.get("cache-control") ?? ""), `${path} is Markdown and never kept`, `HTTP ${res.status} ${type(res)}`);
+    }
+    // Right after the Markdown, a browser still gets the page: no cache in between mixes them up.
+    const asked = await get("/", { headers: { accept: "text/markdown", "user-agent": "wecanwhen-smoke/1" } });
+    check(/text\/markdown/.test(type(asked)) && (await asked.text()).includes("# "), "/ gives Markdown to whoever asks for it", type(asked));
+    const page = await get("/", { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8", "user-agent": "wecanwhen-smoke/1" } });
+    check(/text\/html/.test(type(page)) && /accept(,|$)/i.test((page.headers.get("vary") ?? "").replace(/\s/g, "")), "/ gives a browser the page", `${type(page)}, Vary: ${page.headers.get("vary")}`);
+    check((page.headers.get("link") ?? "").includes('</llms.txt>; rel="describedby"'), "/ has the Link header", page.headers.get("link") ?? "none");
+    const card = await get("/.well-known/mcp/server-card.json");
+    const about = card.status === 200 ? await card.json() : null;
+    check(about?.serverInfo?.version === v.info?.version && card.headers.get("access-control-allow-origin") === "*", "the MCP server card is of this version", about?.serverInfo?.version);
+    // serve-static can't run PHP.
+    if (!local) {
+      const rpc = { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "wecanwhen-smoke", version: "1" } } }) };
+      const mcp = await get("/mcp", rpc);
+      const hello = mcp.status === 200 ? (await mcp.json()).result : null;
+      check(JSON.stringify(hello?.serverInfo) === JSON.stringify(about?.serverInfo), "the MCP server answers as its card says", `HTTP ${mcp.status}`);
+      const read = await get("/mcp", { ...rpc, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "read_page", arguments: { path: listed[0].path } } }) });
+      check(read.status === 200 && !(await read.json()).result?.isError, "the MCP server reads a page", `HTTP ${read.status}`);
+    }
+  }
+
+  // 7. Unknown paths 404; internal files are never public.
   const nf = await get(`/smoke-check-missing-${Date.now()}`);
   check(nf.status === 404, "unknown path returns 404", `HTTP ${nf.status}`);
   for (const path of ["/.htaccess", "/.git/config", "/.env", "/package.json", "/CLAUDE.md", "/RELEASE-STATUS.md", "/docs/founder-kit/PRODUCT-CONTRACT.md", "/src/lib/store.ts"]) {

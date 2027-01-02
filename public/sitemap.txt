@@ -9,3 +9,13 @@ https://wecanwhen.app/cs
 https://wecanwhen.app/pl
 https://wecanwhen.app/uk
 https://wecanwhen.app/bg
+https://wecanwhen.app/about
+https://wecanwhen.app/contact
+https://wecanwhen.app/cs/about
+https://wecanwhen.app/cs/contact
+https://wecanwhen.app/pl/about
+https://wecanwhen.app/pl/contact
+https://wecanwhen.app/uk/about
+https://wecanwhen.app/uk/contact
+https://wecanwhen.app/bg/about
+https://wecanwhen.app/bg/contact

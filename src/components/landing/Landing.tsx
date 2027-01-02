@@ -6,6 +6,7 @@ import { EveningCard, ListCard, PollCard } from "@/components/landing/AppCards";
 import { PlayOnce } from "@/components/landing/PlayOnce";
 import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
 import { DemoArmBoot, DemoArmCount, LandingDemo } from "@/components/landing/LandingDemo";
+import { JsonLd } from "@/components/landing/JsonLd";
 import { PageTools } from "@/components/landing/PageTools";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -13,7 +14,7 @@ import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
-import { LADDER_PRICES, primaryCurrency } from "@/lib/domain/priceLadder";
+import { landingGraph } from "@/lib/site/structuredData";
 
 /** Saturday or Sunday evening, or Sunday lunch: the poll on the wide first screen. */
 function weekend(lang: SiteLang) {
@@ -35,26 +36,6 @@ function weekend(lang: SiteLang) {
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
   const home = SITE_LANG_INFO[lang].path;
-  const cur = primaryCurrency(lang);
-
-  /** Search engines: what the product is and that it's free (schema.org WebApplication). */
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: BRAND.name,
-    url: new URL(home, process.env.NEXT_PUBLIC_SITE_URL ?? "https://wecanwhen.app").href,
-    inLanguage: SITE_LANG_INFO[lang].tag,
-    description: t("A shared-life planner for couples, households, friends, families and trips: shared calendar, find a time everyone is free, polls, lists and cost splitting."),
-    applicationCategory: "LifestyleApplication",
-    operatingSystem: "Any (web app, installs to the home screen)",
-    // The real offer (site brief 2026-12-19: not just "0 EUR" while Pro is sold): Free, and Pro
-    // per shared space, in the currency this language's page leads with (WCW-D97).
-    offers: [
-      { "@type": "Offer", name: "Free", price: "0", priceCurrency: cur },
-      { "@type": "Offer", name: "Pro monthly, per shared space", price: LADDER_PRICES[cur].monthly.toFixed(2), priceCurrency: cur },
-      { "@type": "Offer", name: "Pro yearly, per shared space", price: LADDER_PRICES[cur].annual.toFixed(2), priceCurrency: cur },
-    ],
-  };
 
   const faqs = [
     { q: t("Is it really free?"), a: t("Yes. Shared spaces, Find time, painting your shifts, polls, shopping, to-dos and cost splitting are free. Pro adds more room and extras for one shared space, priced per space, never per person. Any shared space can try Pro free for 7 days, with no card and nothing to cancel.") },
@@ -75,7 +56,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
       <DemoArmCount />
       <PageTools />
       <PlayOnce of=".lp-story li, .lp-ex-pair" />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <JsonLd data={landingGraph(lang, t("A shared-life planner for couples, households, friends, families and trips: shared calendar, find a time everyone is free, polls, lists and cost splitting."), faqs)} />
       <header className="lp-top">
         <Link href={home} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={36} height={30} />

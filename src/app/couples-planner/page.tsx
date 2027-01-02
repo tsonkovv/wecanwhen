@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { SearchPageJsonLd } from "@/components/landing/JsonLd";
 import { EveningCard } from "@/components/landing/AppCards";
 import { PageView } from "@/components/growth/PageView";
 
@@ -16,6 +17,7 @@ export default function CouplesPlanner() {
   return (
     <LegalPage title="Life admin for two, without the nagging." intro={<>
         <PageView step="page_couples" />
+        <SearchPageJsonLd path="/couples-planner" metadata={metadata} />
         <p className="lp-lead">
           Most couples run their week across a calendar, a chat and memory. Then someone forgets the vet, the evening you
           were both free goes to the laundry, and the money conversation gets awkward. {BRAND.name} puts it in one place

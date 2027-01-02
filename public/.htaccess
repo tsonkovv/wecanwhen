@@ -21,6 +21,28 @@ DirectoryIndex index.html
   # Legal pages exist in English only (WCW-D83/D88): /cs/terms etc. go to the English page, not a 404.
   # 302, so a translated page can take the address later without browsers remembering the redirect.
   RewriteRule ^(cs|pl|uk|bg)/(terms|privacy)/?$ /$2 [L,R=302]
+  # MCP (WCW-264): the server for AI agents is one PHP file.
+  RewriteRule ^mcp/?$ mcp.php [L]
+  # Markdown copies of the pages for AI agents (WCW-264, scripts/agent-markdown.mjs writes them to md/):
+  # /about.md -> md/about.markdown, /index.md is the home page. Every other .md stays closed.
+  RewriteCond %{DOCUMENT_ROOT}/md/$1.markdown -f
+  RewriteRule ^(.+)\.md$ md/$1.markdown [L]
+  RewriteRule \.md$ - [F,L,NC]
+  # The page's own address gives the same Markdown to whoever asks for text/markdown; browsers never do.
+  # Not when it is refused (q=0), when text/html comes first with full weight, or when text/html has
+  # full weight and text/markdown less. The four conditions twice: once for the home page, once for the rest.
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0(\.0*)?\s*(,|$) [NC]
+  RewriteCond %{HTTP:Accept} !text/html\s*(;\s*q=1[^,]*)?,.*text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0.*,\s*text/html\s*(;\s*q=1[^,]*)?(,|$) [NC]
+  RewriteCond %{DOCUMENT_ROOT}/md/index.markdown -f
+  RewriteRule ^$ md/index.markdown [L]
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0(\.0*)?\s*(,|$) [NC]
+  RewriteCond %{HTTP:Accept} !text/html\s*(;\s*q=1[^,]*)?,.*text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0.*,\s*text/html\s*(;\s*q=1[^,]*)?(,|$) [NC]
+  RewriteCond %{DOCUMENT_ROOT}/md/$1.markdown -f
+  RewriteRule ^(.+?)/?$ md/$1.markdown [L]
   # Clean URLs: /app/calendar -> app/calendar.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME}.html -f
@@ -32,6 +54,7 @@ DirectoryIndex index.html
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType application/javascript .js .mjs
+  AddType text/markdown .markdown
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -54,6 +77,31 @@ DirectoryIndex index.html
   <FilesMatch "(\.(html|txt|webmanifest)|^version\.json)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+
+  # Markdown for AI agents (WCW-264): the same address can answer with the page or with Markdown, so no
+  # cache may keep the Markdown (a browser could get it), and both say that the answer follows Accept.
+  <FilesMatch "\.markdown$">
+    Header set Content-Type "text/markdown; charset=utf-8"
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+  <FilesMatch "\.(html|markdown)$">
+    Header append Vary "Accept"
+  </FilesMatch>
+  # Where an agent finds the rest: llms.txt from every page, and the home page's Markdown.
+  <FilesMatch "^index\.html$">
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
+  </FilesMatch>
+  <FilesMatch "^(?!index\.html$).+\.html$">
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+  </FilesMatch>
+
+  # MCP (WCW-264): the public facts and the server's card can be read from any site.
+  <FilesMatch "^(server-card|facts)\.json$">
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET"
+    Header set Access-Control-Allow-Headers "Content-Type"
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
 </IfModule>
 
 # Hashed build assets are immutable.
@@ -66,4 +114,10 @@ DirectoryIndex index.html
 # Never serve anything that looks like source, docs or dotfiles.
 <FilesMatch "(^\.(?!htaccess$)|\.(md|map|ts|tsx|log|env|lock|yml|yaml)$)">
   Require all denied
+</FilesMatch>
+# The one exception (WCW-264): a page's Markdown copy, /about.md. Apache asks this before it rewrites the
+# address, so the name has to be let through here; the rewrite above then gives md/about.markdown or 403,
+# never a real .md file.
+<FilesMatch "^[a-z-]+\.md$">
+  Require all granted
 </FilesMatch>
