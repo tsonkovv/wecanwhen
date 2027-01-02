@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PageTools } from "@/components/landing/PageTools";
 import { FreeTogether } from "@/components/together/FreeTogether";
 import { togetherMetadata } from "@/lib/shareMeta";
 import { isSiteLang, SITE_LANGS } from "@/lib/site/t";
@@ -22,5 +23,5 @@ export async function generateMetadata({ params }: Props) {
 export default async function LocalFreeTogether({ params }: Props) {
   const { lang } = await params;
   if (!isSiteLang(lang) || lang === "en") notFound();
-  return <FreeTogether before={togetherBefore(lang)} />;
+  return <><PageTools /><FreeTogether before={togetherBefore(lang)} /></>;
 }
