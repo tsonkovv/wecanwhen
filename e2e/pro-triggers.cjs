@@ -135,7 +135,9 @@ const T = {
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => localStorage.getItem('wcw-data-v1').includes('Dinner'), null, { timeout: 8000 });
   await p.reload({ waitUntil: 'networkidle' }); // Today asks about it when it opens
-  await p.getByTestId('kept-prompt').waitFor({ timeout: 8000 });
+  // Today together asks it in its own card, where it is on (WCW-261).
+  const asked = p.getByTestId('day-asked').or(p.getByTestId('kept-prompt'));
+  await asked.waitFor({ timeout: 8000 });
   await settle();
   ok(await p.getByRole('dialog').count() === 0, 'still nothing by itself with a plan together');
   // The timeline is the one card Pro adds to here, so the trial is offered in it, once, with its terms (WCW-226).
@@ -162,7 +164,7 @@ const T = {
 
   // 2. Plan kept: the trial offer names the exact next step, terms quoted, X closes at once.
   // For real, once: fired by hand it passed while nobody ever saw it (WCW-252).
-  await p.getByTestId('kept-prompt').getByRole('button', { name: T.happened }).click();
+  await asked.getByRole('checkbox', { name: new RegExp(`^${T.happened}`) }).or(asked.getByRole('button', { name: T.happened })).click();
   const kept = sheet(T.kept);
   await kept.waitFor({ timeout: 8000 });
   ok(await kept.locator('.pm-day').count() === 8, 'kept: the 7 free days as a strip, and the day the space is Free again');

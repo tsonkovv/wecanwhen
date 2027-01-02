@@ -35,6 +35,7 @@
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
  *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days of somebody with an account are theirs, and votes and answers are always one's own (WCW-256) (320 px in five languages)
  *      e2e/own-answers.cjs  WCW-256, in scripts/e2e-cloud.mjs: with accounts on, nobody is answered for; the plan's card
+ *      e2e/poll-suggest.cjs  WCW-145: anyone adds an answer to an open poll, or another time to a date poll, and it carries their vote
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages
@@ -75,7 +76,7 @@
  *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view; WCW-251: screens left open follow the clock, ticks and the next time together follow the calendar (5 languages at 320 px)
  *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again; WCW-251: a link works until its last time, an unsent answer is one step back, two links of a day are two (5 languages at 320 px)
  *      e2e/small-phone.cjs  WCW-249: every shift in view on Paint your days, the name before the ideas and pinned column heads on /t, dates on the quick answers, a kept week that knows what it is for, the week over New Year (5 languages at 320 px)
- * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
+ * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/4" runs the second of four (scripts/lib/parts.mjs).
  * With --list it only names the suites it would run.
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
@@ -155,6 +156,7 @@ failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;
 console.log("\n▶ Decided polls share as a card");
 failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
+failed += (await run("e2e/poll-suggest.cjs")) ? 1 : 0;
 console.log("\n▶ A split bill as a receipt");
 failed += (await run("e2e/receipt.cjs")) ? 1 : 0;
 failed += (await run("e2e/split.cjs")) ? 1 : 0;

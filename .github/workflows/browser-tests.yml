@@ -1,0 +1,123 @@
+name: Browser tests
+
+# The browser tests, in parts side by side (WCW-232, WCW-270). CI runs them for every pull request and
+# Release runs them before it publishes: the same file, so what a release does here has been tried out by
+# every pull request before it. Each part makes its own build of the commit, because the suites need
+# fictional demo data (on-device build) or an intercepted Supabase and Stripe (accounts build). None of
+# these builds is ever published, and none knows the live project.
+#
+# Which switches a build has:
+#  - app:       none of the features that came on by a switch (the way back from them), see WCW-270
+#  - accounts:  the same features as the shipped site (the block below, compared with release.yml by
+#  - Pro:       scripts/release-switches.test.mjs)
+#  - betas:     every feature on
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version stamped into the test builds"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    # The longest took 11 minutes of tests when they were shared out like this (2 January 2027). The app
+    # parts share out the suites of scripts/e2e.mjs by how long each takes (scripts/lib/parts.mjs).
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # one red part doesn't hide what the others would say
+      matrix:
+        part: [app 1/4, app 2/4, app 3/4, app 4/4, accounts, betas, Pro and PostHog]
+    env:
+      APP_VERSION: ${{ inputs.version }}
+      SCREENSHOT_DIR: /tmp/screenshots
+      NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
+      # The ways back (repository variables, see release.yml): a release that takes a feature back is
+      # tested without it.
+      NEXT_PUBLIC_SIMPLIFY: ${{ vars.NEXT_PUBLIC_SIMPLIFY }}
+      NEXT_PUBLIC_LANDING_DEMO: ${{ vars.NEXT_PUBLIC_LANDING_DEMO }}
+      NEXT_PUBLIC_PRO_TRIGGERS: ${{ vars.NEXT_PUBLIC_PRO_TRIGGERS }}
+      NEXT_PUBLIC_CALENDAR_IMPORT: ${{ vars.NEXT_PUBLIC_CALENDAR_IMPORT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end, on-device build (core flow, offline, PWA update and rollback)
+        if: startsWith(matrix.part, 'app')
+        run: npm run build:release && npm run e2e
+        env:
+          E2E_PART: ${{ matrix.part }}
+      - name: Smoke test and browser check against the build
+        if: matrix.part == 'app 1/4'
+        run: |
+          node scripts/serve-static.mjs out 3000 &
+          sleep 1
+          node scripts/smoke.mjs http://127.0.0.1:3000 --local --expect-version "$APP_VERSION"
+          node scripts/smoke-browser.cjs http://127.0.0.1:3000 "$APP_VERSION"
+      - name: Pillow for the photo-of-the-day e2e (makes and measures test JPEGs)
+        if: matrix.part == 'accounts'
+        run: sudo apt-get install -y --no-install-recommends python3-pil
+      - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro, photo of the day; Supabase and Stripe intercepted)
+        if: matrix.part == 'accounts'
+        run: npm run build:release && npm run e2e:cloud
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_BILLING_ENABLED: "true"
+          NEXT_PUBLIC_PRO_EXPERIMENT: "true"
+          NEXT_PUBLIC_GIFTS: "true" # off on the shipped site until Plamen says yes (WCW-D100), tested all the same
+          NEXT_PUBLIC_WECANEAT: ${{ vars.NEXT_PUBLIC_WECANEAT }}
+          NEXT_PUBLIC_DROP_IT_IN: ${{ vars.NEXT_PUBLIC_DROP_IT_IN || 'beta' }}
+          NEXT_PUBLIC_LOW_BATTERY: ${{ vars.NEXT_PUBLIC_LOW_BATTERY || 'beta' }}
+          NEXT_PUBLIC_TOGETHER_SCORE: ${{ vars.NEXT_PUBLIC_TOGETHER_SCORE || 'beta' }}
+          NEXT_PUBLIC_WEEK_PICTURE: ${{ vars.NEXT_PUBLIC_WEEK_PICTURE }}
+          NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER || 'beta' }}
+      - name: End-to-end, every beta on (WCW-212, WCW-217, WCW-259 to WCW-262; local-only build, English, Czech and Ukrainian phones)
+        if: matrix.part == 'betas'
+        run: npm run build:release && node scripts/e2e-meals.mjs
+        env:
+          NEXT_PUBLIC_WECANEAT: beta
+          NEXT_PUBLIC_COSTS_TOGETHER: beta
+          NEXT_PUBLIC_DROP_IT_IN: beta
+          NEXT_PUBLIC_LOW_BATTERY: beta
+          NEXT_PUBLIC_TOGETHER_SCORE: beta
+          NEXT_PUBLIC_WEEK_PICTURE: beta
+      - name: End-to-end, what only shows with Pro (WCW-223; preview build with every Pro gate open - the Budget page, Arrange Today, the day timeline)
+        if: matrix.part == 'Pro and PostHog'
+        run: npm run build:release && node scripts/e2e-pro.mjs
+        env:
+          NEXT_PUBLIC_PRO_PREVIEW: "1"
+          NEXT_PUBLIC_WECANEAT: ${{ vars.NEXT_PUBLIC_WECANEAT }}
+          NEXT_PUBLIC_DROP_IT_IN: ${{ vars.NEXT_PUBLIC_DROP_IT_IN || 'beta' }}
+          NEXT_PUBLIC_LOW_BATTERY: ${{ vars.NEXT_PUBLIC_LOW_BATTERY || 'beta' }}
+          NEXT_PUBLIC_TOGETHER_SCORE: ${{ vars.NEXT_PUBLIC_TOGETHER_SCORE || 'beta' }}
+          NEXT_PUBLIC_WEEK_PICTURE: ${{ vars.NEXT_PUBLIC_WEEK_PICTURE }}
+          NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER || 'beta' }}
+      - name: End-to-end, PostHog EU on (WCW-193; preview build, dummy key, PostHog and Supabase intercepted)
+        if: matrix.part == 'Pro and PostHog'
+        run: npm run build:release && node scripts/e2e-posthog.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
+          NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() || (always() && !github.event.repository.private) }}
+        with:
+          name: e2e-screenshots-${{ strategy.job-index }}
+          path: ${{ env.SCREENSHOT_DIR }}
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}

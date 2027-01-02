@@ -14,6 +14,14 @@ if (!existsSync("out/index.html")) {
 }
 const { server, url } = await startServer("out");
 const run = (file) => new Promise((ok) => spawn(process.execPath, [file], { stdio: "inherit", env: { ...process.env, BASE_URL: url } }).on("exit", (c) => ok(c ?? 1)));
-const code = (await run("e2e/meals.cjs")) || (await run("e2e/costs-together.cjs")) || (await run("e2e/receipt.cjs")) || (await run("e2e/split.cjs")) || (await run("e2e/drop.cjs")) || (await run("e2e/low-battery.cjs")) || (await run("e2e/day-together.cjs")) || (await run("e2e/today.cjs")) || (await run("e2e/sunday.cjs")) || (await run("e2e/week-picture.cjs"));
+let failed = 0;
+for (const file of [
+  "e2e/meals.cjs", "e2e/costs-together.cjs", "e2e/receipt.cjs", "e2e/split.cjs", "e2e/drop.cjs", "e2e/low-battery.cjs",
+  "e2e/day-together.cjs", "e2e/today.cjs", "e2e/sunday.cjs", "e2e/week-picture.cjs",
+]) {
+  console.log(`\n▶ ${file}, with every beta on`);
+  failed += (await run(file)) ? 1 : 0; // all of them, so that one red suite doesn't hide the next
+}
 server.close();
-process.exit(code);
+console.log(failed ? `\n✗ ${failed} beta suite(s) failed` : "\n✓ beta suites passed");
+process.exit(failed ? 1 : 0);

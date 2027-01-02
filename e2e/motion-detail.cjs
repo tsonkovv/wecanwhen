@@ -75,11 +75,33 @@ async function sheets(p) {
   // A row that goes: the sheet's edge comes down with it, all the way in one direction.
   await openShopping();
   const items = p.getByRole('textbox', { name: 'Items' });
-  await items.fill('milk'); await p.waitForTimeout(700);
-  await form.evaluate((f) => { const seen = (window.__tops = []); const look = () => { seen.push(Math.round(f.getBoundingClientRect().top)); if (seen.length < 90) requestAnimationFrame(look); }; look(); });
-  await items.fill(''); await p.waitForTimeout(1300);
-  const tops = await p.evaluate(() => window.__tops);
-  ok(new Set(tops).size > 3 && tops.every((t, i) => !i || t >= tops[i - 1]), `a row that leaves a form takes the sheet’s edge with it, without a blink (${new Set(tops).size} places)`);
+  await items.fill('milk');
+  const many = p.getByRole('group', { name: 'How many' });
+  await many.waitFor(); await p.waitForTimeout(700);
+  // The way down is read from the movement itself, in steps of 20 ms, at the moment the row is taken
+  // out: a busy machine draws only a few frames of it. The frames it does draw must never go back up.
+  await form.evaluate((f) => {
+    const top = () => Math.round(f.getBoundingClientRect().top);
+    const w = (window.__edge = { frames: [], steps: null });
+    const look = () => { w.frames.push(top()); if (!w.done) requestAnimationFrame(look); };
+    look();
+    const rows = new MutationObserver(() => {
+      const edge = document.getAnimations().find((a) => a.effect.target.contains(f) && a.effect.getKeyframes().every((k) => k.height));
+      if (!edge) return;
+      rows.disconnect();
+      edge.pause();
+      w.steps = Array.from({ length: 14 }, (_, k) => { edge.currentTime = k * 20; return top(); });
+      edge.currentTime = 0;
+      edge.play();
+    });
+    rows.observe(f, { childList: true, subtree: true });
+  });
+  await items.fill('');
+  await many.waitFor({ state: 'detached' }); await p.waitForTimeout(700);
+  const { frames, steps } = await form.evaluate((f) => { const w = window.__edge; w.done = true; w.frames.push(Math.round(f.getBoundingClientRect().top)); return w; });
+  const down = (l) => l.every((t, i) => !i || t >= l[i - 1]);
+  ok(steps && new Set(steps).size > 3 && steps[0] === frames[0] && down(steps) && down([...steps, frames.at(-1)]), `a row that leaves a form takes the sheet’s edge with it (${steps ? new Set(steps).size : 'no'} places)`);
+  ok(frames.at(-1) > frames[0] && down(frames), `without a blink (${frames.length} frames, ${frames[0]} to ${frames.at(-1)} px)`);
   // Saving twice in a hurry saves once.
   const had = (await stored(p, 'shopping')).length;
   await p.getByRole('textbox', { name: 'Items' }).fill('Lemons');

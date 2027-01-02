@@ -9,8 +9,10 @@ name: Release to release branch
 # On a paid plan, also add required reviewers to the `production` environment.
 #
 #   1. prepare   next version from tags (never overwrites or goes backwards)
-#   2. verify    lint, unit tests, stamped release build + guard, typecheck,
-#                migration guard, Chromium e2e incl. PWA update/rollback
+#   2. verify    lint, unit tests, migration guard, the shipped build, stamped
+#                and guarded, typecheck
+#      browser   beside it: every browser test, in parts side by side
+#                (browser-tests.yml, the same file CI runs)
 #   3. publish   commit the exact verified build to `release`, tag vX.Y.Z,
 #                create a private GitHub Release with notes + site archive
 #   4. live      wait for wecanwhen.app to serve the new version, then smoke
@@ -72,7 +74,7 @@ jobs:
   verify:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 120 # 64 minutes for 0.9.0 (30 Dec 2026), and it grows with every suite
+    timeout-minutes: 20 # 3 minutes on a pull request; the browser tests run beside it
     env:
       APP_VERSION: ${{ needs.prepare.outputs.version }}
       NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
@@ -155,100 +157,6 @@ jobs:
           git fetch --tags --force origin
           BASE=$( [ -n "$PREVIOUS" ] && node scripts/release-meta.mjs source "$PREVIOUS" || true )
           node scripts/check-migrations.mjs "${BASE:-HEAD}"
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
-      # The suites need fictional demo data (on-device build) or an intercepted Supabase
-      # (accounts build), so each runs on its own build of this commit; the shipped build
-      # with the real project comes last and is what gets published.
-      - name: End-to-end, on-device build (core flow, offline, PWA update and rollback)
-        run: npm run build:release && npm run e2e
-        env:
-          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
-          NEXT_PUBLIC_SUPABASE_URL: ""
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
-          NEXT_PUBLIC_BILLING_ENABLED: ""
-          # Test builds never carry the real PostHog key: no consent card in the suites, nothing sent (WCW-193).
-          NEXT_PUBLIC_POSTHOG_KEY: ""
-          NEXT_PUBLIC_WECANEAT: ""
-          NEXT_PUBLIC_COSTS_TOGETHER: ""
-          NEXT_PUBLIC_DROP_IT_IN: ""
-          NEXT_PUBLIC_LOW_BATTERY: ""
-          NEXT_PUBLIC_TOGETHER_SCORE: ""
-          NEXT_PUBLIC_WEEK_PICTURE: ""
-      - name: Pillow for the photo-of-the-day e2e (makes and measures test JPEGs)
-        run: sudo apt-get install -y --no-install-recommends python3-pil
-      - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro, photo of the day; Supabase and Stripe intercepted)
-        run: npm run build:release && npm run e2e:cloud
-        env:
-          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
-          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
-          NEXT_PUBLIC_BILLING_ENABLED: "true"
-          NEXT_PUBLIC_POSTHOG_KEY: ""
-          NEXT_PUBLIC_WECANEAT: ""
-          NEXT_PUBLIC_COSTS_TOGETHER: ""
-          NEXT_PUBLIC_DROP_IT_IN: ""
-          NEXT_PUBLIC_LOW_BATTERY: ""
-          NEXT_PUBLIC_TOGETHER_SCORE: ""
-          NEXT_PUBLIC_WEEK_PICTURE: ""
-      - name: End-to-end, WeCanEat, costs-together, Drop it in, Low-battery day and Today together betas on (local-only build)
-        run: npm run build:release && node scripts/e2e-meals.mjs
-        env:
-          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
-          NEXT_PUBLIC_SUPABASE_URL: ""
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
-          NEXT_PUBLIC_BILLING_ENABLED: ""
-          NEXT_PUBLIC_POSTHOG_KEY: ""
-          NEXT_PUBLIC_WECANEAT: beta
-          NEXT_PUBLIC_COSTS_TOGETHER: beta
-          NEXT_PUBLIC_DROP_IT_IN: beta
-          NEXT_PUBLIC_LOW_BATTERY: beta
-          NEXT_PUBLIC_TOGETHER_SCORE: beta
-          NEXT_PUBLIC_WEEK_PICTURE: beta
-      # CI runs these two on every pull request while the repository is public. While it is
-      # private it doesn't (WCW-D148), so here is the only place left that does.
-      - name: End-to-end, what only shows with Pro (preview build with every Pro gate open)
-        if: github.event.repository.private
-        run: npm run build:release && node scripts/e2e-pro.mjs
-        env:
-          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
-          NEXT_PUBLIC_SUPABASE_URL: ""
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
-          NEXT_PUBLIC_BILLING_ENABLED: ""
-          NEXT_PUBLIC_PRO_EXPERIMENT: ""
-          NEXT_PUBLIC_STRIPE_ELEMENTS: ""
-          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ""
-          NEXT_PUBLIC_POSTHOG_KEY: ""
-          NEXT_PUBLIC_WECANEAT: ""
-          NEXT_PUBLIC_COSTS_TOGETHER: ""
-          NEXT_PUBLIC_DROP_IT_IN: ""
-          NEXT_PUBLIC_LOW_BATTERY: ""
-          NEXT_PUBLIC_TOGETHER_SCORE: ""
-          NEXT_PUBLIC_WEEK_PICTURE: ""
-          NEXT_PUBLIC_PRO_PREVIEW: "1"
-      - name: End-to-end, PostHog EU on (preview build, dummy key, PostHog and Supabase intercepted)
-        if: github.event.repository.private
-        run: npm run build:release && node scripts/e2e-posthog.mjs
-        env:
-          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
-          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
-          NEXT_PUBLIC_BILLING_ENABLED: ""
-          NEXT_PUBLIC_PRO_EXPERIMENT: ""
-          NEXT_PUBLIC_STRIPE_ELEMENTS: ""
-          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ""
-          NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
-          NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
-          NEXT_PUBLIC_WECANEAT: ""
-          NEXT_PUBLIC_COSTS_TOGETHER: ""
-          NEXT_PUBLIC_DROP_IT_IN: ""
-          NEXT_PUBLIC_LOW_BATTERY: ""
-          NEXT_PUBLIC_TOGETHER_SCORE: ""
-          NEXT_PUBLIC_WEEK_PICTURE: ""
       - name: Build the shipped site, stamp version, run release guard
         run: npm run build:release
       - run: npm run typecheck
@@ -259,8 +167,16 @@ jobs:
           include-hidden-files: true
           retention-days: ${{ github.event.repository.private && 1 || 7 }} # the GitHub Release keeps its own copy
 
+  # Beside verify, in parts side by side, from the same file every pull request runs (WCW-270). In a row
+  # they took 64 minutes for 0.9.0. Publishing waits for all of them.
+  browser:
+    needs: prepare
+    uses: ./.github/workflows/browser-tests.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
   publish:
-    needs: [prepare, verify]
+    needs: [prepare, verify, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production

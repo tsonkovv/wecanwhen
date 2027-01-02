@@ -1,0 +1,59 @@
+name: Two phones
+
+# Two people, two browsers, one real database: what one of them does reaches the other (WCW-270).
+# Starts a throwaway Supabase on the machine with this branch's migrations and two made-up people,
+# and runs the walks of scripts/e2e-sync-local.sh. It knows nothing of the live project.
+#
+# On pull requests that touch what two phones share, and by hand (Actions, Two phones, Run workflow).
+# Not by itself while the repository is private: its minutes are counted then (WCW-D148).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/lib/cloud/**
+      - src/lib/store.ts
+      - supabase/migrations/**
+      - supabase/config.toml
+      - e2e/sync.cjs
+      - e2e/*-two.cjs
+      - scripts/e2e-sync-local.sh
+      - .github/workflows/two-phones.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: two-phones-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walks:
+    name: two phones
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p /tmp/screenshots
+      - name: Sync and invites, costs, the budget, Drop it in, Take it easy, Today together
+        run: bash scripts/e2e-sync-local.sh
+        env:
+          E2E_SHOTS: /tmp/screenshots
+          SCREENSHOT_DIR: /tmp/screenshots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: two-phones-screenshots
+          path: /tmp/screenshots
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}

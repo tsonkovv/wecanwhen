@@ -43,10 +43,17 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 
 # Local stack and site are on localhost: keep any HTTPS proxy out of the way.
+FAILED=""
 for t in ${@:-sync costs-two budget-two drop-two low-two day-two}; do
   fresh_users
+  echo; echo "▶ e2e/$t.cjs"
+  FROM=$SECONDS
+  # All of them, so that one red walk doesn't hide the next.
   env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
     BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \
     E2E_A=e2e-alex@example.test E2E_B=e2e-sam@example.test E2E_PASSWORD="$PASS" \
-    node "e2e/$t.cjs"
+    node "e2e/$t.cjs" || FAILED="$FAILED $t"
+  echo "  e2e/$t.cjs: $((SECONDS - FROM)) s"
 done
+if [ -n "$FAILED" ]; then echo; echo "✗ two-phone walks failed:$FAILED"; exit 1; fi
+echo; echo "✓ two-phone walks passed"
