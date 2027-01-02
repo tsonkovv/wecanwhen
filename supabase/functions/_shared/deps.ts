@@ -51,6 +51,14 @@ export const stripe: StripeGateway = {
   async cancelSubscriptionNow(id) {
     await stripeClient.subscriptions.cancel(id, { prorate: false, invoice_now: false });
   },
+  async invoicesPaidBy(paymentIntentId) {
+    const r = await stripeClient.invoicePayments.list({
+      payment: { type: "payment_intent", payment_intent: paymentIntentId },
+      expand: ["data.invoice"],
+      limit: 100,
+    });
+    return r.data.map((p) => p.invoice) as unknown as Record<string, unknown>[];
+  },
   async priceIdForLookupKey(key) {
     const r = await stripeClient.prices.list({ lookup_keys: [key], active: true, limit: 1 });
     return r.data[0]?.id ?? null;
@@ -143,8 +151,7 @@ export const store: BillingStore = {
   beginEvent: (id, type, created) => rpc("billing_begin_event", { p_id: id, p_type: type, p_created: created }),
   finishEvent: (id, outcome, error) => rpc("billing_finish_event", { p_id: id, p_outcome: outcome, p_error: error ?? null }),
   applySubscription: (snapshot) => rpc("billing_apply_subscription", { p: snapshot }),
-  revokeForRefund: (customer, created, reason) =>
-    rpc("billing_revoke_for_refund", { p_customer: customer, p_charge_created: created, p_reason: reason }),
+  revokeSubscriptionForRefund: (id, reason) => rpc("billing_revoke_subscription_for_refund", { p_subscription: id, p_reason: reason }),
   applyLifetime: (pass) => rpc("billing_apply_lifetime", { p: pass }),
   revokeLifetimeForRefund: (pi, reason) => rpc("billing_revoke_lifetime_for_refund", { p_payment_intent: pi, p_reason: reason }),
   applyGift: (gift) => rpc("billing_apply_gift", { p: gift }),
