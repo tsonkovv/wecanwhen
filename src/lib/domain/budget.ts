@@ -12,7 +12,12 @@
 import { msg } from "../i18n/msg";
 import { splitEqually, validateCustomSplit, type Currency, type ExpenseEntry, type Share } from "./money";
 
-export interface BudgetExpense extends ExpenseEntry { title: string; date: string }
+export interface BudgetExpense extends ExpenseEntry {
+  title: string;
+  date: string;
+  /** The budget line someone put this cost on (a `categoryKey`, or OTHER_ID). Not set: the title decides. */
+  category?: string;
+}
 
 /** "2026-12-15" → "2026-12". */
 export const monthOf = (dateISO: string) => dateISO.slice(0, 7);
@@ -23,16 +28,34 @@ export function prevMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
+/** And the one after "2026-12" is "2027-01". */
+export function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
 export function daysInMonth(month: string): number {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/** "Usual" means this everywhere: the last three months before `month` that had costs, nearest first. */
+export function usualMonths(costs: readonly { date: string; currency: Currency }[], currency: Currency, month: string, n = 3): string[] {
+  const had = new Set(costs.filter((e) => e.currency === currency).map((e) => monthOf(e.date)));
+  const out: string[] = [];
+  let m = month;
+  for (let guard = 0; out.length < n && guard < 24; guard++) {
+    m = prevMonth(m);
+    if (had.has(m)) out.push(m);
+  }
+  return out;
 }
 
 /** Same thing, typed differently: "Rent ", "rent" → "rent". */
 const lineKey = (title: string) => title.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
 /** Below this a difference to usual is noise, not news (5 % of usual, at least 1 unit). */
-const notable = (diff: number, usual: number) => Math.abs(diff) >= Math.max(100, Math.round(usual * 0.05));
+export const notable = (diff: number, usual: number) => Math.abs(diff) >= Math.max(100, Math.round(usual * 0.05));
 
 export interface PersonScore {
   memberId: string;
@@ -91,14 +114,7 @@ export function monthScore(input: {
   }
   const now = byMonth.get(month) ?? [];
 
-  // Earlier months that had costs, nearest first.
-  const past: BudgetExpense[][] = [];
-  let m = month;
-  for (let guard = 0; past.length < (input.history ?? 3) && guard < 24; guard++) {
-    m = prevMonth(m);
-    const xs = byMonth.get(m);
-    if (xs?.length) past.push(xs);
-  }
+  const past = usualMonths(mine, currency, month, input.history).map((m) => byMonth.get(m)!);
   const avg = (f: (xs: BudgetExpense[]) => number) => (past.length ? Math.round(past.reduce((s, xs) => s + f(xs), 0) / past.length) : null);
 
   const paid = (xs: BudgetExpense[], id: string) => xs.reduce((s, e) => s + (e.paidBy === id ? e.totalMinor : 0), 0);
@@ -177,7 +193,7 @@ export const PRESET_NAME: Record<PresetId, string> = {
 /** Words that put a cost under a built-in category (English and Czech, lower case, no accents). */
 const PRESET_WORDS: Record<PresetId, string[]> = {
   rent: ["rent", "mortgage", "najem", "hypoteka", "landlord"],
-  bills: ["bill", "bills", "energy", "electricity", "power", "gas", "water", "internet", "wifi", "broadband", "phone", "mobile", "insurance", "netflix", "spotify", "subscription", "tv", "council tax", "elektrina", "plyn", "voda", "pojisteni", "inkaso", "fees", "poplatky"],
+  bills: ["bill", "bills", "energy", "energie", "energia", "energii", "electricity", "power", "gas", "water", "internet", "wifi", "broadband", "phone", "mobile", "insurance", "netflix", "spotify", "subscription", "tv", "council tax", "elektrina", "plyn", "voda", "pojisteni", "inkaso", "fees", "poplatky"],
   groceries: ["grocery", "groceries", "shop", "shopping", "supermarket", "food", "lidl", "tesco", "albert", "billa", "kaufland", "penny", "rohlik", "aldi", "market", "nakup", "potraviny"],
   eating: ["pizza", "restaurant", "dinner", "lunch", "breakfast", "takeaway", "take away", "delivery", "wolt", "foodora", "coffee", "cafe", "bar", "drinks", "sushi", "burger", "kebab", "restaurace"],
   transport: ["fuel", "petrol", "diesel", "taxi", "uber", "bolt", "train", "bus", "tram", "metro", "parking", "ticket", "car", "benzin", "jizdenka"],
@@ -209,6 +225,18 @@ export function categoryOf(title: string, cats: readonly BudgetCategory[]): stri
 export interface CategoryScore { id: string; name: string; plannedMinor: number; spentMinor: number; usualMinor: number | null }
 export const OTHER_ID = "other";
 
+/** What a cost or a spend goal remembers of a line: a built-in one by its word, so renaming it or setting the budget up again keeps the link. */
+export const categoryKey = (c: BudgetCategory): string => c.preset ?? c.id;
+
+/** The line with this key, or none when it is gone from the budget. */
+export const lineByKey = (key: string | undefined, lines: readonly BudgetCategory[]) => (key ? lines.find((c) => categoryKey(c) === key) ?? lines.find((c) => c.id === key) : undefined);
+
+/** The line a cost counts on: the one picked for it, else what its title says; null = Other. */
+export function costLine(e: { title: string; category?: string }, lines: readonly BudgetCategory[]): string | null {
+  if (e.category === OTHER_ID) return null;
+  return lineByKey(e.category, lines)?.id ?? categoryOf(e.title, lines);
+}
+
 /**
  * This month's spend per category, in category order, with "Other" last when
  * something didn't match. usual = average of the history months that had costs.
@@ -223,14 +251,8 @@ export function categoryScores(input: {
   const mine = input.expenses.filter((e) => e.currency === input.currency);
   const byMonth = new Map<string, BudgetExpense[]>();
   for (const e of mine) byMonth.set(monthOf(e.date), [...(byMonth.get(monthOf(e.date)) ?? []), e]);
-  const past: BudgetExpense[][] = [];
-  let m = input.month;
-  for (let guard = 0; past.length < (input.history ?? 3) && guard < 24; guard++) {
-    m = prevMonth(m);
-    const xs = byMonth.get(m);
-    if (xs?.length) past.push(xs);
-  }
-  const sum = (xs: BudgetExpense[], id: string) => xs.reduce((s, e) => s + ((categoryOf(e.title, input.categories) ?? OTHER_ID) === id ? e.totalMinor : 0), 0);
+  const past = usualMonths(mine, input.currency, input.month, input.history).map((m) => byMonth.get(m)!);
+  const sum = (xs: BudgetExpense[], id: string) => xs.reduce((s, e) => s + ((costLine(e, input.categories) ?? OTHER_ID) === id ? e.totalMinor : 0), 0);
   const now = byMonth.get(input.month) ?? [];
   const rows = [...input.categories.map((c) => ({ id: c.id, name: c.name, plannedMinor: c.plannedMinor })), { id: OTHER_ID, name: "Other", plannedMinor: 0 }];
   return rows
@@ -238,18 +260,69 @@ export function categoryScores(input: {
     .filter((r) => r.id !== OTHER_ID || r.spentMinor > 0);
 }
 
-/** Checks and cleans categories typed by a person: names trimmed and unique, amounts whole minor units, at most 8 (the chart's colours). */
+/** A budget holds this many categories: the chart's colours. */
+export const MAX_LINES = 8;
+const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 40);
+
+/** Checks and cleans categories typed by a person: names trimmed and unique, amounts whole minor units, at most 8. */
 export function cleanCategories(cats: readonly BudgetCategory[]): BudgetCategory[] {
   const seen = new Set<string>();
   const out: BudgetCategory[] = [];
   for (const c of cats) {
-    const name = c.name.trim().replace(/\s+/g, " ").slice(0, 40);
+    const name = cleanName(c.name);
     if (!name || seen.has(fold(name))) continue;
     if (!Number.isSafeInteger(c.plannedMinor) || c.plannedMinor < 0) throw new RangeError("amounts must be non-negative integers");
     seen.add(fold(name));
     out.push({ id: c.id, name, plannedMinor: c.plannedMinor, ...(c.preset && PRESETS.includes(c.preset) ? { preset: c.preset } : {}) });
   }
-  return out.slice(0, 8);
+  return out.slice(0, MAX_LINES);
+}
+
+/** A category made up while adding a cost (WCW-244): what it is called, or which built-in one it is. */
+export interface NewLine { id: string; name: string; preset?: PresetId }
+
+/** The line that is already this one: the same built-in category, or the same name whatever its capitals and accents. */
+export const sameLine = (n: Omit<NewLine, "id">, lines: readonly BudgetCategory[]) => lines.find((c) => (n.preset && c.preset === n.preset) || fold(c.name) === fold(n.name));
+
+/**
+ * The budget's lines with new ones after them, and what a cost remembers of each new one (its
+ * `categoryKey`), in the order they came. Nothing is planned for a new line, so the month's total
+ * stays what it was. One the budget has already is that line. Without a name, or as a ninth: null.
+ */
+export function joinLines(lines: readonly BudgetCategory[], more: readonly NewLine[]): { lines: BudgetCategory[]; keys: (string | null)[] } {
+  const out = [...lines];
+  const keys = more.map((n) => {
+    const name = cleanName(n.name);
+    let line = name ? sameLine({ name, preset: n.preset }, out) : undefined;
+    if (name && !line && out.length < MAX_LINES) out.push((line = { id: n.id, name, plannedMinor: 0, ...(n.preset ? { preset: n.preset } : {}) }));
+    return line ? categoryKey(line) : null;
+  });
+  return { lines: out, keys };
+}
+
+/** An amount to stay under each month (WCW-227), on one line of the budget or on the whole month. What it comes to: ./budgetGoals.ts. */
+export interface SpendGoal {
+  id: string;
+  /** The line it is about (its `categoryKey`). Not set: the whole month. */
+  line?: string;
+  capMinor: number;
+}
+
+/** One for each of the eight lines a budget can have, and one for the whole month. */
+export const MAX_GOALS = 9;
+
+/** What a budget can keep: whole amounts above zero, on lines it still has, one goal each. */
+export function cleanGoals(goals: readonly SpendGoal[], lines: readonly BudgetCategory[]): SpendGoal[] {
+  const out: SpendGoal[] = [];
+  for (const { id, line, capMinor } of goals) {
+    if (!Number.isSafeInteger(capMinor) || capMinor <= 0) continue;
+    const at = lineByKey(line, lines);
+    if (line && !at) continue;
+    const key = at && categoryKey(at);
+    if (out.some((g) => g.line === key || g.id === id)) continue;
+    out.push(key ? { id, line: key, capMinor } : { id, capMinor });
+  }
+  return out.slice(0, MAX_GOALS);
 }
 
 /** Starting categories by kind of space, amounts left for the person to fill. */
@@ -258,4 +331,97 @@ export function suggestedPresets(kind: string): PresetId[] {
   if (kind === "family") return ["rent", "bills", "groceries", "kids"];
   if (kind === "household") return ["rent", "bills", "groceries"];
   return ["groceries", "eating", "transport", "fun"];
+}
+
+/** The usual categories a budget doesn't have yet, the ones for its kind of space first. With `nameOf` (the names as they are shown) also without those a line of its own is called like: that one would be the same line. */
+export function missingPresets(lines: readonly { preset?: PresetId; name?: string }[], kind: string, nameOf?: (p: PresetId) => string): PresetId[] {
+  const called = new Set(nameOf && lines.map((l) => fold(l.name ?? "")));
+  return [...new Set([...suggestedPresets(kind), ...PRESETS])].filter((p) => !lines.some((l) => l.preset === p) && !(nameOf && called.has(fold(nameOf(p)))));
+}
+
+/** A name somebody typed that is one of these usual categories' (in the language they see): it is that one then, with the words costs find it by. */
+export const presetNamed = (name: string, among: readonly PresetId[], nameOf: (p: PresetId) => string): PresetId | undefined => among.find((p) => fold(nameOf(p)) === fold(name));
+
+/* ---------------- notes under the headline (WCW-150) ---------------- */
+
+/** What was spent in `month` up to and including day `day` (1-based), in one currency. */
+export function spentByDay(expenses: readonly BudgetExpense[], currency: Currency, month: string, day: number): number {
+  return expenses.reduce((s, e) => s + (e.currency === currency && monthOf(e.date) === month && Number(e.date.slice(8, 10)) <= day ? e.totalMinor : 0), 0);
+}
+
+/**
+ * One short thing worth knowing about the month, beyond the headline. Ids are
+ * category ids; the card turns them into names and sentences.
+ *  - over-line: a line went past its plan (the biggest overrun).
+ *  - unsorted: costs that match no line (shown when they matter: over budget, or a big share of the day-to-day money).
+ *  - due: fixed lines (rent, bills) planned but not paid yet this month.
+ *  - pace: where the month ends if day-to-day spending keeps its pace (vsPlan 0 = about on plan).
+ *  - last-month: spent so far against the same day last month (0 never shows).
+ */
+export type BudgetNote =
+  | { kind: "over-line"; id: string; overMinor: number }
+  | { kind: "unsorted"; minor: number }
+  | { kind: "due"; lines: { id: string; minor: number }[]; minor: number }
+  | { kind: "pace"; endMinor: number; vsPlanMinor: number }
+  | { kind: "last-month"; month: string; diffMinor: number };
+
+/** Where a month ends when day-to-day spending keeps its pace: from day five, and not on the last day. */
+export function paceEnd(m: { flexSpentMinor: number; fixedMinor: number; day: number; days: number }): number | null {
+  if (m.day < 5 || m.day >= m.days || m.flexSpentMinor <= 0) return null;
+  return Math.round((m.flexSpentMinor * m.days) / m.day) + m.fixedMinor;
+}
+
+/**
+ * The notes for the card, most useful first, at most `max`. Pure: the card
+ * passes this month's category scores and which lines are fixed (rent, bills).
+ */
+export function budgetNotes(input: {
+  expenses: readonly BudgetExpense[];
+  currency: Currency;
+  month: string;
+  /** Today's day of the month (1-based). */
+  day: number;
+  budgetMinor: number;
+  cats: readonly CategoryScore[];
+  fixedIds: ReadonlySet<string>;
+  max?: number;
+}): BudgetNote[] {
+  const { expenses, currency, month, day, budgetMinor, cats, fixedIds } = input;
+  const days = daysInMonth(month);
+  const spent = spentByDay(expenses, currency, month, days);
+  const out: BudgetNote[] = [];
+  const over = spent > budgetMinor;
+
+  const overLine = cats
+    .filter((c) => c.id !== OTHER_ID && c.plannedMinor > 0 && c.spentMinor > c.plannedMinor)
+    .sort((a, b) => b.spentMinor - b.plannedMinor - (a.spentMinor - a.plannedMinor))[0];
+  if (overLine) out.push({ kind: "over-line", id: overLine.id, overMinor: overLine.spentMinor - overLine.plannedMinor });
+
+  const fixedSpent = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.spentMinor, 0);
+  const other = cats.find((c) => c.id === OTHER_ID)?.spentMinor ?? 0;
+  if (other > 0 && cats.length > 1 && (over || other * 4 >= spent - fixedSpent)) out.push({ kind: "unsorted", minor: other });
+
+  // Not paid yet: nothing or under half of the planned amount (a bill a little under plan is paid, not due).
+  const due = cats.filter((c) => fixedIds.has(c.id) && c.spentMinor * 2 < c.plannedMinor);
+  if (due.length && day < days) out.push({ kind: "due", lines: due.map((c) => ({ id: c.id, minor: c.plannedMinor - c.spentMinor })), minor: due.reduce((s, c) => s + c.plannedMinor - c.spentMinor, 0) });
+
+  // Pace: day-to-day spend so far, carried to the month's end, plus the fixed lines as planned (or as paid, if more).
+  const fixedPlanned = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.plannedMinor, 0);
+  const toDate = spentByDay(expenses, currency, month, day);
+  const flexSpent = toDate - Math.min(fixedSpent, toDate);
+  const endMinor = over ? null : paceEnd({ flexSpentMinor: flexSpent, fixedMinor: Math.max(fixedPlanned, fixedSpent), day, days });
+  if (endMinor !== null) {
+    const d = endMinor - budgetMinor;
+    out.push({ kind: "pace", endMinor, vsPlanMinor: notable(d, budgetMinor) ? d : 0 });
+  }
+
+  const prev = prevMonth(month);
+  const hadPrev = expenses.some((e) => e.currency === currency && monthOf(e.date) === prev);
+  if (hadPrev) {
+    const then = spentByDay(expenses, currency, prev, Math.min(day, daysInMonth(prev)));
+    const d = toDate - then;
+    if (notable(d, then)) out.push({ kind: "last-month", month: prev, diffMinor: d });
+  }
+
+  return out.slice(0, input.max ?? 2);
 }

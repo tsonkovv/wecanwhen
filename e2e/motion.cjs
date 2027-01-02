@@ -43,7 +43,7 @@ async function demo(p) {
   await p.waitForTimeout(1300);
   const animated = await p.evaluate(() => [...window.__vt].join(' '));
   if (await p.evaluate(() => typeof document.startViewTransition === 'function')) {
-    ok(/view-transition-group\(page\)/.test(animated), 'page content transitions');
+    ok(/view-transition-old\(page-/.test(animated) && /view-transition-new\(page-/.test(animated), 'page content transitions');
     ok(/view-transition-group\(space-badge-/.test(animated), 'space badge travels from the list to the space page');
   }
 
@@ -62,7 +62,8 @@ async function demo(p) {
   const box = p.getByRole('tabpanel').getByRole('checkbox').first();
   await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await box.check();
-  await p.getByRole('button', { name: /^Confirm/ }).first().click();
+  await p.getByRole('button', { name: 'Close poll', exact: true }).first().click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Close poll' }).click(); // votes are missing: it asks first (WCW-248)
   await p.waitForTimeout(120);
   ok(await p.locator('.burst i').count() > 0, 'confirming a poll starts the celebration');
   await p.waitForTimeout(1500); // the payoff plays its full 1.2 s (WCW-072)

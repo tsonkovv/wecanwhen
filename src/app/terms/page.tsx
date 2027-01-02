@@ -6,7 +6,8 @@ import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
 // Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
-// The withdrawal section is marked not yet applicable until Pro goes on sale.
+// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061, refund rules per WCW-183,
+// Gift Pro per WCW-192 (D114).
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
@@ -24,7 +25,7 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="15 December 2026" draft={false}>
+    <LegalPage title="Terms of use" updated="27 December 2026" draft={false} englishOnly>
       <p>
         These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
@@ -41,12 +42,10 @@ export default function Terms() {
       <p>
         A planner for couples, households, friends, families and trips: find free time, make plans, and keep shared
         lists and costs. You can use it without an account (data stays on your device) or with an account (data syncs
-        between your devices and the members of your spaces). It is free to use today.
+        between your devices and the members of your spaces). The Free plan costs nothing; Pro is a paid upgrade, described below.
       </p>
-
-      <h2>Early preview</h2>
       <p>
-        {BRAND.name} is new. Features may change, and things may break. Export a backup now and then on the You tab.
+        {BRAND.name} is new. Features may change, and things may break. Export a backup now and then in Settings.
         Without an account your data lives only on your device, and we cannot recover it if the device or its browser
         data is lost.
       </p>
@@ -77,8 +76,8 @@ export default function Terms() {
       <h2>Shared spaces</h2>
       <p>
         Everyone in a space can see what is in it. The owner and admins manage the space, and you can leave any space at any time. Invite only
-        people who want to be invited. A Free Together link shows the names and free times in it to anyone who has the
-        link, so send it only to the people you mean.
+        people who want to be invited. A Free Together link shows the names, free times, ideas and votes in it to anyone
+        who has the link, so send it only to the people you mean.
       </p>
 
       <h2>Costs and balances</h2>
@@ -98,27 +97,96 @@ export default function Terms() {
         plan limits are shown in the <Link href="/#pricing">pricing</Link> section.
       </p>
 
-      <h2>Pro (not on sale yet)</h2>
+      <h2>Pro</h2>
       <p>
-        Pro is not on sale yet. Before you can buy it, we will show the price including VAT, how often it renews, how
-        to cancel and what happens to refunds, and we will add them to these terms. You will be able to cancel at any
-        time, effective at the end of the paid period. If Pro ends, your data stays: you keep read, export and delete
-        access.
+        Pro is paid per shared space, by the person who chooses to pay for it. Every shared space can try Pro free for 7
+        days, without a card; when the trial ends, nothing is charged and the space goes back to Free. You buy Pro through
+        Stripe, our payment provider. Before you pay, the checkout shows the final price including VAT, how often it
+        renews and the currency.
+      </p>
+      <p>
+        Monthly and yearly Pro renew automatically at the end of each period until you cancel. You can cancel at any time
+        in Manage billing; Pro stays on until the end of the period you paid for and is not charged again. A founding
+        yearly price stays the same for as long as the subscription runs without a break. If we change any other price,
+        we will tell you at least 30 days before your next renewal, and you can cancel before it applies.
+      </p>
+      <p>
+        If Pro ends, your data stays: nobody is removed and nothing is deleted, and you keep read, export and delete
+        access. You just can&apos;t add new people while the space has more than Free allows.
       </p>
 
-      <h2>Right of withdrawal (not yet applicable)</h2>
+      <h2 id="lifetime">Founding lifetime</h2>
       <p>
-        <em>
-          This section applies only once Pro is on sale. Until then nothing in {BRAND.name} is paid, so there is nothing
-          to withdraw from.
-        </em>
+        A one-time payment gives one shared group Pro for as long as we run {BRAND.name}, with no renewals. If we ever
+        close the service, we will tell you at least 30 days before, and you can download your data. Lifetime covers the
+        Pro features of that group as they are at the time and the ones we add to Pro later, within the same fair-use
+        limits as every Pro group (for example, photo storage). It can&apos;t be moved to another group. If you ask within
+        14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
       </p>
+
+      <h2 id="gift">Gift Pro</h2>
+      <p>
+        You can buy Pro for someone else as a gift: a year of Pro, or the founding lifetime while founding places are
+        open. You pay once through Stripe; nothing renews and nothing is charged later. After paying you get a gift code
+        to send. For the purchase, the person who pays is our customer; the person who uses the code accepts these terms
+        when they create an account.
+      </p>
+      <p>
+        A code works once. The owner or an admin of a shared space uses it on a space that doesn&apos;t already have Pro;
+        a personal space can&apos;t take a gift. Everyone in that space gets Pro. A year gift gives 365 days of Pro from the
+        day the code is used; then the space goes back to Free and its data stays, as described under Pro. A lifetime gift
+        works like the founding lifetime above and takes one of its places from the day it is paid. Once used, a gift
+        can&apos;t be moved to another space or exchanged for money. An unused code doesn&apos;t expire while we run{" "}
+        {BRAND.name}; if we close the service, we refund unused codes in full.
+      </p>
+      <p>
+        Buying a gift doesn&apos;t add you to the space it is used on. You see whether and when your code was used, not
+        the space or its content. The space sees that its Pro is a gift, not who paid for it or how much.
+      </p>
+      <p>
+        Not used yet? Ask within 14 days and we refund it in full. This is also the right of withdrawal: 14 days from the
+        day you buy the gift. Because a gift starts only when the code is used, we refund it in full within those 14 days
+        even if it was already used. Only the person who paid can ask, as described under Refunds. After the 14 days we
+        don&apos;t refund a gift, used or not, except where the law or these terms say so. A refunded gift stops working
+        at once: an unused code can&apos;t be used, and Pro from a used code ends that day, with the space&apos;s data
+        kept.
+      </p>
+      <p>
+        Keep the code private: anyone who has it can use it. If a code was used by someone you didn&apos;t send it to,
+        write to {mail} and we will look into it. After too many wrong codes, trying is paused for an hour. We may
+        cancel a gift that was paid for without the card holder&apos;s permission, whose payment was reversed, or that is
+        sold on; a cancelled gift ends like a refunded one. This never limits your rights under consumer law.
+      </p>
+
+      <h2 id="withdrawal">Right of withdrawal</h2>
       <p>
         If you buy Pro as a consumer in the EU, you may withdraw from the purchase within 14 days of the day you buy it,
         without giving a reason. To withdraw, send us a clear statement, for example an email to {mail} or the EU model
         withdrawal form. It is enough to send it before the 14 days end. We will refund what you paid within 14 days of
-        receiving it, to the same payment method, at no cost to you. If you asked for Pro to start during the 14 days,
-        we may keep a proportionate amount for the days you already had it.
+        receiving it, to the same payment method, at no cost to you.
+      </p>
+      <p>
+        Pro starts as soon as you pay, because you ask for that at checkout. If you then withdraw within the 14 days, we
+        may keep a proportionate amount for the days you already had Pro. For the founding lifetime, the refund rule in
+        the section above applies: in full if you ask within 14 days and haven&apos;t used the Pro features yet.
+      </p>
+
+      <h2 id="refunds">Refunds</h2>
+      <p>
+        After the 14 days for withdrawal, we don&apos;t refund renewal charges, in full or for the unused part of the
+        period, except where the law or these terms say so (see the sections below). To avoid the next charge, cancel
+        before the renewal date in Manage billing. A charge taken twice, by mistake or without your permission is always
+        refunded in full.
+      </p>
+      <p>
+        To ask for a refund, email {mail} with the email of your account and the date of the payment. We decide within 5
+        business days. An approved refund goes back through Stripe to the payment method you used, within 14 days of our
+        decision; your bank may take a few more days to show it. A withdrawal is always refunded within 14 days of
+        receiving it, as described above.
+      </p>
+      <p>
+        We may refuse a refund that the law or these terms don&apos;t require if someone repeatedly buys and asks for
+        refunds. This never limits your rights under consumer law, including the right of withdrawal.
       </p>
 
       <h2>If something does not work</h2>
@@ -138,7 +206,7 @@ export default function Terms() {
 
       <h2>Ending</h2>
       <p>
-        You can stop using {BRAND.name} and delete your account at any time on the You tab. We may end your account for
+        You can stop using {BRAND.name} and delete your account at any time in Settings. We may end your account for
         a serious or repeated breach of these terms, after a warning where reasonable. If we ever shut the service down,
         we will give you at least 30 days’ notice and a way to export your data.
       </p>

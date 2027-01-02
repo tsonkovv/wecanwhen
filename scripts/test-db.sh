@@ -13,7 +13,8 @@ echo "✓ migrations applied: $(ls supabase/migrations/*.sql | wc -l)"
 status=0
 for t in supabase/tests/*.sql; do
   out=$(psql -q -X -d "$DB" -f "$t" 2>&1 || true)
-  if grep -q "ALL PASSED" <<<"$out"; then echo "✓ $(basename "$t"): $(grep -o 'ALL PASSED[^"]*' <<<"$out" | head -1 | cut -c1-80)"
+  # The one error is the last line. A failure inside a savepoint is rolled back with it, so the test would still reach its end.
+  if grep -q "ALL PASSED" <<<"$out" && [ "$(grep -c "ERROR: " <<<"$out")" = 1 ]; then echo "✓ $(basename "$t"): $(grep -o 'ALL PASSED[^"]*' <<<"$out" | head -1 | cut -c1-80)"
   else echo "✗ $(basename "$t")"; grep -E "ERROR|FAILED" <<<"$out" | head -5; status=1; fi
 done
 exit $status

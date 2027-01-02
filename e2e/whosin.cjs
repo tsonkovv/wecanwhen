@@ -30,7 +30,8 @@ const pad = (n) => String(n).padStart(2, '0');
   // WCW-068: the plan opens as an invitation card: stamp with the day, the time under the pen line, a tear line.
   ok(await p.locator('.ic .ic-stamp-big').textContent() === String(d.getDate()), 'the invitation stamp shows the plan’s day');
   ok(await p.locator('.ic .ic-when-text').isVisible() && await p.locator('.ic .ic-tear').count() === 1, 'the time is marked and the answers sit under a tear line');
-  const mine = p.getByRole('listitem').filter({ has: p.getByRole('button', { name: /: Going$/ }) }).first();
+  const mine = p.getByTestId('my-answer');
+  ok(await mine.getByText('Are you coming?').isVisible() && await p.getByRole('button', { name: /: (Going|Maybe|Can’t)$/ }).count() === 3, 'it asks me, and only me (WCW-256)');
   await mine.getByRole('button', { name: /: Going$/ }).click();
   await p.getByText(/^3 going · 1 maybe · 1 can’t/).waitFor();
   ok(true, 'my answer counts straight away');
@@ -49,7 +50,7 @@ const pad = (n) => String(n).padStart(2, '0');
   const pressed = await p.getByRole('group', { name: 'Split equally between' }).locator('button[aria-pressed="true"]').count();
   ok(pressed === 3, `only the 3 people going are picked (${pressed})`);
   await p.getByRole('textbox', { name: 'Amount' }).fill('30');
-  await p.getByRole('button', { name: /^Add (expense|€)/ }).click();
+  await p.getByRole('button', { name: /^Add (cost|€)/ }).click();
   await p.getByText(/split between 3/).first().waitFor();
   ok(true, 'the cost is split between the people going');
 

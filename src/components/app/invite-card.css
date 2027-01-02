@@ -20,6 +20,7 @@
   .ic-side { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
   .ic-from { display: inline-flex; align-items: center; gap: 6px; }
   .ic-dot { width: 8px; height: 8px; }
+  .ic-line { margin-top: 6px; }
   .ic-title { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
   /* The stamp: a scalloped paper edge around the space's pastel, stuck on a little crooked. */
@@ -51,6 +52,7 @@
   }
   .ic-stamp-top, .ic-stamp-bottom { font-size: 11px; font-weight: 600; }
   .ic-stamp-big { margin: 3px 0 2px; font-family: var(--font-family-heading); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+  .ic-stamp-mark { justify-content: center; height: 62px; padding: 0; }
   /* A rubber-stamp postmark once a poll is decided. */
   .ic-postmark {
     position: absolute;
@@ -69,8 +71,9 @@
   }
 
   /* The time, under a highlighter stroke drawn per card. */
-  .ic-when { position: relative; align-self: flex-start; margin: 4px 0 2px -4px; padding: 1px 4px; isolation: isolate; color: var(--on-pastel, #2E1649); }
-  .ic-mark { position: absolute; inset: -1px -6px -3px; width: calc(100% + 12px); height: calc(100% + 4px); z-index: -1; }
+  .ic-when { position: relative; align-self: flex-start; max-width: calc(100% + 4px); overflow-wrap: anywhere; margin: 4px 0 2px -4px; padding: 1px 4px; isolation: isolate; color: var(--on-pastel, #2E1649); }
+  /* Under two lines the stroke's wobble grows with it: a little taller, so no letter sticks out. */
+  .ic-mark { --ic-more: max(0px, (100% - 28px) * 0.16); position: absolute; top: calc(-1px - var(--ic-more)); left: -6px; width: calc(100% + 12px); height: calc(100% + 4px + 2 * var(--ic-more)); z-index: -1; }
   .ic-mark path { fill: #E6F29A; }
   /* Ink on a lime pen stroke stays dark in dark mode too, like the share card. */
   .ic-when .ic-when-text { color: #2E1649; }
@@ -104,3 +107,18 @@
 }
 @keyframes ic-pen { from { clip-path: inset(0 100% 0 0); } }
 @keyframes ic-thud { from { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(1.25); } }
+
+/* Suggest an answer (WCW-145): an open slot under the answers, dashed like an empty place card. */
+@layer app-overrides {
+  .poll-suggest { align-self: flex-start; margin-inline-start: -8px; }
+  .poll-suggest-form {
+    padding: 12px;
+    border: 1.5px dashed color-mix(in oklab, var(--color-text-secondary) 45%, transparent);
+    border-radius: 12px;
+  }
+  .poll-suggest-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 359px) {
+    .poll-suggest-actions { flex-direction: column-reverse; align-items: stretch; }
+    .poll-suggest-actions > * { width: 100%; }
+  }
+}

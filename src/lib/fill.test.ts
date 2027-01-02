@@ -72,6 +72,10 @@ describe("freeAround", () => {
       "a 2027-05-10 17:00-22:00 free",
     ]);
   });
+  it("the morning after 24 hours on duty is sleep, not free (WCW-252)", () => {
+    const list = [entry("1", "a", "2027-05-10", "08:00", "08:00", "busy"), entry("2", "a", "2027-05-12", "22:00", "06:00", "busy")];
+    expect(freeAround(list, "s", "a", ["2027-05-11", "2027-05-13"]).map(show)).toEqual(["a 2027-05-11 15:00-22:00 free", "a 2027-05-13 08:00-22:00 free"]);
+  });
 });
 
 describe("rotationEntries", () => {
@@ -83,7 +87,15 @@ describe("rotationEntries", () => {
     expect(out[0]).toBe("a 2027-05-10 07:00-19:00 busy");
     expect(out.some((x) => x.includes("2027-05-11"))).toBe(false); // already filled
     expect(out).toContain("a 2027-05-14 08:00-22:00 free");
-    expect(out[out.length - 1]).toBe("a 2027-05-18 07:00-19:00 busy"); // cycle restarts on day 8
+    expect(out[1]).toBe("a 2027-05-10 19:00-22:00 free"); // the evening after a day shift
+    expect(out).toContain("a 2027-05-18 07:00-19:00 busy"); // cycle restarts on day 8
+  });
+
+  it("free after a day shift can be turned off, and never follows a night", () => {
+    const r = rotationById("4on4off-day")!;
+    expect(rotationEntries([], "s", "a", r, "2027-05-10", ["2027-05-10"], true, false).map(show)).toEqual(["a 2027-05-10 07:00-19:00 busy"]);
+    const nights = rotationEntries([], "s", "a", rotationById("4on4off-night")!, "2027-05-10", ["2027-05-10"], true, true);
+    expect(nights.map(show)).toEqual(["a 2027-05-10 19:00-07:00 busy"]);
   });
 
   it("nights run past midnight; 24 h shifts last 24 h; weekly patterns follow the calendar", () => {
@@ -92,8 +104,11 @@ describe("rotationEntries", () => {
     const fire = rotationEntries([], "s", "a", rotationById("24-48")!, "2027-05-10", ["2027-05-10", "2027-05-11", "2027-05-13"], false);
     expect(fire.map(show)).toEqual(["a 2027-05-10 08:00-08:00 busy", "a 2027-05-13 08:00-08:00 busy"]);
     expect(fire[0].end - fire[0].start).toBe(24 * 3_600_000);
+    // The day after one begins at 15:00: its morning was offered as time together (WCW-252).
+    const off = rotationEntries([], "s", "a", rotationById("24-48")!, "2027-05-10", ["2027-05-11", "2027-05-12"]);
+    expect(off.map(show)).toEqual(["a 2027-05-11 15:00-22:00 free", "a 2027-05-12 08:00-22:00 free"]);
     const office = rotationEntries([], "s", "a", rotationById("office")!, "1999-01-01", ["2027-05-14", "2027-05-15"], false);
-    expect(office.map(show)).toEqual(["a 2027-05-14 09:00-17:00 busy"]); // Friday works, Saturday off
+    expect(office.map(show)).toEqual(["a 2027-05-14 09:00-17:00 busy"]); // Friday works, Saturday off (offFree false turns the evening off too)
   });
 
   it("a night shift on the spring-forward night is 11 hours", () => {

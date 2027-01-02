@@ -6,8 +6,11 @@ import { useAccount } from "@/lib/cloud/auth";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { isStandalone } from "@/lib/installPrompt";
 import { haptic } from "@/lib/prefs";
-import { enablePush, loadAskState, onNotifyMoment, permission, recordAsk, refreshPush, support } from "@/lib/push";
-import { getState } from "@/lib/store";
+import { enablePush, loadAskState, noteOpened, onNotifyMoment, permission, recordAsk, refreshPush, support } from "@/lib/push";
+import { openTypes, withoutTag } from "@/lib/domain/notifyCentre";
+import { syncSleepQuiet } from "@/lib/notifySleep";
+import { getState, useAppState } from "@/lib/store";
+import { isUpToDate, useSyncStatus } from "@/lib/cloud/sync";
 import { msg, tr } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
@@ -16,13 +19,16 @@ const TITLE: Record<Moment, string> = {
   plan: msg("Get a nudge an hour before"),
   poll: msg("Know when a poll needs you"),
   answer: msg("Hear back when people answer"),
-  task: msg("Know when a to-do is yours"),
+  task: msg("Know when a task is yours"),
+  reminder: msg("Get a nudge when it’s time"),
   install: msg("Now it can remind you"),
 };
 const WHAT = msg("An hour before a plan, when a poll needs your vote, and when someone answers Who’s in. Quiet at night, and only a few a day.");
 
+const WHAT_REMINDER = msg("Your phone tells you when a reminder comes up, a week before its date and on the day. Quiet at night, and only a few alerts a day.");
+
 const asked = (m: Moment, signedIn: boolean): GuideStep[] => [
-  { notify: true, title: TITLE[m], body: WHAT },
+  { notify: true, title: TITLE[m], body: m === "reminder" ? WHAT_REMINDER : WHAT },
   signedIn
     ? { title: msg("Alerts are on"), body: msg("Choose which ones you get in Settings, under Notifications. You can switch them off there any time.") }
     : { title: msg("Alerts are on"), body: msg("They start once you sign in, so your shared plans can reach this phone. Choose which ones in Settings, under Notifications.") },
@@ -31,6 +37,7 @@ const installFirst: GuideStep[] = [
   { install: true, title: msg("Alerts need the Home Screen"), body: msg("On iPhone, WeCanWhen can send alerts once it’s on your Home Screen. Add it, open it from there, and you can turn them on.") },
 ];
 
+let sleepSynced = false;
 // One ask per app start at most.
 let shownThisVisit = false;
 /** Device flag: the first Home Screen launch has had its ask. */
@@ -56,8 +63,29 @@ export function NotifyAsk() {
 
   // Keep this device's subscription fresh on the server (also saves one made before signing in).
   useEffect(() => {
-    if (signedIn) refreshPush().catch(() => {});
+    if (!signedIn) return;
+    refreshPush().catch(() => {});
   }, [signedIn]);
+
+  // WCW-203: keep Follow my sleep's quiet stretches in step with this person's shifts, once a
+  // visit, after the first sync (before it, this device may not have them yet).
+  const state = useAppState();
+  const sync = useSyncStatus();
+  const synced = signedIn && !!state && isUpToDate(sync);
+  useEffect(() => {
+    if (!synced || sleepSynced) return;
+    sleepSynced = true;
+    syncSleepQuiet(getState()).catch(() => {});
+  }, [synced]);
+
+  // WCW-203: opened from a notification (its link carries wcwn=type,...): count it once, tidy the address.
+  useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    const types = openTypes(search);
+    if (!types.length) return;
+    noteOpened(types);
+    try { window.history.replaceState(window.history.state, "", withoutTag(pathname, search, hash)); } catch {}
+  }, []);
 
   const tryAsk = useCallback((m: Moment) => {
     if (shownThisVisit) return false;

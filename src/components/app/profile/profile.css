@@ -1,0 +1,94 @@
+/* Your profile (WCW-223): your circle, your name, what you have earned. The rings are measured from
+   the card's width (cqi), so they reach its edges on every phone. */
+@layer app {
+  .circle { container-type: inline-size; }
+  .circle-stage {
+    --me: 96px;
+    --in: calc(var(--me) / 2 + 6px);                                          /* where the first ring starts */
+    --t: min(calc((50cqi - var(--in) - 10px) / var(--n)), var(--cap, 46px));  /* how thick a ring is */
+    --d: 36px;                                                                /* a face */
+    position: relative; margin-inline: auto; block-size: calc(var(--in) + var(--n) * var(--t) + var(--me) / 2 + 14px);
+  }
+  .circle-stage[data-rings="1"] { --cap: 58px; --d: 42px; }
+  @container (max-width: 330px) {
+    .circle-stage[data-rings="2"] { --d: 32px; }
+    .circle-stage[data-rings="3"] { --d: 25px; }
+  }
+  /* The rings rise from behind you: their ends sink into the card. */
+  .circle-rings { position: absolute; inset: 0; inset-block-end: calc(var(--me) / 2); mask: linear-gradient(#000 55%, #0000 97%); }
+  .circle-ring {
+    --r: calc(var(--in) + (var(--i) + 1) * var(--t));
+    position: absolute; inset-block-end: 0; inset-inline-start: calc(50% - var(--r)); inline-size: calc(2 * var(--r)); block-size: var(--r);
+    border-radius: var(--r) var(--r) 0 0; transform-origin: 50% 100%; background: color-mix(in oklch, var(--ring) 42%, var(--ring-pale));
+    mask: radial-gradient(circle at 50% 100%, #0000 calc(var(--r) - var(--t) + 2.5px), #000 calc(var(--r) - var(--t) + 3px));
+  }
+  .circle-ring.hue-green { --ring: var(--color-border-green); --ring-pale: var(--color-background-green); }
+  .circle-ring.hue-orange { --ring: var(--color-border-orange); --ring-pale: var(--color-background-orange); }
+  .circle-ring.hue-blue { --ring: var(--color-border-blue); --ring-pale: var(--color-background-blue); }
+  .circle-ring.hue-purple { --ring: var(--color-border-purple); --ring-pale: var(--color-background-purple); }
+  .circle-seat {
+    --at: calc(var(--in) + (var(--i) + .5) * var(--t) + 1.5px);
+    position: absolute; inline-size: var(--d); block-size: var(--d);
+    inset-inline-start: calc(50% + var(--x) * var(--at) - var(--d) / 2); inset-block-end: calc(var(--me) / 2 + var(--y) * var(--at) - var(--d) / 2);
+  }
+  .circle-more {
+    display: grid; place-items: center; inline-size: 100%; block-size: 100%; border-radius: 50%;
+    background: var(--color-background-popover); color: var(--color-text-secondary); font-size: 13px; font-weight: 700; line-height: 1;
+  }
+  .circle-invite {
+    --d: 46px; display: grid; place-items: center; border-radius: 50%; color: var(--color-text-accent);
+    border: 2px dashed currentColor; background: color-mix(in oklch, var(--color-background-popover) 70%, transparent);
+  }
+  .circle-me {
+    position: absolute; inset-block-end: 0; inset-inline-start: calc(50% - var(--me) / 2); inline-size: var(--me); block-size: var(--me);
+    display: block; border-radius: 50%; color: inherit;
+  }
+  .circle-badge {
+    position: absolute; inset-block-end: -1px; inset-inline-end: -3px; display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 50%;
+    background: var(--color-background-popover); color: var(--color-text-accent); box-shadow: var(--shadow-low);
+  }
+  .circle-me:focus-visible, .circle-invite:focus-visible, .circle-space:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+  .profile-body { padding: 8px 16px 16px; }
+  /* The name stays in the middle; its pencil hangs on the end. */
+  .profile-name { display: grid; grid-template-columns: 44px minmax(0, auto) 44px; justify-content: center; align-items: center; text-align: center; }
+  .profile-name > :first-child { grid-column: 2; }
+  .profile-account { max-inline-size: 100%; }
+
+  /* The rings by name. They sit in the middle and wrap; a long list of spaces scrolls sideways. */
+  .circle-spaces { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+  .circle-space {
+    display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; padding-inline: 10px; border-radius: 999px;
+    font-size: 15px; font-weight: 600; color: var(--color-text-primary); text-decoration: none; -webkit-tap-highlight-color: transparent;
+  }
+
+  .profile-streak {
+    appearance: none; border: 0; background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed); font: inherit; color: inherit; text-align: start; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 64px; padding: 8px 12px 8px 16px; border-radius: 16px; -webkit-tap-highlight-color: transparent;
+  }
+  .profile-streak:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .profile-hand { display: inline-flex; flex: none; }
+  .profile-hand .stamp { --w: 38px; }
+  .profile-hand .stamp + .stamp { margin-inline-start: -8px; }
+  .profile-hand .stamp:nth-child(odd) { rotate: -5deg; }
+  .profile-hand .stamp:nth-child(even) { rotate: 3deg; translate: 0 -1px; }
+  .profile-hand .stamp:last-child { rotate: 6deg; }
+  @media (max-width: 359px) {
+    .profile-streak { gap: 6px; padding-inline: 12px 8px; }
+    .profile-hand .stamp { --w: 32px; }
+    .profile-hand .stamp + .stamp { margin-inline-start: -14px; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .circle-ring { animation: circle-rise 340ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 50ms); }
+    .circle-seat { animation: circle-join 260ms var(--ease-out) backwards; animation-delay: calc(120ms + var(--i) * 60ms); }
+  }
+}
+@keyframes circle-rise { from { opacity: 0; transform: scale(.84); } }
+@keyframes circle-join { from { opacity: 0; transform: scale(.9) translateY(10px); } }
+/* The avatar sets its size inline. */
+@layer app-overrides {
+  .circle-seat .astryx-avatar, .circle-seat .astryx-avatar > * { inline-size: 100% !important; block-size: 100% !important; }
+  .circle-seat .astryx-avatar-fallback { font-size: calc(var(--d) * .4) !important; }
+  .circle-seat .astryx-avatar, .circle-me .astryx-avatar { box-shadow: 0 0 0 2.5px var(--color-background-popover); border-radius: 50%; }
+}

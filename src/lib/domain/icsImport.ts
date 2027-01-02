@@ -8,9 +8,10 @@
  *
  * Handles folded lines, UTC / named-zone / floating times, DURATION, EXDATE,
  * moved instances (RECURRENCE-ID) and the common repeat rules: DAILY, WEEKLY
- * (BYDAY), MONTHLY (BYMONTHDAY or BYDAY like 2MO / -1FR) and YEARLY, with
- * INTERVAL, COUNT and UNTIL. A rule it doesn't understand keeps only its first
- * time and is counted as "unsupported". No framework imports.
+ * (BYDAY), MONTHLY (BYMONTHDAY, or BYDAY like 2MO / -1FR or with BYSETPOS) and
+ * YEARLY, with BYMONTH, INTERVAL, COUNT and UNTIL. A rule it doesn't understand
+ * keeps only its first time, is counted as "unsupported", and the days it may
+ * fall on are named as not read. No framework imports.
  */
 
 export interface BusyInterval {
@@ -227,6 +228,8 @@ interface Rule {
   until?: number; // instant
   byDay?: { n: number; wd: number }[]; // n = 0 means every such weekday
   byMonthDay?: number[];
+  byMonth?: number[];
+  setPos?: number[]; // which of the days found in a month: 2 = the second, -1 = the last
   wkst?: number; // week start, 0 = Monday (default) … 6 = Sunday
 }
 
@@ -238,7 +241,7 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
   }
   const freq = parts.FREQ;
   if (freq !== "DAILY" && freq !== "WEEKLY" && freq !== "MONTHLY" && freq !== "YEARLY") return "unsupported";
-  const known = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "WKST"]);
+  const known = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "WKST"]);
   if (Object.keys(parts).some((k) => !known.has(k))) return "unsupported";
   const rule: Rule = { freq, interval: Math.max(1, parseInt(parts.INTERVAL ?? "1", 10) || 1) };
   if (parts.COUNT) rule.count = Math.max(0, parseInt(parts.COUNT, 10) || 0);
@@ -255,9 +258,13 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
       if (!m) return "unsupported";
       days.push({ n: m[1] ? parseInt(m[1], 10) : 0, wd: WEEKDAYS.indexOf(m[2]) });
     }
-    if (freq !== "MONTHLY" && days.some((x) => x.n !== 0)) return "unsupported";
-    if (freq === "YEARLY") return "unsupported";
+    const isInMonths = freq === "MONTHLY" || (freq === "YEARLY" && !!parts.BYMONTH);
+    if (!isInMonths && (freq === "YEARLY" || days.some((x) => x.n !== 0))) return "unsupported";
     rule.byDay = days;
+  }
+  if (parts.BYMONTH) {
+    rule.byMonth = parts.BYMONTH.split(",").map(Number).sort((a, b) => a - b);
+    if (rule.byMonth.some((x) => !Number.isInteger(x) || x < 1 || x > 12)) return "unsupported";
   }
   if (parts.WKST) {
     const w = WEEKDAYS.indexOf(parts.WKST);
@@ -265,13 +272,30 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
     rule.wkst = w;
   }
   if (parts.BYMONTHDAY) {
-    if (freq !== "MONTHLY") return "unsupported";
+    if (freq !== "MONTHLY" && freq !== "YEARLY") return "unsupported";
     const ds = parts.BYMONTHDAY.split(",").map((x) => parseInt(x, 10));
     if (ds.some((x) => !x || Math.abs(x) > 31)) return "unsupported";
     rule.byMonthDay = ds;
   }
   if (rule.byDay && rule.byMonthDay) return "unsupported";
+  // "The first Friday" is often written as "Fridays, number 1 of them" (WCW-252). In a year it counts over all its months.
+  if (parts.BYSETPOS) {
+    const pos = parts.BYSETPOS.split(",").map(Number);
+    if (pos.some((x) => !Number.isInteger(x) || !x) || !(rule.byDay || rule.byMonthDay) || !(freq === "MONTHLY" || (freq === "YEARLY" && rule.byMonth?.length === 1))) return "unsupported";
+    rule.setPos = pos;
+  }
   return rule;
+}
+
+/**
+ * The days a repeat that can't be read may fall on, between two day numbers (WCW-252): its weekdays when it names some,
+ * else every day, up to the end it gives. Nobody is free then as far as the file says.
+ */
+function maybeDays(v: string, zone: Zone, from: number, to: number): number[] {
+  const wds = [...(/BYDAY=([^;]*)/i.exec(v)?.[1] ?? "").toUpperCase().matchAll(/(MO|TU|WE|TH|FR|SA|SU)/g)].map((x) => WEEKDAYS.indexOf(x[1]));
+  const u = parseCivil(/UNTIL=([^;]*)/i.exec(v)?.[1] ?? "");
+  const last = u ? Math.min(to, Math.floor(toInstant(u.t, u.utc ? { kind: "utc" } : zone) / DAY) + 1) : to;
+  return Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => from + i).filter((d) => !wds.length || wds.includes(weekdayOf(d)));
 }
 
 /** Days (as day numbers) of one month that match a MONTHLY rule. */
@@ -294,7 +318,9 @@ function monthDays(y: number, m: number, rule: Rule, startDay: number): number[]
       if (day >= 1 && day <= dim) out.push(day); // 31st in a 30-day month: skipped, as RFC 5545 says
     }
   }
-  return [...new Set(out)].sort((a, b) => a - b).map((d) => civilDay(y, m, d));
+  const days = [...new Set(out)].sort((a, b) => a - b);
+  const at = rule.setPos?.map((n) => days[n > 0 ? n - 1 : days.length + n]);
+  return (at ? days.filter((d) => at.includes(d)) : days).map((d) => civilDay(y, m, d));
 }
 
 /**
@@ -307,7 +333,7 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
   // Without COUNT, whole periods before the range can be jumped over (an old daily
   // series would otherwise use up the step limit before reaching today).
   const jump = rule.count === undefined && skipToDay > d0 + 400 ? skipToDay - 400 - d0 : 0;
-  const go = (day: number) => (day < d0 ? true : emit(day));
+  const go = (day: number) => (day < d0 || (rule.byMonth && !rule.byMonth.includes(fromDayNumber(day).m)) ? true : emit(day));
   if (rule.freq === "DAILY") {
     for (let day = d0 + Math.floor(jump / rule.interval) * rule.interval; steps < MAX_STEPS; day += rule.interval, steps++) {
       if (rule.byDay && !rule.byDay.some((x) => x.wd === weekdayOf(day))) continue;
@@ -333,22 +359,86 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
     }
   } else {
     for (let y = start.y; steps < MAX_STEPS; y += rule.interval, steps++) {
-      if (start.d > daysInMonth(y, start.m)) continue; // 29 Feb in a non-leap year
-      if (!go(civilDay(y, start.m, start.d))) return;
+      // 29 Feb in a non-leap year is no day of that month
+      for (const m of rule.byMonth ?? (rule.byMonthDay ? Array.from({ length: 12 }, (_, i) => i + 1) : [start.m])) for (const day of monthDays(y, m, rule, start.d)) if (!go(day)) return;
     }
   }
 }
 
 // ---------------------------------------------------------------- import
 
+/** What one event says about the person: busy, maybe (tentative) or free (transparent). */
+export type IcsShow = "busy" | "tentative" | "free";
+
+/** One time an event happens, clipped to the range. Never carries what the event is. */
+export interface IcsInstance {
+  start: number;
+  end: number;
+  show: IcsShow;
+  allDay: boolean;
+  /** UID + the instance's original start, for dedupe; hashed before it leaves this module. */
+  key: string;
+}
+
+/** Why an event couldn't be read, in buckets the person can be told about. */
+export type IcsUnreadable = "no_start" | "bad_time" | "no_end";
+
+export interface IcsReadResult {
+  instances: IcsInstance[];
+  /** Series (or single events) with at least one time in the range, per kind. */
+  series: { busy: number; tentative: number; free: number; allDay: number };
+  cancelled: number;
+  unreadable: Record<IcsUnreadable, number>;
+  /** Times in the range that something may be on: its end, or the days it comes back, couldn't be read. Nobody is free then as far as we know (WCW-252). */
+  unread: BusyInterval[];
+  /** Repeating events whose rule wasn't understood (only their first time was used). */
+  unsupportedRepeats: number;
+  /** Series that hit the expansion limit (MAX_STEPS) before the range ended. */
+  capped: number;
+  /** X-WR-CALNAME values, shown in the preview only, never kept. */
+  calendarNames: string[];
+}
+
+/** Most VEVENTs one file may hold (a hostile file can't hang the page). */
+export const MAX_ICS_EVENTS = 20_000;
+
+/** "local" = the device's own clock; else an IANA zone used for floating times and all-day dates. */
+export interface IcsReadOptions {
+  floating?: string;
+}
+
+/** Wall-clock time in a zone → instant (exported for the CSV rota reader). */
+export function wallToInstant(t: { y: number; m: number; d: number; hh: number; mm: number }, zone?: string): number {
+  return toInstant({ ...t, ss: 0 }, zone && validZone(zone) ? { kind: "tz", tz: zone } : { kind: "local" });
+}
+
 /**
- * Reads busy times between rangeStart and rangeEnd from an .ics text.
- * Throws IcsImportError when the text isn't a calendar.
+ * Reads every time an event happens between rangeStart and rangeEnd, with whether it
+ * makes the person busy. Titles, places, people, notes, URLs and attachments are never
+ * read into the result. Throws IcsImportError when the text isn't a calendar.
  */
-export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number): IcsImportResult {
+export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts: IcsReadOptions = {}): IcsReadResult {
   const events = readEvents(text);
-  const result: IcsImportResult = { busy: [], events: 0, skippedAllDay: 0, skippedFree: 0, unsupportedRepeats: 0 };
-  const raw: BusyInterval[] = [];
+  if (events.length > MAX_ICS_EVENTS) throw new IcsImportError("too_many");
+  const floating: Zone = opts.floating && validZone(opts.floating) ? { kind: "tz", tz: opts.floating } : { kind: "local" };
+  const zoneFor = (p: Prop, utc: boolean): Zone => {
+    const z = zoneOf(p, utc);
+    return z.kind === "local" ? floating : z;
+  };
+  const result: IcsReadResult = {
+    instances: [],
+    series: { busy: 0, tentative: 0, free: 0, allDay: 0 },
+    cancelled: 0,
+    unreadable: { no_start: 0, bad_time: 0, no_end: 0 },
+    unread: [],
+    unsupportedRepeats: 0,
+    capped: 0,
+    calendarNames: [],
+  };
+  for (const l of unfold(text)) {
+    const p = /^X-WR-CALNAME/i.test(l) ? parseProp(l.trim()) : null;
+    if (p?.value && !result.calendarNames.includes(p.value)) result.calendarNames.push(p.value.slice(0, 80));
+  }
 
   // Moved or cancelled single times of a series: UID → instants of the original times.
   const overridden = new Map<string, Set<number>>();
@@ -359,78 +449,143 @@ export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number)
     const c = parseCivil(rid.value);
     if (!c) continue;
     const set = overridden.get(uid) ?? new Set<number>();
-    set.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneOf(rid, c.utc)));
+    set.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneFor(rid, c.utc)));
     overridden.set(uid, set);
   }
 
+  let anon = 0;
   for (const e of events) {
-    if (first(e, "STATUS")?.value.toUpperCase() === "CANCELLED") continue;
+    if (first(e, "STATUS")?.value.toUpperCase() === "CANCELLED") {
+      result.cancelled++;
+      continue;
+    }
     const ds = first(e, "DTSTART");
-    const start = ds && parseCivil(ds.value);
-    if (!ds || !start) continue;
-    if (start.dateOnly || ds.params.VALUE?.toUpperCase() === "DATE") {
-      result.skippedAllDay++;
+    if (!ds) {
+      result.unreadable.no_start++;
       continue;
     }
-    if (first(e, "TRANSP")?.value.toUpperCase() === "TRANSPARENT") {
-      result.skippedFree++;
+    const start = parseCivil(ds.value);
+    if (!start) {
+      result.unreadable.bad_time++;
       continue;
     }
-    const zone = zoneOf(ds, start.utc);
-    const startMs = toInstant(start.t, zone);
+    const allDay = start.dateOnly || ds.params.VALUE?.toUpperCase() === "DATE";
+    // Outlook also writes its own busy status (FREE, TENTATIVE, BUSY, OOF, WORKINGELSEWHERE).
+    const ms = first(e, "X-MICROSOFT-CDO-BUSYSTATUS")?.value.toUpperCase();
+    const show: IcsShow =
+      first(e, "TRANSP")?.value.toUpperCase() === "TRANSPARENT" || ms === "FREE" ? "free"
+      : first(e, "STATUS")?.value.toUpperCase() === "TENTATIVE" || ms === "TENTATIVE" ? "tentative"
+      : "busy";
+    const zone = allDay ? floating : zoneFor(ds, start.utc);
+    const startMs = toInstant(allDay ? { ...start.t, hh: 0, mm: 0, ss: 0 } : start.t, zone);
+
+    // Length: exact for timed events; whole days for all-day ones (wall clock, so a clock change keeps midnight).
     let duration: number | null = null;
+    let days = 1;
+    let unread: IcsUnreadable | null = null;
     const de = first(e, "DTEND");
     const dEnd = de && parseCivil(de.value);
-    if (de && dEnd) duration = toInstant(dEnd.t, zoneOf(de, dEnd.utc)) - startMs;
-    else {
+    if (de && !dEnd) unread = "bad_time";
+    else if (allDay) {
+      if (dEnd) days = civilDay(dEnd.t.y, dEnd.t.m, dEnd.t.d) - civilDay(start.t.y, start.t.m, start.t.d);
+      else {
+        const du = first(e, "DURATION");
+        const ms = du ? parseDuration(du.value) : DAY;
+        days = ms === null ? 0 : Math.round(ms / DAY);
+      }
+      if (days <= 0) days = 1; // DTEND equal to DTSTART on a date: one day (RFC 5545 3.6.1)
+    } else {
       const du = first(e, "DURATION");
-      duration = du ? parseDuration(du.value) : null;
+      duration = de && dEnd ? toInstant(dEnd.t, zoneFor(de, dEnd.utc)) - startMs : du ? parseDuration(du.value) : null;
+      if (!duration || duration <= 0) unread = de || du ? "bad_time" : "no_end";
     }
-    if (!duration || duration <= 0) continue;
+    if (unread) {
+      result.unreadable[unread]++;
+      duration = 1; // when it starts is known: enough to leave the days it is on alone
+    }
 
-    const uid = first(e, "UID")?.value;
+    const uid = first(e, "UID")?.value ?? `anon-${anon++}`;
     const isOverride = !!first(e, "RECURRENCE-ID");
     const rr = isOverride ? undefined : first(e, "RRULE");
     let put = false;
-    const add = (s: number) => {
-      const end = s + duration!;
-      if (end > rangeStart && s < rangeEnd) {
-        raw.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+    const startOn = (dayNum: number) => {
+      const { y, m, d } = fromDayNumber(dayNum);
+      return toInstant(allDay ? { y, m, d, hh: 0, mm: 0, ss: 0 } : { ...start.t, y, m, d }, zone);
+    };
+    const endOf = (s: number, dayNum: number) => (allDay ? startOn(dayNum + days) : s + duration!);
+    const add = (s: number, dayNum: number, original: number) => {
+      const end = endOf(s, dayNum);
+      if (end > rangeStart && s < rangeEnd && unread) result.unread.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+      else if (end > rangeStart && s < rangeEnd) {
+        result.instances.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd), show, allDay, key: `${uid}|${original}` });
         put = true;
       }
     };
 
     const rule = rr ? parseRule(rr.value, zone) : undefined;
+    const d0 = civilDay(start.t.y, start.t.m, start.t.d);
     if (!rule || rule === "unsupported") {
-      if (rule === "unsupported") result.unsupportedRepeats++;
-      add(startMs);
+      if (rule === "unsupported") {
+        result.unsupportedRepeats++;
+        for (const day of maybeDays(rr!.value, zone, Math.max(d0 + 1, Math.floor(rangeStart / DAY) - 1), Math.floor(rangeEnd / DAY) + 1)) {
+          const s = startOn(day), end = endOf(s, day);
+          if (end > rangeStart && s < rangeEnd) result.unread.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+        }
+      }
+      // A moved instance keeps the key of the time it replaced, so a re-import matches it.
+      const rid = isOverride ? first(e, "RECURRENCE-ID")! : null;
+      const rc = rid ? parseCivil(rid.value) : null;
+      const original = rc ? (rc.dateOnly ? civilDay(rc.t.y, rc.t.m, rc.t.d) : toInstant(rc.t, zoneFor(rid!, rc.utc))) : startMs;
+      add(startMs, d0, original);
     } else {
       const skip = new Set<number>();
       for (const ex of all(e, "EXDATE")) {
         for (const v of ex.value.split(",")) {
           const c = parseCivil(v);
-          if (c) skip.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneOf(ex, c.utc)));
+          if (c) skip.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneFor(ex, c.utc)));
         }
       }
-      const moved = (uid && overridden.get(uid)) || new Set<number>();
-      let n = 0;
+      const moved = overridden.get(uid) || new Set<number>();
+      let n = 0, last = startMs;
+      let ended = false;
       eachDay(rule, start.t, (dayNum) => {
-        const { y, m, d } = fromDayNumber(dayNum);
-        const s = toInstant({ ...start.t, y, m, d }, zone);
-        if (rule.until !== undefined && s > rule.until) return false;
-        if (rule.count !== undefined && n >= rule.count) return false;
+        const s = startOn(dayNum);
+        if (rule.until !== undefined && s > rule.until) return (ended = true), false;
+        if (rule.count !== undefined && n >= rule.count) return (ended = true), false;
         n++;
-        if (s >= rangeEnd) return false;
+        last = s;
+        if (s >= rangeEnd) return (ended = true), false;
         if (skip.has(s) || skip.has(dayNum) || moved.has(s) || moved.has(dayNum)) return true;
-        add(s);
+        add(s, dayNum, s);
         return true;
       }, Math.floor(rangeStart / DAY));
+      if (!ended) {
+        result.capped++;
+        if (last < rangeEnd) result.unread.push({ start: Math.max(last, rangeStart), end: rangeEnd });
+      }
     }
-    if (put) result.events++;
+    if (put) {
+      if (allDay) result.series.allDay++;
+      else result.series[show]++;
+    }
   }
-
-  result.busy = mergeIntervals(raw);
   return result;
+}
+
+/**
+ * Busy times between rangeStart and rangeEnd from an .ics text (WCW-041): timed events
+ * that aren't marked free, merged. Throws IcsImportError when the text isn't a calendar.
+ */
+export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number): IcsImportResult {
+  const r = readIcs(text, rangeStart, rangeEnd);
+  const timed = r.instances.filter((i) => !i.allDay && i.show !== "free");
+  return {
+    busy: mergeIntervals(timed),
+    events: r.series.busy + r.series.tentative,
+    skippedAllDay: r.series.allDay,
+    skippedFree: r.series.free,
+    unsupportedRepeats: r.unsupportedRepeats,
+  };
 }
 
 /** Sorts and joins overlapping or touching intervals. */
@@ -440,7 +595,7 @@ export function mergeIntervals(list: BusyInterval[]): BusyInterval[] {
   for (const iv of sorted) {
     const last = out[out.length - 1];
     if (last && iv.start <= last.end) last.end = Math.max(last.end, iv.end);
-    else out.push({ ...iv });
+    else out.push({ start: iv.start, end: iv.end });
   }
   return out;
 }

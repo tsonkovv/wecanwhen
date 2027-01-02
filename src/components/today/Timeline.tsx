@@ -14,8 +14,6 @@
 import "@/components/app/timeline.css";
 import Link from "next/link";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -24,16 +22,22 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { Face } from "@/components/ui/Face";
+import { useMoreEdges } from "@/components/ui/useMoreEdges";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
-import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { fmtTime, fmtTimeShort, isoFromMs } from "@/lib/dates";
+import { planIn } from "@/lib/plan";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
-import { memberAvatar, ME } from "@/lib/store";
+import { ME } from "@/lib/store";
+import { hasShared } from "@/lib/people";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
-import { ProLock } from "./ProPrompt";
+import { ProLine } from "./ProPrompt";
 import { tr, trn } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** One hour on the strip, in px: about four hours fit beside the faces on a phone. */
 const HOUR_PX = 72;
@@ -50,7 +54,7 @@ const span = (ms: number) => {
 };
 
 /** The timeline card. `top` (Today puts your week there) sits above the strip. */
-export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode }) {
+export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAsk = false }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode; /** nothing on the hours: leave the empty ruler out */ quietWhenEmpty?: boolean; /** the way to Pro instead of a quiet lock */ proAsk?: boolean }) {
   const add = useAdd();
   const pro = useEntitledSpaces();
   const scroller = useRef<HTMLDivElement>(null);
@@ -62,24 +66,39 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
   const nowX = now > h.start && now < h.end ? x(now) : null;
   const home = nowX === null ? 0 : Math.max(0, nowX - HOUR_PX);
 
-  // Open on the hour before now. Instant: it's where the strip starts, not a movement.
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = home;
-  }, [home]);
-
   const space = h.space;
   const unlocked = !!space && timelineUnlocked(space.id, (id) => pro.has(id));
   const rows = unlocked ? h.rows : h.rows.filter((r) => r.memberId === ME);
   const group = unlocked && !!space && space.members.length > 1;
   const gaps: Gap[] = group ? gapsTogether(s, space, today, MIN_GAP_MS, now) : [];
-  const name = (id: string) => (id === ME ? s.profile.name : space?.members.find((m) => m.id === id)?.name ?? "");
   const ticks = Array.from({ length: Math.round((h.end - h.start) / HOUR_MS) }, (_, i) => h.start + i * HOUR_MS);
   const allMarked = rows.every((r) => r.segs.some((g) => g.state !== "unknown"));
   const planH = h.lanes * ROW - 4;
+  // An empty Timeline leads with how to start; an hour ruler with nothing on it adds nothing.
+  const quiet = quietWhenEmpty && h.plans.length === 0 && rows.every((r) => r.segs.every((g) => g.state === "unknown"));
+
+  // Open on the hour before now. Instant: it's where the strip starts, not a movement. On a slow first
+  // visit the page's styles come after the strip, and until they do it can't scroll: it starts there then.
+  // Once for a day: the clock moves on every minute, and the strip stays where a thumb left it (WCW-251).
+  const opensAt = useRef(home);
+  useLayoutEffect(() => { opensAt.current = home; });
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const at = opensAt.current;
+    if (at === 0) { el.scrollLeft = 0; return; }
+    const started = () => { el.scrollLeft = at; return el.scrollLeft > 0; };
+    if (started()) return;
+    const styled = new ResizeObserver(() => { if (started()) styled.disconnect(); });
+    styled.observe(el);
+    return () => styled.disconnect();
+  }, [h.start, quiet]);
+
+  useMoreEdges(scroller, !quiet);
 
   const plan = (g: Gap) => {
     haptic("tap");
-    add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)) });
+    if (space) add("event", planIn(s, space.id, g));
   };
 
   const footer = gaps.length > 0 ? (
@@ -94,22 +113,19 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
     <Text type="supporting" color="secondary" textWrap="pretty">
       {allMarked ? tr("No free hour left today that you all share.") : tr("Once everyone marks today, the hours you share light up here.")}
     </Text>
-  ) : space && !unlocked ? (
-    <HStack justify="between" vAlign="center" gap={3}>
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: space.name })}</Text>
-      <span className="no-shrink"><ProLock /></span>
-    </HStack>
+  ) : space && space.members.length > 1 && !unlocked && hasShared(s, space) ? (
+    <ProLine spaceId={space.id} isAsk={proAsk}>{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</ProLine>
   ) : null;
 
   return (
       <Card padding={0}>
         {top && <VStack gap={0} className="hrs-top">{top}</VStack>}
-        <div className="hrs">
+        {!quiet && <div className="hrs">
           {/* Faces and icons stay put; only the hours move. */}
           <div className="hrs-faces" aria-hidden>
             <span className="hrs-face is-tick" />
             {h.plans.length > 0 && <span className="hrs-face" style={{ height: planH }}><Tile hue="blue" size="sm"><Icon icon={glyph("calendar")} /></Tile></span>}
-            {rows.map((r) => <span key={r.memberId} className="hrs-face"><Avatar name={name(r.memberId)} src={avatarSrc(memberAvatar(s, r.memberId))} size={32} tooltip={false} /></span>)}
+            {rows.map((r) => <span key={r.memberId} className="hrs-face"><Face s={s} id={r.memberId} size={32} tooltip={false} /></span>)}
             {group && <span className="hrs-face"><Tile hue="green" size="sm"><Icon icon={glyph("users")} /></Tile></span>}
           </div>
 
@@ -127,6 +143,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
                       key={p.id}
                       href={`/app/calendar?date=${isoFromMs(p.start)}`}
                       className="hrs-plan"
+                      {...pressable}
                       style={{ ...at(p.start, p.end), top: p.lane * ROW }}
                       aria-label={tr("{title}, {from} to {to}", { title: p.title, from: fmtTime(p.start), to: fmtTime(p.end) })}
                     >
@@ -152,6 +169,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
                       key={g.start}
                       type="button"
                       className="hrs-gap"
+                      {...pressable}
                       style={at(g.start, g.end)}
                       onClick={() => plan(g)}
                       aria-label={tr("Everyone’s free {from} to {to}. Plan something", { from: fmtTime(g.start), to: fmtTime(g.end) })}
@@ -166,11 +184,11 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
               {nowX !== null && <span className="hrs-now" style={{ insetInlineStart: nowX }} aria-hidden><span className="hrs-now-label">{tr("Now")}</span></span>}
             </div>
           </div>
-        </div>
+        </div>}
         {(footer || h.allDay.length > 0) && (
           <VStack gap={3} className="hrs-foot">
             <Divider />
-            {h.allDay.length > 0 && <Text type="supporting" color="secondary">All day: {h.allDay.join(", ")}</Text>}
+            {h.allDay.length > 0 && <Text type="supporting" color="secondary">{tr("All day")}: {h.allDay.join(", ")}</Text>}
             {footer}
           </VStack>
         )}

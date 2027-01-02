@@ -1,11 +1,13 @@
 import { createElement, Fragment, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { followsReader } from "../domain/funnelCount";
 import { getPrefs } from "../prefs";
 
 /**
  * App languages (WCW-099, WCW-D83). English text is the key: a screen writes
  * `tr("Settings")` and gets the active language's version, or the English when a
  * string has no translation yet. Each language lives in its own file under
- * ./messages and is fetched only by people who use it, so English pays nothing.
+ * ./messages and is fetched only by people who use it, so English pays nothing, and
+ * by a website page only once it has loaded.
  *
  * Writing UI text:
  * - `tr("Synced at {time}", { time })` for text, with {placeholders}.
@@ -24,12 +26,12 @@ import { getPrefs } from "../prefs";
  */
 
 export const LANGUAGES = [
-  { id: "en", name: "English", tag: "en-GB", astryx: "en" },
-  { id: "cs", name: "Čeština", tag: "cs-CZ", astryx: "cs-CZ" },
-  { id: "pl", name: "Polski", tag: "pl-PL", astryx: "pl-PL" },
-  { id: "uk", name: "Українська", tag: "uk-UA", astryx: "uk-UA" },
+  { id: "en", name: "English", tag: "en-GB" },
+  { id: "cs", name: "Čeština", tag: "cs-CZ" },
+  { id: "pl", name: "Polski", tag: "pl-PL" },
+  { id: "uk", name: "Українська", tag: "uk-UA" },
   // Astryx ships no Bulgarian catalog yet: its own control labels stay English (WCW-099).
-  { id: "bg", name: "Български", tag: "bg-BG", astryx: "bg-BG" },
+  { id: "bg", name: "Български", tag: "bg-BG" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["id"];
 export type LangChoice = "auto" | Lang;
@@ -108,23 +110,45 @@ export function syncLang(): Promise<void> {
     const next = loaded.has(want) ? want : "en";
     if (next === active) { emit(); return; }
     active = next;
-    if (typeof document !== "undefined") document.documentElement.lang = next;
+    if (inReadersLanguage()) document.documentElement.lang = next;
     emit();
   });
 }
 
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-  // Start fetching straight away, while the app boots: the planner waits for it (useLangReady).
+/** The app, /t and /vote speak the reader's language; a website page keeps its own, whatever the phone's is. */
+const inReadersLanguage = () => typeof window !== "undefined" && !!window.location && followsReader(window.location.pathname);
+
+let started = false;
+/** Fetches the reader's language and follows their choice from then on. */
+function start() {
+  if (started || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  started = true;
   void syncLang();
   const again = () => { void syncLang(); emit(); };
   window.addEventListener("wcw-prefs-change", again);
   window.addEventListener("languagechange", again);
   window.addEventListener("storage", (e) => { if (e.key === "wcw-prefs" || e.key === null) again(); });
 }
+/**
+ * A website page shows nothing of the app's texts, so they no longer hold up its first view (WCW-252). They
+ * come once the page has loaded and the phone is idle: its main button leads to /t, which speaks the reader's
+ * language from its first word. A phone that saves data fetches them on the way there.
+ */
+function startLater() {
+  if (typeof window === "undefined" || typeof document === "undefined" || typeof window.addEventListener !== "function") return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const idle = () => { if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 4000 }); else window.setTimeout(start, 1500); };
+  if (document.readyState === "complete") idle(); else window.addEventListener("load", idle, { once: true });
+}
+// Straight away while the app boots: the planner waits for it (useLangReady).
+if (inReadersLanguage()) start(); else startLater();
 
-const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+const subscribe = (cb: () => void) => { start(); listeners.add(cb); return () => { listeners.delete(cb); }; };
 
 export const activeLang = (): Lang => active;
+
+/** Address prefix of the pages built per language (/cs/t); English has none. */
+export const langPath = (lang: Lang) => (lang === "en" ? "" : `/${lang}`);
 
 /**
  * BCP 47 tag for dates, times, numbers and money. The phone's own regional tag when
@@ -138,11 +162,20 @@ export function formatLocale(lang: Lang = active): string {
   return LANGUAGES.find((l) => l.id === lang)!.tag;
 }
 
-/** Astryx's own control text (Close, Optional, Clear…) for the active language. */
-export const astryxCatalog = (lang: Lang = active) => ({ locale: LANGUAGES.find((l) => l.id === lang)!.astryx, catalog: loaded.get(lang)?.astryx });
+/**
+ * Astryx's own control text (Close, Optional, Clear…) for the active language, and the way its date
+ * fields write a day: the same region as the rest of the app. Plain "en" wrote "Wed, Dec 23, 2026"
+ * in a form whose other dates read "Wed 23 Dec" (WCW-220).
+ */
+export const astryxCatalog = (lang: Lang = active) => ({ locale: formatLocale(lang), catalog: loaded.get(lang)?.astryx });
 
+/** Fills the holes. A date that ends in a full stop ("31. 12.", "2027 г.") doesn't get the sentence's as well. */
 const fill = (s: string, vars?: Vars) =>
-  vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+  vars ? s.replace(/\{(\w+)\}(\.(?!\.))?/g, (m, k: string, stop = "") => {
+    if (!(k in vars)) return m;
+    const v = String(vars[k]);
+    return v + (v.endsWith(".") ? "" : stop);
+  }) : s;
 
 const rulesCache = new Map<string, Intl.PluralRules>();
 const rules = (lang: Lang) => {
@@ -204,6 +237,9 @@ export { msg } from "./msg";
 export const list = (items: string[]): string =>
   typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(items) : items.join(", ");
 
+/** "prosinec" → "Prosinec": month and day names are small in Czech, Polish, Ukrainian and Bulgarian, the start of a heading or a sentence isn't. */
+export const capital = (text: string): string => text.charAt(0).toLocaleUpperCase(formatLocale()) + text.slice(1);
+
 /** Translator for components: English while hydrating, then the active language. */
 export function useI18n(): Translator {
   const lang = useSyncExternalStore(subscribe, activeLang, () => "en" as Lang);
@@ -213,4 +249,18 @@ export function useI18n(): Translator {
 /** False while the wanted language's file is still on its way (the app shows its skeleton). */
 export function useLangReady(): boolean {
   return useSyncExternalStore(subscribe, () => wantedLang() === active || failed.has(wantedLang()), () => true);
+}
+
+const onChoice = (cb: () => void) => {
+  const events = ["wcw-prefs-change", "languagechange", "storage"];
+  events.forEach((e) => window.addEventListener(e, cb));
+  return () => events.forEach((e) => window.removeEventListener(e, cb));
+};
+/**
+ * For the few words the root layout can show on every page, which come with the page in all languages: a page
+ * under /cs is Czech, everywhere else they speak the reader's language, also beside an English legal text.
+ */
+export function usePageLang(pathname: string): Lang {
+  const own = followsReader(pathname) ? undefined : LANG_IDS.find((l) => l === pathname.split("/")[1]);
+  return useSyncExternalStore(onChoice, () => own ?? wantedLang(), () => "en" as Lang);
 }

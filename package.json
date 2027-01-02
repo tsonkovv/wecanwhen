@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:release": "next build && node scripts/prune-css.mjs out && node scripts/stamp-release.mjs out && node scripts/check-release.mjs out",
+    "build:release": "next build && node scripts/agent-markdown.mjs out && node scripts/prune-css.mjs out && node scripts/stamp-release.mjs out && node scripts/mcp-card.mjs out && node scripts/check-release.mjs out",
     "check:release": "node scripts/check-release.mjs out",
     "check:migrations": "node scripts/check-migrations.mjs",
     "check:ids": "node scripts/check-ids.mjs",
@@ -27,9 +27,11 @@
   "dependencies": {
     "@astryxdesign/core": "0.7.24",
     "@astryxdesign/theme-neutral": "0.7.24",
+    "@stripe/stripe-js": "^10.5.1",
     "@stylexjs/stylex": "0.19.0",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
+    "posthog-js": "1.467.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

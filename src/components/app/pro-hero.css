@@ -1,0 +1,6 @@
+/* The Pro page's first screen (WCW-252). The price line keeps two lines' room while the count loads,
+   so the button under it never moves away from the thumb. */
+@layer app-overrides {
+  .pro-price-line { display: grid; gap: 6px; min-height: 42px; text-align: center; }
+  div.pro-price-line { justify-items: center; align-content: center; }
+}

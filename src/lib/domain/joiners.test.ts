@@ -22,6 +22,13 @@ describe("newJoiners", () => {
     expect(r.joined).toEqual([]);
     expect(Object.keys(r.next).sort()).toEqual(["a", "b"]);
   });
+  it("announces somebody whose name was typed first, once they take that place over (WCW-242)", () => {
+    const typed = newJoiners([sp("a", [["u1", "Sam", true], ["m2", "Noor"]])], null, ["u1"]);
+    expect(typed.next).toEqual({ a: ["u1"] });
+    const r = newJoiners([sp("a", [["u1", "Sam", true], ["m2", "Noor", true]])], typed.next, ["u1"]);
+    expect(r.joined.map((j) => j.names)).toEqual([["Noor"]]);
+    expect(newJoiners([sp("a", [["u1", "Sam", true], ["m2", "Noor", true]])], r.next, ["u1"]).joined).toEqual([]);
+  });
   it("forgets spaces that are gone", () => {
     expect(newJoiners([], { gone: ["x"] }, []).next).toEqual({});
   });

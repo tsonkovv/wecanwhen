@@ -7,12 +7,25 @@ name: CI
 #            release guard, typecheck, database-migration guard; uploads the
 #            built site as a private preview artifact.
 #  database: migrations + RLS/account SQL tests on a throwaway Postgres.
-#  e2e:      core user journey and PWA update/rollback in Chromium against that
-#            exact build, plus the smoke test; uploads screenshots.
+#  browser:  core user journey and PWA update/rollback in Chromium against that
+#            exact build, plus the smoke test; uploads screenshots. In parts side by
+#            side, so a pull request waits for the longest one (WCW-232).
+#  e2e:      green when every part of browser is.
+#
+# While the repository is private, GitHub's free plan pays for 2,000 minutes a month for all
+# private repositories together, the nightly database backup included, and one full run takes
+# about 51. So then (WCW-241, WCW-D148):
+#  - a pull request runs verify, and database only when it touches the database;
+#  - a push to main runs nothing: Release tests everything again before it publishes;
+#  - the browser tests run in Release, and here for a branch on request
+#    (Actions, CI, Run workflow);
+#  - screenshots are kept only from a failed run.
+# While the repository is public, everything runs every time, as before.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,12 +36,26 @@ concurrency:
 
 jobs:
   verify:
+    if: ${{ !github.event.repository.private || github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BASE_REF: ${{ github.event_name == 'push' && github.event.before || format('origin/{0}', github.base_ref || 'main') }}
+    outputs:
+      database: ${{ steps.changes.outputs.database }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Does this change touch the database?
+        id: changes
+        # Anything git can't compare counts as a yes.
+        run: |
+          if git diff --quiet "$BASE_REF...HEAD" -- supabase scripts/test-db.sh .github/workflows/ci.yml; then
+            echo "database=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "database=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -46,7 +73,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         working-directory: supabase/functions
-        run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts
+        run: deno check billing-checkout/index.ts billing-gift/index.ts billing-portal/index.ts stripe-webhook/index.ts email-send/index.ts
       - name: Build static release, stamp version, run release guard
         run: npm run build:release
         env:
@@ -54,8 +81,6 @@ jobs:
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
       - name: Database migrations are append-only, RLS-enabled and founder-approved if destructive
-        env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: node scripts/check-migrations.mjs "$BASE_REF"
       - name: No backlog or decision ID used twice (T-031)
         run: node scripts/check-ids.mjs
@@ -65,7 +90,7 @@ jobs:
           name: site-preview-${{ github.sha }}
           path: out/
           include-hidden-files: true
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
       - name: Preview instructions
         run: |
           {
@@ -74,13 +99,21 @@ jobs:
             echo '```'
             echo 'node scripts/serve-static.mjs out 3000   # then open http://localhost:3000'
             echo '```'
-            echo "Screenshots of the core journey are in the **e2e-screenshots** artifact."
+            echo "Screenshots of the core journey are in the **e2e-screenshots-…** artifacts, one per part."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  e2e:
+  browser:
+    name: browser, ${{ matrix.part }}
     needs: verify
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # One part takes 6 to 10 minutes; in a row they took 39 (2026-12-25). The three app parts share
+    # out the suites of scripts/e2e.mjs by how long each takes (scripts/lib/parts.mjs).
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false # one red part doesn't hide what the others would say
+      matrix:
+        part: [app 1/3, app 2/3, app 3/3, accounts, betas and Pro]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,6 +122,7 @@ jobs:
           cache: npm
       - run: npm ci
       - uses: actions/download-artifact@v4
+        if: startsWith(matrix.part, 'app')
         with:
           name: site-preview-${{ github.sha }}
           path: out/
@@ -99,33 +133,77 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: End-to-end (core flow, offline, PWA update and rollback)
+        if: startsWith(matrix.part, 'app')
         run: npm run e2e
         env:
+          E2E_PART: ${{ matrix.part }}
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
       - name: Smoke test and browser check against the build
+        if: matrix.part == 'app 1/3'
         run: |
           node scripts/serve-static.mjs out 3000 &
           sleep 1
           node scripts/smoke.mjs http://127.0.0.1:3000 --local --expect-version "0.0.0-ci.${{ github.run_number }}"
           node scripts/smoke-browser.cjs http://127.0.0.1:3000 "0.0.0-ci.${{ github.run_number }}"
       - name: Pillow for the photo-of-the-day e2e (makes and measures test JPEGs)
+        if: matrix.part == 'accounts'
         run: sudo apt-get install -y --no-install-recommends python3-pil
       - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro, photo of the day; Supabase and Stripe intercepted)
+        if: matrix.part == 'accounts'
         run: npm run build:release && npm run e2e:cloud
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
           NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_BILLING_ENABLED: "true"
+          NEXT_PUBLIC_PRO_EXPERIMENT: "true"
+          NEXT_PUBLIC_GIFTS: "true"
+      - name: End-to-end, PostHog EU on (WCW-193; preview build, dummy key, PostHog and Supabase intercepted)
+        if: matrix.part == 'accounts'
+        run: npm run build:release && node scripts/e2e-posthog.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
+          NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
+      - name: End-to-end, WeCanEat, costs-together, Drop it in, Low-battery day and Today together betas on (WCW-212, WCW-217, WCW-259, WCW-260, WCW-261; local-only build, English, Czech and Ukrainian phones)
+        if: matrix.part == 'betas and Pro'
+        run: npm run build:release && node scripts/e2e-meals.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_WECANEAT: beta
+          NEXT_PUBLIC_COSTS_TOGETHER: beta
+          NEXT_PUBLIC_DROP_IT_IN: beta
+          NEXT_PUBLIC_LOW_BATTERY: beta
+          NEXT_PUBLIC_TOGETHER_SCORE: beta
+          NEXT_PUBLIC_WEEK_PICTURE: beta
+      - name: End-to-end, what only shows with Pro (WCW-223; preview build with every Pro gate open - the Budget page, Arrange Today, the day timeline)
+        if: matrix.part == 'betas and Pro'
+        run: npm run build:release && node scripts/e2e-pro.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_PRO_PREVIEW: "1"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ failure() || (always() && !github.event.repository.private) }}
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ strategy.job-index }}
           path: ${{ runner.temp }}/screenshots
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
+
+  e2e:
+    needs: browser
+    if: ${{ !cancelled() && needs.browser.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part of the browser tests passed
+        run: test "${{ needs.browser.result }}" = success
 
   database:
     # Migrations + RLS/account SQL tests on a throwaway Postgres (fictional data).
+    needs: verify
+    if: ${{ !cancelled() && (!github.event.repository.private || github.event_name == 'workflow_dispatch' || needs.verify.outputs.database == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

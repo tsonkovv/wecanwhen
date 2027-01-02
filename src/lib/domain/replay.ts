@@ -5,9 +5,10 @@
  * snapshot (src/lib/replay.ts) and renders the steps.
  */
 
-/** What this device last knew of one list: id → [done 0/1, title]. */
-export type Seen = Record<string, [0 | 1, string]>;
-export type ReplayItem = { id: string; done: boolean; title: string };
+/** What this device last knew of one list: id → [done 0/1, title, 1 when it was off the list]. */
+export type Seen = Record<string, [0 | 1, string, 1?]>;
+/** `quiet`: known, but kept off the list for now (a long-term reminder that rests, WCW-224), so never news. */
+export type ReplayItem = { id: string; done: boolean; title: string; quiet?: boolean };
 export type ChangeKind = "added" | "done" | "undone" | "removed";
 export type Change = { id: string; kind: ChangeKind; title: string };
 
@@ -18,9 +19,10 @@ export const MAX_SEEN = 300;
 
 export function snapshot(items: ReadonlyArray<ReplayItem>): Seen {
   const out: Seen = {};
-  for (const x of items.slice(0, MAX_SEEN)) out[x.id] = [x.done ? 1 : 0, x.title];
+  for (const x of items.slice(0, MAX_SEEN)) out[x.id] = seenAs(x);
   return out;
 }
+export const seenAs = (x: ReplayItem): Seen[string] => (x.quiet ? [x.done ? 1 : 0, x.title, 1] : [x.done ? 1 : 0, x.title]);
 
 /**
  * Changes from `seen` to `items`, in a calm order: things done first (the news),
@@ -34,11 +36,12 @@ export function diffSeen(seen: Seen | undefined, items: ReadonlyArray<ReplayItem
   for (const x of items) {
     now.add(x.id);
     const was = seen[x.id];
+    if (x.quiet || was?.[2]) continue; // it rests, or its day came: nobody did anything
     if (!was) added.push({ id: x.id, kind: "added", title: x.title });
     else if (!was[0] && x.done) done.push({ id: x.id, kind: "done", title: x.title });
     else if (was[0] && !x.done) undone.push({ id: x.id, kind: "undone", title: x.title });
   }
-  for (const [id, [, title]] of Object.entries(seen)) if (!now.has(id)) removed.push({ id, kind: "removed", title });
+  for (const [id, [, title, quiet]] of Object.entries(seen)) if (!now.has(id) && !quiet) removed.push({ id, kind: "removed", title });
   return [...done, ...added, ...undone, ...removed];
 }
 

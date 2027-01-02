@@ -18,6 +18,7 @@ import { glyph } from "@/components/ui/glyph";
 import { startSteps, tipFits, triedCount, type TipDef } from "@/lib/domain/tips";
 import { GOOD_TO_KNOW, START_STEPS, TIPS } from "@/lib/tipContent";
 import { ME, useAppState } from "@/lib/store";
+import { hasSomebody } from "@/lib/people";
 import { onTipDone, setTipsOff, showTipsAgain, touchScreen, useTips } from "@/lib/tips";
 import { activeLang, useI18n } from "@/lib/i18n";
 import { moment } from "@/lib/moments";
@@ -42,7 +43,7 @@ export function TipsList() {
   const steps = app ? startSteps({
     marked: app.availability.filter((a) => a.memberId === ME).length,
     plans: app.events.length,
-    joined: app.spaces.some((sp) => sp.members.some((m) => m.id !== ME && m.account)),
+    joined: hasSomebody(app.spaces, true),
     listed: app.tasks.length + app.shopping.length,
   }) : [];
   const stepsDone = steps.filter((x) => x.done).length;
@@ -77,7 +78,7 @@ export function TipsList() {
 
   return (
     <VStack gap={6}>
-      <PageHeader eyebrow={tr("Settings")} title={tr("Tips")} />
+      <PageHeader back title={tr("Tips")} />
       <Text color="secondary" textWrap="pretty">{tr("Small things that make WeCanWhen quicker. Each one shows once, right where you need it. Try them here any time.")}</Text>
 
       {steps.length > 0 && stepsDone < steps.length && (
@@ -132,7 +133,7 @@ export function TipsList() {
                   href={t.on ?? "/app"}
                   startContent={art(t)}
                   label={<Text weight="semibold">{tr(t.title)}</Text>}
-                  description={<Text type="supporting" color="secondary" textWrap="pretty">{bodyOf(t)}</Text>}
+                  description={<Text type="supporting" color="secondary" textWrap="pretty">{t.place && `${tr(t.place)} · `}{bodyOf(t)}</Text>}
                   aria-description={state(t)}
                   endContent={<Icon icon="chevronRight" color="secondary" />}
                 />

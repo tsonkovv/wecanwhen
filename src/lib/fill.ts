@@ -2,6 +2,7 @@ import { addDays, atLocal, hhmmFromMs, intervalFrom, isoFromMs, parseISODate } f
 import type { BusyInterval } from "./domain/icsImport";
 import type { AvailabilityEntry } from "./store";
 import { shiftOn, type Rotation } from "./domain/rotation";
+import { NIGHT_MAX_MS, RECOVERY_MS } from "./domain/recovery";
 
 /**
  * Faster ways to fill in free/busy (WCW-041): repeat last week, copy a day to the
@@ -73,6 +74,16 @@ export function busyEntries(entries: AvailabilityEntry[], spaceId: string, membe
 }
 
 /**
+ * When a day we call free begins (WCW-252). After a stretch longer than any night shift, like 24 hours on duty,
+ * its morning is sleep: Find time only knows the sleep after a night shift, and mustn't guess it after a weekend
+ * away (NIGHT_MAX_MS), but here it is us who say "free", so we begin later.
+ */
+function dayBegins(busy: { start: number; end: number }[], day: string, from: string): number {
+  const start = atLocal(day, from);
+  return Math.max(start, ...busy.filter((b) => b.end - b.start > NIGHT_MAX_MS && isoFromMs(b.end) === day && b.end < atLocal(day, "12:00")).map((b) => b.end + RECOVERY_MS));
+}
+
+/**
  * After a calendar import: the rest of each day's waking hours (default 08:00–22:00)
  * counts as free, so the overlap shows at once. Only days with no "free" entry of
  * that person yet; busy times (old and new) are cut out.
@@ -82,7 +93,7 @@ export function freeAround(entries: Pick<AvailabilityEntry, "spaceId" | "memberI
   const out: NewEntry[] = [];
   for (const day of days) {
     if (mine.some((a) => a.status === "free" && isoFromMs(a.start) === day)) continue;
-    const { start, end } = intervalFrom(day, from, to);
+    const start = dayBegins(mine.filter((a) => a.status === "busy"), day, from), end = atLocal(day, to);
     const window: NewEntry = { spaceId, memberId, status: "free", start, end };
     out.push(...busyEntries(mine.filter((a) => a.status === "busy") as AvailabilityEntry[], spaceId, memberId, [window]).map((e) => ({ ...e, status: "free" as const })));
   }
@@ -90,20 +101,27 @@ export function freeAround(entries: Pick<AvailabilityEntry, "spaceId" | "memberI
 }
 
 /**
- * A shift rotation (./domain/rotation.ts) → busy entries for its working days and,
- * if `offFree`, free 08:00–22:00 on days off. Only days the person left empty.
+ * Fills `days` from a rota (./domain/rotation.ts), only days the person left empty. Working shifts are busy; `offFree` marks days off free
+ * 08:00–22:00; `afterFree` marks the evening after a day shift free until 22:00
+ * (review 2026-12-16: a rota left every work evening unknown, so Find time found nothing).
  */
-export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, memberId: string, rotation: Rotation, start: string, days: string[], offFree = true): NewEntry[] {
+export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, memberId: string, rotation: Rotation, start: string, days: string[], offFree = true, afterFree = offFree): NewEntry[] {
   const out: NewEntry[] = [];
   for (const day of days) {
     if (startingOn(entries, spaceId, memberId, day).length > 0) continue;
     const sh = shiftOn(rotation, start, day);
     if (sh.kind === "off") {
-      if (offFree) out.push({ spaceId, memberId, status: "free", ...intervalFrom(day, "08:00", "22:00") });
+      const before = addDays(day, -1), on = shiftOn(rotation, start, before);
+      if (offFree) out.push({ spaceId, memberId, status: "free", start: dayBegins(on.kind === "off" ? [] : [intervalFrom(before, on.from, on.to)], day, "08:00"), end: atLocal(day, "22:00") });
       continue;
     }
     const iv = intervalFrom(day, sh.from, sh.to);
     if (iv.end > iv.start) out.push({ spaceId, memberId, status: "busy", ...iv });
+    // A day shift that ends before 22:00 on the same day leaves the evening free.
+    if (afterFree && sh.kind === "day" && sh.from < sh.to && sh.to < "22:00") {
+      const eve = intervalFrom(day, sh.to, "22:00");
+      if (eve.end > eve.start) out.push({ spaceId, memberId, status: "free", ...eve });
+    }
   }
   return out;
 }

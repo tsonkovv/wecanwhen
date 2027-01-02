@@ -3,7 +3,8 @@
    transform / opacity / stroke-dashoffset only; ease-out, no bounce; the whole
    mark rises and fades at the end. Reduced motion never draws them (moments.ts). */
 @layer app {
-  .moment { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
+  /* In the top layer (onTop.ts); the resets undo a popover's own box. */
+  .moment { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; z-index: 100; }
   .moment svg {
     display: block; margin: -36px 0 0 -36px; overflow: visible;
     filter: drop-shadow(0 6px 14px rgb(0 0 0 / .14)) drop-shadow(0 1px 2px rgb(0 0 0 / .08));
@@ -54,6 +55,13 @@
   .moment-note .m-line:nth-of-type(2) { animation-delay: 340ms; }
   .moment-note .m-line:nth-of-type(3) { animation-delay: 460ms; }
 
+  /* Reminder: a string is pulled across, a label is hung on it and swings still. */
+  .moment-reminder { color: var(--color-icon-purple); }
+  .moment-reminder .m-line { stroke-width: 2.5; }
+  .moment-reminder .m-tag { transform-origin: 50% 0; animation: m-hang 620ms cubic-bezier(.23, 1, .32, 1) 160ms both; }
+  .moment-reminder :is(.m-thread, .m-word) { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+  .moment-reminder .m-label { fill: var(--color-background-card, #fff); stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+
   /* Shifts: a stamp presses down and leaves its ink. */
   .moment-shift { color: var(--color-icon-purple); }
   .moment-shift .m-ring { fill: none; stroke: currentColor; stroke-width: 3; transform-origin: 50% 50%; animation: m-press 220ms cubic-bezier(.55, 0, 1, .45) both; }
@@ -62,9 +70,11 @@
   /* Done: an encouraging seal. It fills with a small give (a payoff), the tick draws in
      white, and short rays go out once. */
   .moment-done { color: var(--color-icon-green); }
-  .moment-done .m-seal { fill: currentColor; transform-origin: 50% 50%; animation: m-seal 320ms cubic-bezier(.34, 1.45, .64, 1) both; }
-  .moment-done .m-tick { stroke: var(--color-background-card, #fff); stroke-width: 3.5; animation-duration: 220ms; animation-delay: 200ms; }
-  .moment-done .m-ray { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: m-ray 420ms cubic-bezier(.23, 1, .32, 1) 260ms; }
+  /* Its row waits under it for a beat (BEAT_MS, src/lib/ticking.ts), then leaves: the seal goes first. */
+  .moment.moment-done svg { animation: m-in 160ms cubic-bezier(.23, 1, .32, 1) both, m-out 180ms cubic-bezier(.4, 0, 1, 1) 440ms forwards; }
+  .moment-done .m-seal { fill: currentColor; transform-origin: 50% 50%; animation: m-seal 280ms cubic-bezier(.34, 1.45, .64, 1) both; }
+  .moment-done .m-tick { stroke: var(--color-background-card, #fff); stroke-width: 3.5; animation-duration: 200ms; animation-delay: 140ms; }
+  .moment-done .m-ray { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: m-ray 360ms cubic-bezier(.23, 1, .32, 1) 200ms; }
 
   /* Photo: a print drops in at an angle and develops. */
   .moment-photo { color: var(--color-icon-purple); }
@@ -92,6 +102,7 @@ html[data-motion="reduced"] .moment { display: none; }
 @keyframes m-part-r { to { transform: translateX(5px); } }
 @keyframes m-lift { from { opacity: 0; transform: translateY(6px); } }
 @keyframes m-settle { to { transform: rotate(-3deg); } }
+@keyframes m-hang { from { opacity: 0; transform: translateY(-6px) rotate(14deg); } 35% { opacity: 1; transform: rotate(-9deg); } 68% { transform: rotate(4deg); } to { transform: none; } }
 @keyframes m-press { from { opacity: 0; transform: scale(1.35); } }
 @keyframes m-ink { from { opacity: 0; transform: scale(.6); } to { opacity: .3; transform: none; } }
 @keyframes m-print { from { opacity: 0; transform: translateY(-10px) rotate(-9deg); } to { transform: rotate(-3deg); } }
@@ -99,10 +110,18 @@ html[data-motion="reduced"] .moment { display: none; }
 @keyframes m-ray { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, -5px); } }
 @keyframes m-develop { to { opacity: 1; } }
 
-/* Done button (T-060 item B, src/components/ui/DoneButton.tsx): the label cross-fades
-   to its past tense and the check draws in; nothing moves the button itself. */
-.done-wrap { display: contents; }
-.done-wrap > .astryx-button { min-inline-size: var(--done-w, auto); }
-.done-morph { display: inline-flex; align-items: center; gap: 6px; animation: done-in 160ms ease-out both; }
-@keyframes done-in { from { opacity: 0; } }
-.done-morph path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 300ms cubic-bezier(.23, 1, .32, 1) 80ms forwards; }
+/* A thing's name on its way into the basket (useIntoBasket.ts, WCW-255): it lifts off its row as a
+   slip of paper and lies down flat again, so the letters start and end exactly where they are read.
+   It is paper from its first moment, also while it waits its turn (--wait): the list under it has changed. */
+@layer app {
+  .slip {
+    position: fixed; inset: 0 auto auto 0; box-sizing: border-box; margin: 0; padding: 6px 13px; border: 0; border-radius: 12px; background: var(--color-background-card, #fff); box-shadow: var(--shadow-med);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 100;
+    animation: slip-lift 96ms linear, slip-down 134ms linear calc(346ms + var(--wait, 0ms)) forwards;
+  }
+}
+@keyframes slip-lift { from { box-shadow: none; } }
+@keyframes slip-down { to { background: transparent; box-shadow: none; } }
+
+/* A closed photo on its way back into its print (src/lib/genie.ts, WCW-255). */
+.genie { position: fixed; inset: 0 auto auto 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; z-index: 100; }

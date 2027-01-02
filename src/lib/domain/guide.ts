@@ -17,18 +17,39 @@ export interface GuideStep {
   install?: boolean;
   /** The notifications card (WCW-059): its main button asks the browser for permission. */
   notify?: boolean;
+  /** The part of the app it is about (Settings → Features you use): left out for whoever switched that off. */
+  feature?: string;
+  /** About something that is only there once somebody else has joined one of your spaces: left out until then. */
+  company?: boolean;
 }
 
 /** Where the person is, for the install steps. "ios-inapp" is a browser inside another app (Instagram, Gmail…). */
 export type InstallPlatform = "ios" | "ios-inapp" | "android" | "desktop";
 
 /**
- * The tour ends with the install card, unless the app is already installed, or
- * on a computer whose browser can't install it (nothing useful to show there).
+ * The install card, unless the app is already installed, or on a computer whose
+ * browser can't install it (nothing useful to show there). On a phone it comes
+ * first, straight after sign-up (WCW-131): the person then signs in once in the
+ * Home Screen app and takes the tour there. On a computer it stays last.
  */
 export function withInstallStep(steps: GuideStep[], install: GuideStep, { standalone, platform, canPrompt }: { standalone: boolean; platform: InstallPlatform; canPrompt: boolean }): GuideStep[] {
   if (standalone || (platform === "desktop" && !canPrompt)) return steps;
-  return [...steps, install];
+  return platform === "desktop" ? [...steps, install] : [install, ...steps];
+}
+
+/**
+ * The first-run tour, at most 3 cards (funnel brief 2026-12-19): on a phone the
+ * install card, Today and Add; on a computer Today, Add and Calendar (or the
+ * install card last, where the browser can install). Shown only
+ * after the first plan, so the install ask never comes before any value.
+ */
+export const TOUR_MAX = 3;
+const TOUR_PICK = ["nav-today", "add", "nav-calendar"];
+export function shortTour(steps: GuideStep[]): GuideStep[] {
+  const install = steps.filter((s) => s.install);
+  const rest = steps.filter((s) => s.target && TOUR_PICK.includes(s.target)).sort((a, b) => TOUR_PICK.indexOf(a.target!) - TOUR_PICK.indexOf(b.target!));
+  const keep = rest.slice(0, TOUR_MAX - install.length);
+  return steps[0]?.install ? [...install, ...keep] : [...keep, ...install];
 }
 
 /** The highlights of one release, shown once after the update lands on a device. */
@@ -61,10 +82,14 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Release notes newer than `seen`, newest first. */
-export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null): ReleaseNote[] {
+/** Is this part of the app (Settings → Features you use) switched on here? "company": has somebody else joined? */
+type Uses = (feature: string) => boolean;
+const isFor = (uses: Uses) => (h: GuideStep) => (!h.feature || uses(h.feature)) && (!h.company || uses("company"));
+
+/** Release notes newer than `seen`, newest first. A release that is only about parts switched off here has nothing to show. */
+export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null, uses: Uses = () => true): ReleaseNote[] {
   return notes
-    .filter((n) => n.highlights.length && (seen === null || compareVersions(n.version, seen) > 0))
+    .filter((n) => n.highlights.some(isFor(uses)) && (seen === null || compareVersions(n.version, seen) > 0))
     .sort((a, b) => compareVersions(b.version, a.version));
 }
 
@@ -90,16 +115,17 @@ export function parseGuideState(raw: string | null): GuideState | null {
  *    (one of which points at the tour), never a backlog of every release.
  *  - Everyone else gets the highlights of releases they haven't seen yet.
  */
-export function planGuide({ state, freshUser, notes }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[] }): GuidePlan {
+export function planGuide({ state, freshUser, notes, uses }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[]; uses?: Uses }): GuidePlan {
   if (freshUser && !state?.tourDone) return { kind: "tour" };
   // A tour that opened but was never finished or skipped (the app was closed mid-way):
   // offer the tour again, never a "What's new" list of releases older than this user.
   if (state && !state.tourDone) return { kind: "tour" };
   if (!state) {
-    const newest = unseenNotes(notes, null)[0];
-    return newest ? { kind: "whatsNew", notes: [newest] } : null;
+    // Nobody here before guides existed any more (they shipped 2026-12-14): a device with
+    // no record is a new person, who gets the short tour, never a "What's new" list.
+    return freshUser || notes.length ? { kind: "tour" } : null;
   }
-  const unseen = unseenNotes(notes, state.seen);
+  const unseen = unseenNotes(notes, state.seen, uses);
   return unseen.length ? { kind: "whatsNew", notes: unseen } : null;
 }
 
@@ -116,6 +142,6 @@ export function afterGuide(state: GuideState | null, kind: "tour" | "whatsNew", 
 }
 
 /** Highlights to walk through, newest release first, capped so a long absence stays a short tour. */
-export function whatsNewSteps(notes: readonly ReleaseNote[], max = 5): GuideStep[] {
-  return notes.flatMap((n) => n.highlights).slice(0, max);
+export function whatsNewSteps(notes: readonly ReleaseNote[], { max = 5, uses = () => true }: { max?: number; uses?: Uses } = {}): GuideStep[] {
+  return notes.flatMap((n) => n.highlights).filter(isFor(uses)).slice(0, max);
 }

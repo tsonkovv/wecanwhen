@@ -7,11 +7,16 @@
  * Pure: no framework, no clock of its own (pass `today`), English words only.
  */
 
+import { DROP_IT_IN } from "./dropFlag";
+import type { Currency } from "./money";
+
 export type QuickSpan = { kind: "day" | "time" | "allDay"; start: number; end: number };
 export type QuickPlan = {
   /** The line with the day and time words taken out. */
   title: string;
   date?: string;
+  /** Only a time was typed: `date` is the next day that has it, a guess that gives way to a day you are on. */
+  dateGuessed?: boolean;
   from?: string;
   to?: string;
   allDay?: boolean;
@@ -29,7 +34,12 @@ const WEEKDAYS: [RegExp, number][] = [
   [/^fri(day)?$/, 5],
   [/^sat(urday)?$/, 6],
 ];
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/** "mar", "sept", "january": the month's short or whole name. "Mark 2" and "margarine 2" are no dates. */
+const monthOf = (word: string) => MONTHS.findIndex((m) => word === m || word === m.slice(0, 3) || (word === "sept" && m === "september"));
+
+/** After a day and never after the sun: "roast sun from 2", "bins sat morning". */
+const AFTER_DAY = new Set(["from", "at", "around", "about", "before", "after", "till", "until", "morning", "afternoon", "evening", "night", "lunchtime", "noon", "or", "and", "please", "pls"]);
 
 /** Usual slot for a plan by its name, when no time is typed. First match wins. */
 const SLOTS: [RegExp, string, string][] = [
@@ -84,7 +94,7 @@ function clock(h: number, min: number, ap?: string): number | undefined {
 
 const TIME = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?`;
 const RANGE = new RegExp(String.raw`\b(?:from\s+)?${TIME}\s*(?:-|–|—|to|till|until)\s*${TIME}(?![\w])`, "gi");
-const SINGLE = new RegExp(String.raw`(?:\b(at|@)\s*|\b)(\d{1,2})(?:([:.])(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?(?![\w:.]|\.\d)`, "gi");
+const SINGLE = new RegExp(String.raw`(?:(\bat|@)\s*|\b)(\d{1,2})(?:([:.])(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|h)?(?![\w:.]|\.\d)`, "gi");
 const normAp = (s?: string) => (s ? s.toLowerCase().replace(/\./g, "") : undefined);
 
 /** Bare "at 7": an evening plan, unless it is clearly a morning; "at 9" is evening only for evening plans. */
@@ -170,12 +180,12 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
     const lead = prev && ["on", "this", "next"].includes(prevWord!) && !taken(prev.index!, s) ? prev.index! : s;
     if (word === "today") { date = today; take("day", lead, e); }
     else if (word === "tonight") { date = today; tonight = true; take("day", lead, e); }
-    else if (["tomorrow", "tmrw", "tmr", "tomorow"].includes(word)) { date = plusDays(today, 1); take("day", lead, e); }
+    else if (["tomorrow", "tmrw", "tmr", "tomorow", "tomoz", "tomos"].includes(word)) { date = plusDays(today, 1); take("day", lead, e); }
     else if (word === "weekend") { date = weekdayOf(today) === 0 ? today : nextWeekday(today, 6); take("day", lead, e); }
     else {
       const wd = WEEKDAYS.find(([re]) => re.test(word))?.[1];
       // "sun", "sat", "wed" are words too: only a day when it reads like one.
-      const plainWord = ["sun", "sat", "wed"].includes(word) && w[0] === word && lead === s && i < words.length - 1 && !/^\d/.test(words[i + 1][0]) && !taken(words[i + 1].index!, words[i + 1].index! + 1);
+      const plainWord = ["sun", "sat", "wed"].includes(word) && w[0] === word && lead === s && i < words.length - 1 && !/^\d/.test(words[i + 1][0]) && !AFTER_DAY.has(words[i + 1][0].toLowerCase()) && !taken(words[i + 1].index!, words[i + 1].index! + 1);
       if (wd !== undefined && !plainWord) {
         // "Sat" never means a past day; "next Sat" skips today.
         let d = nextWeekday(today, wd);
@@ -185,7 +195,7 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
         continue;
       }
       // "24 dec", "dec 24", "24th dec"
-      const mon = MONTHS.findIndex((x) => word.startsWith(x) && word.length <= 9);
+      const mon = monthOf(word);
       if (mon >= 0) {
         const next = words[i + 1];
         const before = prev && /^\d{1,2}(st|nd|rd|th)?$/i.test(prev[0]) && !taken(prev.index!, s) ? prev : undefined;
@@ -220,7 +230,8 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
   }
 
   // A time with no day: today if it is still ahead, otherwise tomorrow.
-  if (!date && fromMin !== undefined && !allDay) date = hhmm(fromMin) > now ? today : plusDays(today, 1);
+  const dateGuessed = !date && fromMin !== undefined && !allDay;
+  if (dateGuessed) date = hhmm(fromMin!) > now ? today : plusDays(today, 1);
 
   let timeGuessed = false;
   if (fromMin === undefined && !allDay) {
@@ -240,11 +251,19 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
   return {
     title,
     ...(date ? { date } : {}),
+    ...(dateGuessed ? { dateGuessed } : {}),
     ...(allDay ? { allDay: true } : fromMin !== undefined ? { from: hhmm(fromMin), to: hhmm(toMin!) } : {}),
     ...(timeGuessed ? { timeGuessed } : {}),
     spans,
   };
 }
+
+/**
+ * The day a line is for: the one typed in it, otherwise the day you are on (`inView`), otherwise the guess for
+ * its time (WCW-247). On today the guess may still say tomorrow: "Call 9am" at noon.
+ */
+export const dayOf = (q: { date?: string; dateGuessed?: boolean }, inView: string | undefined, today: string): string | undefined =>
+  q.dateGuessed && inView && inView !== today ? inView : q.date ?? inView;
 
 /** The line without these spans, spaces collapsed. */
 export function removeSpans(line: string, spans: { start: number; end: number }[]): string {
@@ -290,7 +309,7 @@ export function stillAhead(slot: { from: string; to: string }, isToday: boolean,
 
 export type RepeatPick = "day" | "week" | "2week" | "month";
 export type QuickTaskSpan = { kind: QuickSpan["kind"] | "repeat" | "who"; start: number; end: number };
-export type QuickTask = { title: string; due?: string; time?: string; repeat?: RepeatPick; who?: string; spans: QuickTaskSpan[] };
+export type QuickTask = { title: string; due?: string; /** Like `dateGuessed`: only a time was typed. */ dueGuessed?: boolean; time?: string; repeat?: RepeatPick; who?: string; spans: QuickTaskSpan[] };
 
 const REPEAT_WORDS: [RegExp, RepeatPick][] = [
   [/\b(every\s+day|each\s+day|daily)\b/i, "day"],
@@ -349,18 +368,20 @@ export function parseQuickTask(line: string, today: string, now: string, people:
   for (const s of q.spans) if (s.kind === "day" || (withTime && s.kind === "time")) spans.push(s);
   if (q.date && q.spans.some((s) => s.kind === "day")) due = q.date;
   const time = withTime && q.from && !q.timeGuessed && q.spans.some((s) => s.kind === "time") ? q.from : undefined;
-  if (time && !due) due = q.date;
+  const dueGuessed = !!time && !due;
+  if (dueGuessed) due = q.date;
   spans.sort((a, b) => a.start - b.start);
   const title = tidy(removeSpans(line, spans).replace(/\s+(for)$/i, ""));
-  return { title, ...(due ? { due } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
+  return { title, ...(due ? { due } : {}), ...(dueGuessed ? { dueGuessed } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
 }
 
-const CUR: Record<string, "EUR" | "CZK" | "GBP" | "USD"> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK" };
-const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc)`;
+const CUR: Record<string, Currency> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK", "zł": "PLN", zl: "PLN", pln: "PLN" };
+// Złoty only where one can be picked and kept (WCW-259): without the flag, the database may not know it yet.
+const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc${DROP_IT_IN ? "|zł|zl|pln" : ""})`;
 const AMOUNT_AT_END = new RegExp(String.raw`(?:^|\s)${CUR_RE}?\s?(\d[\d\s.,']*\d|\d)(?:,-)?\s?${CUR_RE}?\s*$`, "iu");
 const AMOUNT_AT_START = new RegExp(String.raw`^\s*${CUR_RE}?\s?(\d[\d.,']*\d|\d)(?:,-)?\s?${CUR_RE}?(?=\s)`, "iu");
 
-export type QuickExpense = { title: string; amount?: string; currency?: "EUR" | "CZK" | "GBP" | "USD"; span?: { start: number; end: number } };
+export type QuickExpense = { title: string; amount?: string; currency?: Currency; span?: { start: number; end: number } };
 
 /**
  * A cost typed as one line: "Pizza 24,50", "Taxi €18", "120 Kč parking", "Tickets 1 234,50 CZK".

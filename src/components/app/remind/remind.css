@@ -1,0 +1,64 @@
+/* Long-term reminders (WCW-224): the year ahead as a string with labels on it. A label hangs
+   from its month by a thread as long as the string sags there (--sag, 0 to 1). */
+@layer app {
+  .year-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .year-half {
+    --deep: 13px; --name: 24px; --line: color-mix(in oklch, var(--color-text-secondary) 46%, transparent);
+    position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .year-string { position: absolute; inset-inline: 0; inset-block-start: var(--name); inline-size: 100%; block-size: var(--deep); overflow: visible; pointer-events: none; }
+  .year-string path { fill: none; stroke: var(--line); stroke-width: 1.5px; }
+  /* The two pins it hangs on. */
+  .year-half::before, .year-half::after {
+    content: ""; position: absolute; inset-block-start: calc(var(--name) - 3px); inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--color-text-secondary); opacity: .7;
+  }
+  .year-half::before { inset-inline-start: -3px; }
+  .year-half::after { inset-inline-end: -3px; }
+
+  .year-month {
+    appearance: none; border: 0; background: none; font: inherit; color: inherit; padding: 0 0 6px; min-inline-size: 0; min-block-size: 76px;
+    display: grid; justify-items: center; align-content: start; border-radius: 12px; -webkit-tap-highlight-color: transparent;
+  }
+  button.year-month { cursor: pointer; }
+  button.year-month:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .year-name { block-size: var(--name); line-height: 1; white-space: nowrap; }
+  .year-hang { display: grid; justify-items: center; padding-block-start: calc(var(--sag) * var(--deep)); }
+  .year-tag {
+    position: relative; display: grid; place-items: center; inline-size: 30px; block-size: 32px; margin-block-start: 9px; padding-block-start: 4px;
+    border-radius: 5px 5px 9px 9px; box-shadow: var(--shadow-bevel), var(--shadow-low); transform-origin: 50% -9px;
+  }
+  /* The thread, and the hole it goes through. */
+  .year-tag::before { content: ""; position: absolute; inset-block-start: -9px; inset-inline-start: calc(50% - .75px); inline-size: 1.5px; block-size: 12px; background: var(--line); }
+  .year-tag::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: calc(50% - 2px); inline-size: 4px; block-size: 4px; border-radius: 50%; background: currentColor; opacity: .55; }
+  .year-tag[data-again] { background: var(--color-background-card); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, currentColor 45%, transparent); }
+  .year-tag[data-up] { box-shadow: var(--shadow-bevel), 0 0 0 2px var(--color-background-card), 0 0 0 3.5px var(--color-accent); }
+  .year-more { margin-block-start: 6px; }
+
+  @media (min-width: 720px) {
+    /* One long string over a third pin. */
+    .year-line { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+    .year-half + .year-half::before { display: none; }
+    .year-tag { inline-size: 34px; block-size: 36px; }
+  }
+
+  /* Topics to pick from, four to a row on a phone; the ideas of the chosen one are under them. */
+  .idea-topics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; }
+  @media (min-width: 720px) { .idea-topics { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  .idea-topic {
+    appearance: none; border: 0; background: none; font: inherit; color: var(--color-text-secondary); cursor: pointer; min-inline-size: 0;
+    display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 0 7px; border-radius: 14px; -webkit-tap-highlight-color: transparent;
+  }
+  .idea-topic-name { font-size: 13px; line-height: 1.2; font-weight: 500; max-inline-size: 100%; overflow-wrap: anywhere; text-align: center; }
+  .idea-topic[aria-pressed="true"] { background: var(--color-background-popover); box-shadow: inset 0 0 0 1.5px var(--color-accent), var(--shadow-low); color: var(--color-text-primary); }
+  .idea-topic:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .idea-topic-own { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--color-text-secondary) 40%, transparent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button.year-month, .idea-topic { transition: var(--press-back); }
+    .year-tag { animation: year-hang 720ms var(--ease-out) both; }
+    .year-month:nth-of-type(2n) .year-tag { animation-delay: 60ms; }
+    .year-month:nth-of-type(3n) .year-tag { animation-delay: 110ms; }
+  }
+  html[data-motion="reduced"] .year-tag { animation: none; }
+  @keyframes year-hang { from { opacity: 0; transform: rotate(13deg); } 40% { opacity: 1; transform: rotate(-7deg); } 72% { transform: rotate(3deg); } to { transform: none; } }
+}

@@ -15,10 +15,11 @@
   .guide-card {
     position: fixed; top: 50%; left: 50%; translate: -50% -50%;
     width: min(360px, calc(100vw - 24px));
-    display: flex; flex-direction: column; gap: 10px;
-    padding: 18px 18px 14px;
     border-radius: var(--radius-container, 20px);
-    background: var(--color-background-surface);
+    /* Paper look: the surface token is 55% see-through, so the card takes the thick glass fill and
+       blurs what is behind it; without this the page's own text read through the card's title. */
+    background: var(--glass-fill-thick, var(--color-background-surface));
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
     color: var(--color-text-primary);
     box-shadow: 0 24px 48px -20px rgba(20, 11, 34, .45), 0 2px 6px rgba(20, 11, 34, .12);
     outline: none;
@@ -26,16 +27,39 @@
   }
   .guide-card[data-anchored] { translate: none; }
   .guide-card[data-ready] { visibility: visible; }
+  /* On a low screen the words scroll in here, not the card itself: that would cut the arrow on its edge. */
+  .guide-body {
+    display: flex; flex-direction: column; gap: 10px;
+    max-height: calc(100dvh - 24px); overflow-y: auto;
+    padding: 18px 18px 14px; border-radius: inherit;
+  }
   .guide-card:focus-visible { box-shadow: 0 0 0 2px var(--color-accent), 0 24px 48px -20px rgba(20, 11, 34, .45); }
   .guide-caret {
     position: absolute; width: 14px; height: 14px; margin-left: -7px;
     background: inherit; rotate: 45deg; border-radius: 3px;
   }
-  .guide-caret.is-up { top: -6px; }
-  .guide-caret.is-down { bottom: -6px; }
+  /* Only the half outside the card: its glass is see-through, so the other half would show on it. */
+  .guide-caret.is-up { top: -7px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .guide-caret.is-down { bottom: -7px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
   .guide-how { list-style: decimal; margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
   .guide-how li { display: list-item; }
   .guide-how li::marker { color: var(--color-accent); font-weight: 600; }
+  /* Drawn Home Screen steps for iPhone (WCW-131, InstallCoach).
+     The card sits near the top so the pointer below it can show where Safari's buttons are. */
+  .guide-card:has(.idm):not([data-anchored]) { top: max(12px, env(safe-area-inset-top)); translate: -50% 0; }
+  .ic-pointer {
+    position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); translate: -50% 0;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    color: var(--color-accent); pointer-events: none; z-index: 1;
+  }
+  .ic-pointer-label {
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    padding: 6px 12px; border-radius: 99px;
+    color: var(--color-on-accent); background: var(--color-accent);
+    box-shadow: 0 8px 20px -8px rgba(20, 11, 34, .5);
+  }
+  .ic-pointer svg { filter: drop-shadow(0 1px 2px rgba(20, 11, 34, .35)); }
+  @media (max-height: 640px) { .ic-pointer { display: none; } }
   .guide-dots { display: inline-flex; gap: 5px; align-items: center; }
   .guide-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--color-background-muted); }
   .guide-dots i[data-done] { background: color-mix(in oklch, var(--color-accent) 45%, transparent); }
@@ -52,7 +76,10 @@
     /* Each card arrives like the next card in a deck. */
     .guide-card[data-ready] { animation: guide-in var(--dur-move) var(--ease-out) both; }
     .guide-dots i { transition: width var(--dur-move) var(--ease-out), background-color var(--dur-quick) var(--ease-out); }
+    .ic-pointer svg { animation: ic-nudge 1.6s var(--ease-out) infinite; }
   }
 }
+@media (prefers-reduced-transparency: reduce) { .guide-card { -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @keyframes guide-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes guide-ring { 0% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.12); } }
+@keyframes ic-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }

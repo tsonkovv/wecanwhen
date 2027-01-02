@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { experimentState, isTrialSpace, resetProTrial, setExperimentState } from "./proTrial";
+import { canBuyPro, experimentState, isTrialSpace, resetProTrial, setExperimentState } from "./proTrial";
 
 const DAY = 86_400_000;
 const base = { enabled: true, variant: "trial" as const, trial_days: 7, paid_pro: false, can_start_trial: false };
 
 describe("proTrial store", () => {
   afterEach(resetProTrial);
+  it("Pro is offered to whoever can switch it on: the owner, or an admin with the free trial open (WCW-252)", () => {
+    expect(canBuyPro({ id: "a", owner: "me" })).toBe(true);
+    expect(canBuyPro({ id: "a", owner: "tomas" })).toBe(false);
+    setExperimentState({ ...base, space_id: "a", trial: null });
+    expect(canBuyPro({ id: "a", owner: "tomas" })).toBe(false);
+    setExperimentState({ ...base, space_id: "a", trial: null, can_start_trial: true });
+    expect(canBuyPro({ id: "a", owner: "tomas" })).toBe(true);
+  });
   it("is empty by default", () => expect(isTrialSpace("a")).toBe(false));
   it("reports a running trial and not an ended one", () => {
     const now = Date.now();

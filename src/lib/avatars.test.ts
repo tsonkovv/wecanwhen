@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { AVATARS, AVATAR_IDS, avatarSrc, avatarSvg, cleanAvatar, mirror } from "./avatars";
+import { readFileSync } from "node:fs";
+import { AVATARS, AVATAR_IDS, PRO_AVATAR_IDS, avatarSrc, avatarSvg, cleanAvatar, isProAvatar, mirror } from "./avatars";
 
 describe("drawn profile pictures (WCW-107)", () => {
-  it("has ten characters, one per stored key, in picker order", () => {
+  it("has one drawing per stored key, in picker order: sixteen for everyone, ten for Pro", () => {
     expect(AVATARS.map((a) => a.id)).toEqual([...AVATAR_IDS]);
-    expect(new Set(AVATARS.map((a) => a.backdrop)).size).toBe(10);
+    expect(new Set(AVATARS.map((a) => a.id)).size).toBe(26);
+    expect(AVATARS.filter((a) => isProAvatar(a.id)).map((a) => a.id)).toEqual([...PRO_AVATAR_IDS]);
+    expect(isProAvatar("fox")).toBe(false);
+    expect(isProAvatar(undefined)).toBe(false);
   });
 
   it("keys fit the database check (lower-case letters, 1-16)", () => {
     for (const id of AVATAR_IDS) expect(id).toMatch(/^[a-z]{1,16}$/);
+  });
+
+  it("the database locks the same pictures", () => {
+    const sql = readFileSync("supabase/migrations/20261223110000_pro_avatars.sql", "utf8");
+    const list = /select array\[([^\]]+)\]/.exec(sql)![1].match(/[a-z]+/g);
+    expect(list).toEqual([...PRO_AVATAR_IDS]);
+  });
+
+  it("gold foil and the gold edge are on the Pro prints only", () => {
+    for (const id of AVATAR_IDS) expect(avatarSvg(id).includes('id="au"')).toBe(isProAvatar(id));
   });
 
   it("keeps only keys it knows", () => {

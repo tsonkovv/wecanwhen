@@ -5,13 +5,18 @@ import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
+import { pressable } from "@/lib/press";
+import { fmtDateLong, fmtTimeRange, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
+import { TimelineTracks } from "@/components/app/TimelineTracks";
+import { SlidingPill } from "@/components/ui/SlidingPill";
 import { FitSegmented } from "@/components/ui/FitSegmented";
 import { useEntitledSpaces } from "@/lib/pro";
-import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
-import type { Space, State } from "@/lib/store";
+import { dayTimeline, gapsTogether, timelineUnlocked, whyFree, type Gap } from "@/lib/timeline";
+import { slotIn } from "@/lib/plan";
+import { ME, type Space, type State } from "@/lib/store";
 import { formatLocale, tr, trNode, useI18n } from "@/lib/i18n";
 import { msg } from "@/lib/i18n/msg";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** What people meet for, with how long it takes. The length decides which gaps fit. */
 const ACTIVITIES = [
@@ -21,14 +26,11 @@ const ACTIVITIES = [
   { title: msg("Trip"), minutes: 360 },
 ];
 
-/** Shorter stretches keep only their colour: a name squeezed into an hour can't be read. */
-const LABEL_MIN_MS = 3 * 3_600_000;
-
 /**
  * Day timeline (WCW-062): everyone's day on one track, 06:00 to 06:00, with the
  * stretches where all are free marked on top. Pick what you'd do, tap a gap, plan it.
  */
-export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: Space; days: string[]; who: (id: string) => string; onPlan: (title: string, start: number, end: number) => void }) {
+export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: Space; days: string[]; who: (id: string) => string; onPlan: (title: string, start: number, end: number, within: { start: number; end: number }) => void }) {
   useI18n();
   const pro = useEntitledSpaces();
   const [day, setDay] = useState(days[0]);
@@ -38,23 +40,27 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
   if (!timelineUnlocked(space.id, (id) => pro.has(id))) return <Locked space={space} />;
 
   const tl = dayTimeline(s, space, shownDay);
-  const span = tl.end - tl.start;
-  const pos = (t: number) => `${(((Math.min(Math.max(t, tl.start), tl.end) - tl.start) / span) * 100).toFixed(3)}%`;
-  const width = (a: number, b: number) => `${(((Math.min(b, tl.end) - Math.max(a, tl.start)) / span) * 100).toFixed(3)}%`;
   const gaps = gapsTogether(s, space, shownDay, act.minutes * 60_000);
-  // Hour marks every 6 hours from the track start; placed by instant, so DST days stay honest.
-  const ticks = [0, 6, 12, 18].map((h) => tl.start + h * 3_600_000);
   const what = tr(act.title);
   const h = Math.floor(act.minutes / 60);
   const needs = act.minutes % 60 ? tr("{h}½ hours", { h }) : act.minutes === 60 ? tr("an hour") : tr("{h} hours", { h });
   const none = act.minutes >= 120 ? tr("{h} hours", { h }) : act.minutes === 90 ? tr("hour and a half") : tr("hour");
-  const plan = (g: Gap) => onPlan(what, g.start, Math.min(g.end, g.start + act.minutes * 60_000));
+  // Why this time: the picture above is colours only, and a screen reader doesn't get it at all (WCW-252).
+  const why = (g: Gap) => {
+    const rows = whyFree(s, space, shownDay, g);
+    const time = (r: Gap) => fmtTimeRange(r.start, r.end, true);
+    const mine = rows.find((r) => r.memberId === ME);
+    const others = rows.filter((r) => r !== mine).map((r) => `${who(r.memberId)} ${time(r)}`).join(", ");
+    return mine && others ? tr("You’re free {time}, {others}", { time: time(mine), others }) : others;
+  };
+  const plan = (g: Gap) => { const at = slotIn(s, space.id, g, { exactly: act.minutes * 60_000 }); onPlan(what, at.start, at.end, g); };
 
   return (
     <VStack gap={3}>
       <div className="weekstrip tl-days" role="group" aria-label={tr("Day")}>
+        <SlidingPill at={shownDay} />
         {days.map((d) => (
-          <button key={d} type="button" className="weekday" aria-pressed={d === shownDay} aria-label={fmtDateLong(d)} onClick={() => setDay(d)}>
+          <button key={d} type="button" className="weekday" {...pressable} aria-pressed={d === shownDay} aria-label={fmtDateLong(d)} onClick={() => setDay(d)}>
             <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
             <span className="weekday-num">{Number(d.slice(8))}</span>
           </button>
@@ -64,42 +70,18 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
       <FitSegmented label={tr("What for")} value={act.title} onChange={(v) => setAct(ACTIVITIES.find((a) => a.title === v) ?? ACTIVITIES[0])} options={ACTIVITIES.map((a) => ({ value: a.title, label: tr(a.title) }))} />
       <Text type="supporting" color="secondary">{tr("{what} needs {time} when everyone’s free.", { what, time: needs })}</Text>
 
-      <div className="tl" aria-hidden>
-        <div className="tl-row is-together">
-          <span className="tl-who">{tr("Together")}</span>
-          <div className="tl-track">
-            {gaps.map((g) => <i key={g.start} className="tl-seg is-together" style={{ insetInlineStart: pos(g.start), width: width(g.start, g.end) }} />)}
-            {gaps.length === 0 && <span className="tl-empty">{tr("No time when everyone’s free")}</span>}
-          </div>
-        </div>
-        {tl.rows.map((r) => (
-          <div key={r.memberId} className="tl-row">
-            <span className="tl-who">{who(r.memberId)}</span>
-            <div className="tl-track">
-              {r.segs.map((g) => (
-                <i key={g.start} className={`tl-seg is-${g.state}`} style={{ insetInlineStart: pos(g.start), width: width(g.start, g.end) }}>
-                  {/* What it is (Pro groups only, WCW-D82), where the stretch is long enough to read. */}
-                  {g.label && g.end - g.start >= LABEL_MIN_MS && <span className="tl-seg-label">{g.label}</span>}
-                </i>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div className="tl-row is-ticks">
-          <span className="tl-who" />
-          <div className="tl-track">
-            {ticks.map((t) => <span key={t} className="tl-tick" style={{ insetInlineStart: pos(t) }}>{fmtTimeShort(t)}</span>)}
-          </div>
-        </div>
-      </div>
+      <TimelineTracks start={tl.start} end={tl.end} gaps={gaps} rows={tl.rows.map((r) => ({ key: r.memberId, name: who(r.memberId), segs: r.segs }))} />
 
       {gaps.length === 0 ? (
         <Text type="supporting" color="secondary">{tr("No {time} when everyone’s free on {date}. Try another day, or fill in the grey stretches.", { time: none, date: fmtDateLong(shownDay) })}</Text>
       ) : (
         <VStack gap={2}>
           {gaps.map((g) => (
-            <HStack key={g.start} justify="between" vAlign="center" gap={2}>
-              <Text hasTabularNumbers>{trNode("{time} everyone’s free", { time: <strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> })}</Text>
+            <HStack key={g.start} justify="between" vAlign="center" gap={2} wrap="wrap" className="tl-gap">
+              <VStack gap={0}>
+                <Text hasTabularNumbers>{trNode("{time} everyone’s free", { time: <strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> })}</Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers data-testid="why-free">{why(g)}</Text>
+              </VStack>
               <span className="no-shrink"><Button variant="primary" size="md" label={tr("Plan {what}", { what: what.toLocaleLowerCase(formatLocale()) })} onClick={() => plan(g)} /></span>
             </HStack>
           ))}
@@ -119,7 +101,7 @@ function Locked({ space }: { space: Space }) {
       </div>
       <VStack gap={2}>
         <Text weight="semibold">{tr("See everyone’s day on one line")}</Text>
-        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Shifts and busy time side by side, with the hour you’re all free marked: coffee, the gym, dinner. Part of Pro for {space}.", { space: space.name })}</Text>
+        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Shifts and busy time side by side, with the hour you’re all free marked: coffee, the gym, dinner. Part of Pro for {space}.", { space: spaceLabel(space) })}</Text>
         <HStack><Button variant="secondary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(space.id)}`} /></HStack>
       </VStack>
     </div>

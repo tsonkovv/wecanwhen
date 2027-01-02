@@ -6,8 +6,9 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import type { GuideStep } from "@/lib/domain/guide";
-import { INSTALL_HOW } from "@/lib/guideContent";
-import { canPromptInstall, installPlatform, promptInstall } from "@/lib/installPrompt";
+import { InstallCoach, InstallPointer } from "./InstallCoach";
+import { canPromptInstall, promptInstall } from "@/lib/installPrompt";
+import { browserHere } from "@/lib/installAha";
 import { useI18n } from "@/lib/i18n";
 import "./guide.css";
 
@@ -51,11 +52,12 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
   const next = useCallback(() => (last ? onClose(true) : setI((n) => n + 1)), [last, onClose]);
   // Install card (WCW-048): the browser's own prompt where there is one, the real steps elsewhere.
   const [canPrompt] = useState(canPromptInstall);
-  const [platform] = useState(installPlatform);
+  const [browser] = useState(browserHere);
   const install = useCallback(async () => {
     await promptInstall().catch(() => false);
-    onClose(true);
-  }, [onClose]);
+    if (last) onClose(true);
+    else setI((n) => n + 1);
+  }, [onClose, last]);
   const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
   // Notifications card (WCW-059): the browser's own permission prompt, from this tap.
   const [asking, setAsking] = useState(false);
@@ -145,6 +147,7 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
   return (
     <div className="guide" role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${ids}-b`} onKeyDown={onKey}>
       <div className="guide-hole" data-on={box ? "" : undefined} style={hole} aria-hidden />
+      {step.install && !canPrompt && browser === "ios-safari" && ready && <InstallPointer />}
       <div
         key={i}
         ref={cardRef}
@@ -156,30 +159,28 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
         aria-labelledby={`${ids}-t`}
       >
         {caret && <span className={`guide-caret ${caret.up ? "is-up" : "is-down"}`} style={{ left: caret.x }} aria-hidden />}
-        <HStack justify="between" vAlign="center">
-          <span className="guide-dots" aria-hidden>
-            {steps.map((_, n) => <i key={n} data-on={n === i ? "" : undefined} data-done={n < i ? "" : undefined} />)}
-          </span>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total}", { n: i + 1, total: steps.length })}</Text>
-        </HStack>
-        <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
-        <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
-        {step.install && !canPrompt && (
-          <ol className="guide-how" aria-label={tr("How to add it")}>
-            {INSTALL_HOW[platform].map((l) => <li key={l}><Text>{tr(l)}</Text></li>)}
-          </ol>
-        )}
-        <HStack gap={2} justify="between" vAlign="center">
-          {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => onClose(step.install === true)} />}
-          <HStack gap={2}>
-            {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label={tr("Back")} onClick={back} />}
-            {step.notify
-              ? <Button variant="primary" label={tr("Turn on")} onClick={notify} isLoading={asking} />
-              : step.install && canPrompt
-              ? <Button variant="primary" label={tr("Install")} onClick={install} />
-              : <Button variant="primary" label={step.install ? tr("Got it") : last ? tr("Done") : i === 0 ? tr("Show me") : tr("Next")} onClick={next} />}
+        <div className="guide-body">
+          <HStack justify="between" vAlign="center">
+            <span className="guide-dots" aria-hidden>
+              {steps.map((_, n) => <i key={n} data-on={n === i ? "" : undefined} data-done={n < i ? "" : undefined} />)}
+            </span>
+            <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total}", { n: i + 1, total: steps.length })}</Text>
           </HStack>
-        </HStack>
+          <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
+          <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
+          {step.install && !canPrompt && <InstallCoach browser={browser} />}
+          <HStack gap={2} justify="between" vAlign="center" className="edge-start">
+            {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => (step.install && !last ? next() : onClose(step.install === true))} />}
+            <HStack gap={2}>
+              {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label={tr("Back")} onClick={back} />}
+              {step.notify
+                ? <Button variant="primary" label={tr("Turn on")} onClick={notify} isLoading={asking} />
+                : step.install && canPrompt
+                ? <Button variant="primary" label={tr("Install")} onClick={install} />
+                : <Button variant="primary" label={step.install ? tr("Got it") : last ? tr("Done") : i === 0 || steps[i - 1]?.install ? tr("Show me") : tr("Next")} onClick={next} />}
+            </HStack>
+          </HStack>
+        </div>
       </div>
     </div>
   );

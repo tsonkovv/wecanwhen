@@ -29,7 +29,9 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   const chips = p.locator('.quick-chip');
   await chips.first().waitFor();
   ok((await chips.count()) === 2, 'day and time read from the line show as two chips');
-  ok((await chips.nth(1).innerText()).includes('19:30'), 'time chip says 19:30');
+  // The browser's own language is US English, so the chips are on a 12-hour clock, like the fields (WCW-251).
+  const time = async (loc) => (await loc.innerText()).replace(/\s/g, ' ');
+  ok((await time(chips.nth(1))).includes('7:30 PM–9:30 PM'), 'time chip says 7:30 PM–9:30 PM');
   ok((await p.getByRole('group', { name: 'Quick times' }).getByRole('button', { pressed: true }).count()) === 0, 'no slot chip pressed for 19:30');
   await p.screenshot({ path: `${SHOTS}/wcw-069-quick-plan.png` });
   ok((await small(p)).length === 0, `plan form tap targets ≥ 40 px ${JSON.stringify(await small(p))}`);
@@ -57,7 +59,7 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   // Name alone: a usual slot is guessed and said so.
   await p.goto(B + '/app/add');
   await p.getByRole('textbox', { name: 'What' }).first().fill('Lunch with Sam');
-  ok(await p.getByText('Usually 12:30–13:30').count() === 1, 'lunch guesses 12:30–13:30');
+  ok(await time(p.locator('.quick-chip')) === 'Usually 12:30 PM–1:30 PM', 'lunch guesses 12:30–13:30');
   // To-do line (WCW-069 step 2): repeat, day and a person from the space.
   await p.goto(B + '/app/add');
   await p.getByRole('button', { name: 'Task', exact: true }).click({ force: true });

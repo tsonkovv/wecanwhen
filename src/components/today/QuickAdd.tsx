@@ -21,6 +21,7 @@ import { IdeaRows } from "@/components/app/add/Chips";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { glyph } from "@/components/ui/glyph";
+import { PlusTick } from "@/components/ui/PlusTick";
 import { showToast } from "@/components/ui/toast";
 import { fmtDateShort, hhmmFromMs, todayISO } from "@/lib/dates";
 import { parseQuickTask, type RepeatPick } from "@/lib/domain/quickEntry";
@@ -33,6 +34,7 @@ import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 import { activeLang, msg, tr, trn } from "@/lib/i18n";
+import { useNow } from "@/lib/useNow";
 import { repeatText } from "@/lib/repeatText";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
@@ -41,7 +43,7 @@ export type QuickKind = "task" | "chore" | "shopping" | "plan";
 // chips are the examples, so the line asks plainly instead of saying one of them again
 // (QA lesson L-008 #2: "Milk, eggs, bread" sat right above the chips Milk, Bread, Eggs).
 const COPY: Record<QuickKind, { label: string; placeholder: string; ask: string }> = {
-  task: { label: msg("Add a to-do"), placeholder: msg("Call the vet tomorrow"), ask: msg("What needs doing?") },
+  task: { label: msg("Add a task"), placeholder: msg("Call the vet tomorrow"), ask: msg("What needs doing?") },
   chore: { label: msg("Add a chore"), placeholder: msg("Bins every Tue"), ask: msg("What, and how often?") },
   shopping: { label: msg("Add to the list"), placeholder: msg("Milk, eggs, bread"), ask: msg("What do you need?") },
   plan: { label: msg("Add a plan"), placeholder: msg("Dinner Friday 7pm"), ask: msg("What, and when?") },
@@ -58,7 +60,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Ideas for this kind of row in this space, best first. */
 function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 6): Idea[] {
-  const [now] = useState(() => new Date());
+  const at = useNow();
+  const now = useMemo(() => new Date(at), [at]);
   const space = spaceId ? spaceById(s, spaceId) : undefined;
   const openShop = useMemo(() => s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), [s.shopping, spaceId]);
   const bought = useBuySuggestions(spaceId ?? "", openShop, max);
@@ -68,8 +71,8 @@ function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 
     const mine = <T extends { spaceId: string }>(xs: T[]) => xs.filter((x) => x.spaceId === spaceId);
     const t = now.getTime();
     const past = kind === "plan" ? mine(s.events).filter((e) => e.end < t).map((e) => ({ title: e.title, at: e.start, start: e.start }))
-      : kind === "task" ? mine(s.tasks).filter((x) => x.done && !x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
-      : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
+      : kind === "task" ? mine(s.tasks).filter((x) => x.done && !x.repeat && !x.remind).map((x) => ({ title: x.title, at: x.createdAt }))
+      : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat && !x.remind).map((x) => ({ title: x.title, at: x.createdAt }))
       : [];
     const open = kind === "shopping" ? openShop : mine(s.tasks).filter((x) => !x.done).map((x) => x.title);
     // In another language the list holds translated titles, so what's already there is checked again after.
@@ -122,9 +125,12 @@ export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
 function IdeaChips({ kind, ideas, commit }: { kind: QuickKind; ideas: Idea[]; commit: (line: string) => void }) {
   if (!ideas.length) return null;
   return (
-    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas">
+    // One row at most, each with a + so it reads as "tap to add this", not more buttons
+    // (Plamen 2026-12-16: a wall of pills). History comes first (quickIdeas), so once a space
+    // has its own habits, those are what fit in the row.
+    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas btn-wrap" rows={1}>
       {ideas.map((i) => (
-        <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
+        <Button key={i.line} variant="ghost" icon={<Icon icon={glyph("plus")} />} label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
       ))}
     </IdeaRows>
   );
@@ -135,6 +141,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
   const ideas = useIdeas(kind, s, spaceId);
   const add = useAdd();
   const [line, setLine] = useState("");
+  const [added, setAdded] = useState(0);
   const box = useRef<HTMLSpanElement>(null);
   const copy = COPY[kind];
 
@@ -147,6 +154,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
     }
     setLine("");
     commit(text);
+    if (kind !== "plan") setAdded((n) => n + 1);
   };
 
   return (
@@ -166,7 +174,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
             />
           </span>
           <span className="no-shrink">
-            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
+            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={kind === "plan" ? <Icon icon={glyph("arrowRight")} /> : <PlusTick added={added} />} onClick={submit} />
           </span>
         </HStack>
       <IdeaChips kind={kind} ideas={ideas} commit={commit} />

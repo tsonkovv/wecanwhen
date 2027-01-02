@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { checkRelease } from "./check-release.mjs";
 import { checkHistory, checkSql } from "./check-migrations.mjs";
 import { compare, latest, nextVersion, sourceFromTagMessage } from "./release-meta.mjs";
-import { stamp } from "./stamp-release.mjs";
+import { analyticsChunks, stamp } from "./stamp-release.mjs";
 
 const SW = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const MANIFEST = { id: "/app", scope: "/", start_url: "/app?source=pwa", display: "standalone" };
@@ -80,11 +80,83 @@ describe("release stamp and guard", () => {
     for (const s of ["docs/x.md", "supabase/migrations", ".git/config", "app.js.map", "secret-like", "manifest id"]) expect(p).toContain(s);
   });
 
+  it("lets Markdown copies into md/ and the one mcp.php, and reads them for secrets (WCW-264)", () => {
+    const ok = site({ "md/index.markdown": "# Home", "md/cs/about.markdown": "# O nás", "md/index.json": "[]", "md/facts.json": "{}", "llms.txt": "# WeCanWhen", ".well-known/mcp/server-card.json": "{}", "mcp.php": "<?php" });
+    stamp(ok, { version: "1.0.0", commit: "x" });
+    expect(checkRelease(ok).problems).toEqual([]);
+
+    const key = `sk_live_${"a".repeat(20)}`;
+    const bad = site({ "about.markdown": "# About", "docs/plan.markdown": "plan", "md/notes.md": "notes", "md/x.php": "<?php", "md/leak.markdown": key, "mcp.php": `<?php // ${key}` });
+    stamp(bad, { version: "1.0.0", commit: "x" });
+    const p = checkRelease(bad).problems.join("\n");
+    for (const s of ["unexpected file type: about.markdown", "docs/plan.markdown", "forbidden path in public build: md/notes.md", "unexpected file type: md/x.php", "in md/leak.markdown", "in mcp.php"]) expect(p).toContain(s);
+  });
+
   it("copies of the real public/ assets pass when stamped", () => {
     const d = site();
     cpSync(new URL("../public/.htaccess", import.meta.url), join(d, ".htaccess"));
     stamp(d, { version: "0.0.0-dev", commit: "x" });
     expect(checkRelease(d).problems).toEqual([]);
+  });
+});
+
+describe("analytics files the service worker never caches ahead (WCW-225)", () => {
+  // How Turbopack writes posthog.ts's import(): a loader list in a chunk every page loads.
+  const loader = (...names) => `a.v(b=>Promise.all([${names.map((n) => `"static/chunks/${n}"`).join(",")}].map(b=>a.l(b))).then(()=>b(1)))`;
+  const MARK = "window.__PosthogExtensions__=window.__PosthogExtensions__||{}";
+
+  it("lists them in sw.js, sorted, and only them", () => {
+    const d = site({
+      "_next/static/chunks/boot.js": loader("ph-core.js") + loader("ph-errors.js") + loader("lazy.js"),
+      "_next/static/chunks/ph-core.js": `${MARK};var lib="posthog-js"`,
+      "_next/static/chunks/ph-errors.js": MARK,
+      "_next/static/chunks/lazy.js": "our own lazy screen",
+      "index.html": '<title>WeCanWhen</title><script src="/_next/static/chunks/boot.js"></script>',
+    });
+    const info = stamp(d, { version: "1.2.3", commit: "x", requireAnalytics: true });
+    expect(info.never).toEqual(["/_next/static/chunks/ph-core.js", "/_next/static/chunks/ph-errors.js"]);
+    expect(readFileSync(join(d, "sw.js"), "utf8")).toContain(`const NEVER = new Set(${JSON.stringify(info.never)});`);
+    expect(checkRelease(d).problems).toEqual([]);
+  });
+
+  it("a chunk loaded only together with an analytics one is analytics too", () => {
+    const d = site({
+      "_next/static/chunks/boot.js": loader("ph-core.js", "ph-part.js") + loader("shared.js") + loader("ph-errors.js", "shared.js"),
+      "_next/static/chunks/ph-core.js": MARK,
+      "_next/static/chunks/ph-part.js": "part two",
+      "_next/static/chunks/ph-errors.js": MARK,
+      "_next/static/chunks/shared.js": "also loaded by our own code",
+    });
+    expect(analyticsChunks(d)).toEqual(["/_next/static/chunks/ph-core.js", "/_next/static/chunks/ph-errors.js", "/_next/static/chunks/ph-part.js"]);
+  });
+
+  it("a chunk that analytics code loads is analytics too, whatever lists inside analytics chunks say", () => {
+    // posthog-js in parts that load more parts: the list inside ph-core.js runs only after a Yes.
+    const d = site({
+      "_next/static/chunks/boot.js": loader("ph-core.js", "ph-shared.js"),
+      "_next/static/chunks/ph-core.js": MARK + loader("ph-shared.js", "ph-lazy.js"),
+      "_next/static/chunks/ph-shared.js": "shared part",
+      "_next/static/chunks/ph-lazy.js": "lazy part",
+    });
+    expect(analyticsChunks(d)).toEqual(["/_next/static/chunks/ph-core.js", "/_next/static/chunks/ph-lazy.js", "/_next/static/chunks/ph-shared.js"]);
+  });
+
+  it("the sw.js version does not depend on the list: stamping again gives the same version", () => {
+    const d = site({ "_next/static/chunks/ph.js": MARK, "_next/static/chunks/boot.js": loader("ph.js") });
+    const first = stamp(d, { version: "1.2.3", commit: "x", builtAt: "t" });
+    expect(readFileSync(join(d, "sw.js"), "utf8")).toContain('const NEVER = new Set(["/_next/static/chunks/ph.js"]);');
+    expect(stamp(d, { version: "1.2.3", commit: "x", builtAt: "t" }).swVersion).toBe(first.swVersion);
+  });
+
+  it("stops the build when a page or a non-loader names one, or posthog-js changed", () => {
+    const page = site({ "_next/static/chunks/ph.js": MARK, "index.html": '<script src="/_next/static/chunks/ph.js"></script>' });
+    expect(() => stamp(page, { version: "1.2.3", commit: "x" })).toThrow(/index\.html names the analytics script/);
+    const loose = site({ "_next/static/chunks/ph.js": MARK, "_next/static/chunks/boot.js": 'preload("static/chunks/ph.js")' });
+    expect(() => analyticsChunks(loose)).toThrow(/outside a loader/);
+    const renamed = site({ "_next/static/chunks/ph.js": 'var lib="posthog-js"' });
+    expect(() => analyticsChunks(renamed)).toThrow(/posthog-js changed/);
+    expect(() => stamp(site(), { version: "1.2.3", commit: "x", requireAnalytics: true })).toThrow(/no script has __PosthogExtensions__/);
+    expect(analyticsChunks(site())).toEqual([]);
   });
 });
 

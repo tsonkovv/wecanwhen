@@ -1,11 +1,14 @@
 import { msg } from "./i18n";
-import { type AvatarId } from "./domain/avatars";
+import { INK, OCHRE, PAPER, ROSE, SAGE, TEAL, VERMILION, cut, cut2, e, f, f2, quills, shoulders } from "./avatarInk";
+import { NIGHT_PRINTS } from "./avatarsNight";
+import { isProAvatar, type AvatarId } from "./domain/avatars";
 
-export { AVATAR_IDS, cleanAvatar, type AvatarId } from "./domain/avatars";
+export { mirror } from "./avatarInk";
+export { AVATAR_IDS, PRO_AVATAR_IDS, cleanAvatar, isProAvatar, type AvatarId } from "./domain/avatars";
 
 /**
- * Drawn profile pictures (WCW-107, WCW-D85): ten original animals printed like
- * linocuts. A person's pick syncs as a short key ("fox", "owl").
+ * Drawn profile pictures (WCW-107, WCW-218): original animals printed like linocuts.
+ * Sixteen are for everyone; the ten night prints (avatarsNight.ts) are part of Pro. A person's pick syncs as a short key ("fox", "owl").
  *
  * The look follows the app's paper cards and stamps: two inks (a deep navy and one
  * spot colour per animal) on a tinted paper disc, details cut out of the ink in the
@@ -15,60 +18,8 @@ export { AVATAR_IDS, cleanAvatar, type AvatarId } from "./domain/avatars";
  */
 export interface AvatarArt { id: AvatarId; name: string; backdrop: string; body: string }
 
-const SIZE = 100;
-const INK = "#24324A";
-const PAPER = "#F4ECDD";
-const VERMILION = "#D9542C";
-const OCHRE = "#E3A33B";
-const SAGE = "#6E9F7A";
-const ROSE = "#E38A8A";
-const TEAL = "#3F7F86";
-
-const r1 = (n: number) => Math.round(n * 100) / 100;
-/** An ellipse as a path. */
-const e = (cx: number, cy: number, rx: number, ry = rx) =>
-  `M${r1(cx - rx)} ${cy}A${rx} ${ry} 0 1 0 ${r1(cx + rx)} ${cy}A${rx} ${ry} 0 1 0 ${r1(cx - rx)} ${cy}Z`;
-
-/** The same path flipped left to right across the middle (absolute commands only). */
-export function mirror(d: string): string {
-  const out: string[] = [];
-  for (const [, cmd, args] of d.matchAll(/([MLCQSTHVAZ])([^MLCQSTHVAZ]*)/g)) {
-    const n = args.trim() ? args.trim().split(/[\s,]+/).map(Number) : [];
-    if (cmd === "H") out.push(`H${n.map((x) => r1(SIZE - x)).join(" ")}`);
-    else if (cmd === "V" || cmd === "Z") out.push(cmd + n.join(" "));
-    else if (cmd === "A") {
-      const m: number[] = [];
-      for (let i = 0; i + 7 <= n.length; i += 7) m.push(n[i], n[i + 1], -n[i + 2], n[i + 3], n[i + 4] ? 0 : 1, r1(SIZE - n[i + 5]), n[i + 6]);
-      out.push(`A${m.join(" ")}`);
-    } else out.push(cmd + n.map((v, i) => (i % 2 === 0 ? r1(SIZE - v) : v)).join(" "));
-  }
-  return out.join("");
-}
-
-/** A filled shape. */
-const f = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
-/** A shape and its mirror image. */
-const f2 = (d: string, fill: string) => f(d, fill) + f(mirror(d), fill);
-/** A line, by default cut out of the ink in the paper colour. */
-const cut = (d: string, w = 1.4, colour = PAPER) =>
-  `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const cut2 = (d: string, w = 1.4, colour = PAPER) => cut(d, w, colour) + cut(mirror(d), w, colour);
-
-/** Spines round the top of a head, for the hedgehog. */
-function quills(cx: number, cy: number, outer: number, inner: number, n: number, from: number, to: number): string {
-  const pts: string[] = [];
-  for (let k = 0; k <= n * 2; k++) {
-    const a = ((from + ((to - from) * k) / (n * 2)) * Math.PI) / 180;
-    const r = k % 2 ? outer : inner;
-    pts.push(`${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))}`);
-  }
-  return `M${pts.join("L")}Z`;
-}
-
-/** Shoulders: a round bust under every head. */
-const shoulders = (fill: string, top = 80) => f(`M8 100C10 ${top + 6} 28 ${top} 50 ${top}C72 ${top} 90 ${top + 6} 92 100Z`, fill);
-
-export const AVATARS: readonly AvatarArt[] = [
+/** The prints everyone can pick, in picker order. */
+export const DAY_PRINTS: readonly AvatarArt[] = [
   {
     id: "fox", name: msg("Fox"), backdrop: "#DCE6E0",
     body:
@@ -194,19 +145,114 @@ export const AVATARS: readonly AvatarArt[] = [
       f2(e(36, 50, 2.6, 2.8), PAPER) + f2(e(36.2, 50.4, 1.5, 1.8), INK) +
       f(e(50, 74, 5.2, 3.6), INK),
   },
+  {
+    id: "dog", name: msg("Dog"), backdrop: "#DDE6EE",
+    body:
+      shoulders(VERMILION, 83) +
+      f("M50 24C66 24 74 34 75 48C76 66 66 82 50 82C34 82 24 66 25 48C26 34 34 24 50 24Z", PAPER) +
+      f("M50 24C66 24 74 34 75 48C75 56 73 62 70 67C60 64 54 54 54 42C54 34 52 28 50 24Z", INK) +
+      f2("M30 30C20 28 12 38 13 54C14 63 20 67 25 62C29 56 28 42 33 34Z", INK) +
+      cut2("M20 42C18 47 18 52 19 56", 1.3) +
+      f(e(39, 48, 3.2, 3.6), INK) +
+      f(e(62, 48, 3.2, 3.6), PAPER) +
+      f(e(62.4, 48.4, 1.9, 2.4), INK) +
+      f(e(38.2, 46.6, 1), PAPER) +
+      f("M43 62C43 58 57 58 57 62C57 66 53 69 50 69C47 69 43 66 43 62Z", INK) +
+      cut("M50 69V72M44 74C47 76 50 75 50 72C50 75 53 76 56 74", 1.5, INK) +
+      cut("M60 34L63 38M65 34L67 38", 1.3),
+  },
+  {
+    id: "goose", name: msg("Goose"), backdrop: "#EAD9C6",
+    body:
+      f("M22 100C24 86 36 80 42 76C44 66 40 56 38 46C35 30 44 18 57 18C68 18 75 26 75 36C75 44 70 48 64 50C62 60 66 70 72 78C80 84 86 90 88 100Z", PAPER) +
+      f("M73 30C82 31 90 35 93 40C88 44 78 45 71 43Z", VERMILION) +
+      cut("M74 38C80 39 86 40 91 40", 1.2, INK) +
+      f(e(63, 32, 3), INK) +
+      f(e(62.2, 31, .9), PAPER) +
+      f("M40 66C48 72 60 72 67 67L70 74C60 80 46 80 40 75Z", TEAL) +
+      f("M44 76L38 90L47 88L50 77Z", TEAL) +
+      cut("M34 92C42 96 50 96 56 92M62 88C68 92 74 92 78 90M46 26C48 24 50 23 52 23M43 34C43 36 43 38 44 40", 1.3, INK),
+  },
+  {
+    id: "raccoon", name: msg("Raccoon"), backdrop: "#E7E3C8",
+    body:
+      shoulders(SAGE, 84) +
+      f2("M24 44C18 30 20 20 26 18C34 19 40 25 43 31Z", INK) +
+      f2("M27 36C24.5 29 25 25 27.5 23.5C31 25 34 28 36 31Z", PAPER) +
+      f("M50 27C64 27 74 34 79 46L87 60C79 62 74 70 66 75C60 80 55 83 50 83C45 83 40 80 34 75C26 70 21 62 13 60L21 46C26 34 36 27 50 27Z", INK) +
+      f2("M47 42C38 39 28 43 23 51C30 47 40 46 46 50Z", PAPER) +
+      f2("M20 61C28 68 38 68 44 62L50 56V83C45 82 40 79 35 74C29 71 25 65 20 61Z", PAPER) +
+      f2(e(37, 54.5, 3.6), PAPER) +
+      f2(e(37.4, 54.9, 2.2), INK) +
+      f("M44.5 69C44.5 66 55.5 66 55.5 69C55.5 72 52 74.5 50 74.5C48 74.5 44.5 72 44.5 69Z", INK) +
+      cut("M50 74.5V77M46 78C48 79.5 50 78.5 50 77C50 78.5 52 79.5 54 78", 1.2, INK) +
+      cut("M50 31V40M45.5 32L46.5 37M54.5 32L53.5 37", 1.3),
+  },
+  {
+    id: "mouse", name: msg("Mouse"), backdrop: "#D9E6DC",
+    body:
+      shoulders(OCHRE, 84) +
+      f2(e(25, 35, 15.5), INK) +
+      f2(e(25.5, 36, 9.5), ROSE) +
+      f("M50 32C64 32 74 42 74 55C74 66 62 76 50 85C38 76 26 66 26 55C26 42 36 32 50 32Z", INK) +
+      f2(e(39.5, 54, 3.4, 3.8), PAPER) +
+      f2(e(40, 54.6, 2, 2.5), INK) +
+      f(e(50, 79.5, 4.2, 3.4), ROSE) +
+      cut2("M44 74L26 71M44 77L27 79", 1, PAPER) +
+      cut2("M20 72L26 71M21 80L27 79", 1, INK) +
+      cut("M46 38L47 43M50 36.5V42M54 38L53 43", 1.3) +
+      cut2("M33 64C35 67 38 69 40 71", 1.2),
+  },
+  {
+    id: "rooster", name: msg("Rooster"), backdrop: "#DDE3F0",
+    body:
+      f("M40 30C36 24 34 16 39 13C43 12 45 16 46 19C46 12 50 8 54 10C58 12 57 17 57 20C60 15 65 14 68 18C70 22 66 28 62 32Z", VERMILION) +
+      f("M20 100C22 84 32 74 36 62C34 50 34 40 40 32C46 26 58 25 65 31C71 37 71 47 68 55C68 66 78 76 82 100Z", PAPER) +
+      f("M68 40L87 46L68 51Z", OCHRE) +
+      f("M64 51C70 51 73 57 71 63C69 68 64 67 63 62C62 58 62 54 64 51Z", VERMILION) +
+      f(e(58.5, 40, 5.4), VERMILION) +
+      f(e(58.5, 40, 3.2), PAPER) +
+      f(e(58.8, 40.2, 2), INK) +
+      f("M20 100C23 88 30 80 35 74L38 82L44 75L48 84L54 76L58 85L64 77L69 84L74 78C78 85 81 92 82 100Z", INK) +
+      cut("M44 60L46 65L48 60M52 64L54 69L56 64M40 67L42 71L44 67M46 71L47.5 74L50 71", 1.3, INK) +
+      cut("M32 90L35 95L38 90M44 91L47 96L50 91M56 91L59 96L62 91M68 90L71 95L74 90", 1.3) +
+      cut("M43 36C41.5 40 41 45 41.5 49", 1.3, INK),
+  },
+  {
+    id: "tortoise", name: msg("Tortoise"), backdrop: "#F1DDC4",
+    body:
+      f("M6 100C6 62 24 42 50 42C76 42 94 62 94 100Z", INK) +
+      cut("M36 47L30 62L12 72M64 47L70 62L88 72M30 62L36 74M70 62L64 74M14 88L26 84M86 88L74 84", 2, OCHRE) +
+      f("M50 24C64 24 71 33 71 46C71 60 64 72 50 72C36 72 29 60 29 46C29 33 36 24 50 24Z", SAGE) +
+      f("M34 76C40 70 60 70 66 76C68 86 66 94 66 100H34C34 94 32 86 34 76Z", SAGE) +
+      f2(e(38.5, 44, 5, 5.2), PAPER) +
+      f2(e(39.3, 45, 3, 3.4), INK) +
+      f2(e(38.4, 43.4, 1), PAPER) +
+      cut("M39 59C44 64 56 64 61 59", 1.8, INK) +
+      f2(e(47.4, 53, .9, 1.2), INK) +
+      cut("M46 30L50 34L54 30M40 83C46 86 54 86 60 83M39 91C46 94 54 94 61 91", 1.4, INK),
+  },
 ];
+
+export const AVATARS: readonly AvatarArt[] = [...DAY_PRINTS, ...NIGHT_PRINTS];
 
 /** The art for a stored key, or undefined for none / an unknown key from a newer app. */
 export const avatarArt = (id: string | null | undefined): AvatarArt | undefined =>
   id ? AVATARS.find((a) => a.id === id) : undefined;
 
+/** Gold foil: a few light bands across the whole print, so every gold part catches the same light. */
+const FOIL = `<linearGradient id="au" gradientUnits="userSpaceOnUse" x1="8" y1="4" x2="92" y2="96"><stop offset="0" stop-color="#FBE9B0"/><stop offset=".3" stop-color="#D9A441"/><stop offset=".48" stop-color="#FFF3CC"/><stop offset=".66" stop-color="#C98B2C"/><stop offset="1" stop-color="#F3D58A"/></linearGradient>`;
+/** The gold edge of a night print. It covers the paper's rim, so no dark line shows on a light page. */
+const RING = `<circle cx="50" cy="50" r="48.8" fill="none" stroke="url(#au)" stroke-width="2.6"/>`;
+
 /** Stand-alone SVG markup (a round print with grain), for image sources, previews and tests. */
 export function avatarSvg(id: string, size = 64): string {
   const a = avatarArt(id);
   if (!a) return "";
+  const night = isProAvatar(a.id);
   // Grain: fractal noise knocks small specks out of the ink, like a hand-rolled print.
-  const grain = `<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${a.id.length * 7}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2.65"/><feComposite in="SourceGraphic" operator="in"/></filter>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}"><defs><clipPath id="c"><circle cx="50" cy="50" r="50"/></clipPath>${grain}</defs><g clip-path="url(#c)"><rect width="100" height="100" fill="${a.backdrop}"/><g filter="url(#g)">${a.body}</g></g></svg>`;
+  const grain = `<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${a.id.length * 7}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 ${night ? 2.85 : 2.65}"/><feComposite in="SourceGraphic" operator="in"/></filter>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}"><defs><clipPath id="c"><circle cx="50" cy="50" r="50"/></clipPath>${grain}${night ? FOIL : ""}</defs><g clip-path="url(#c)"><rect width="100" height="100" fill="${a.backdrop}"/><g filter="url(#g)">${a.body}</g></g>${night ? RING : ""}</svg>`;
 }
 
 const uris = new Map<string, string>();

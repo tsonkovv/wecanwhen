@@ -12,7 +12,7 @@ const KINDS = [
   ['Task', 'task', async (s) => { await s.getByLabel('Task', { exact: true }).fill('Call the vet'); }],
   ['Shopping', 'shopping', async (s) => { await s.getByLabel('Items').fill('limes, bread'); }],
   ['Poll', 'poll', async (s) => { await s.getByLabel('Question').fill('Where should we eat?'); await s.getByLabel('Option 1').fill('Pizza'); await s.getByLabel('Option 2').fill('Ramen'); }],
-  ['Expense', 'expense', async (s) => { await s.getByLabel('What for').fill('Groceries'); await s.getByLabel('Amount').fill('24'); }],
+  ['Costs', 'expense', async (s) => { await s.getByLabel('What for').fill('Groceries'); await s.getByLabel('Amount').fill('24'); }],
   ['Note', 'note', async (s) => { await s.getByLabel('Note', { exact: true }).fill('Door code 4512'); }],
   ['Plan', 'event', async (s) => { await s.getByLabel('What', { exact: true }).fill('Picnic'); }],
 ];
@@ -68,7 +68,7 @@ async function run(b, reduced) {
   // Finishing a to-do or chore: its own encouraging seal; the last one cleared gets the burst.
   const home = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.name === 'Home').id);
   await p.goto(`${B}/app/space?id=${home}&tab=tasks`);
-  await p.getByRole('heading', { name: 'To-dos' }).waitFor().catch(() => {});
+  await p.getByRole('heading', { name: 'Tasks' }).waitFor().catch(() => {});
   const open = () => p.getByRole('tabpanel').getByRole('checkbox', { checked: false });
   await open().first().waitFor();
   const tickFirst = async () => { const c = open().first(); await c.evaluate((e) => e.scrollIntoView({ block: 'center' })); await c.check(); };

@@ -4,6 +4,9 @@ project_id = "wecanwhen"
 [functions.billing-checkout]
 verify_jwt = true
 
+[functions.billing-gift]
+verify_jwt = true
+
 [functions.billing-portal]
 verify_jwt = true
 
@@ -22,4 +25,12 @@ verify_jwt = false
 
 # Photo of the day purge (WCW-064): called by pg_cron with its own token, no user session.
 [functions.photo-sweep]
+verify_jwt = false
+
+# One-time founder setup page, gated by the WCW_SETUP_TOKEN secret (no user sessions).
+[functions.billing-setup]
+verify_jwt = false
+
+# User emails (WCW-125): pg_cron calls it with a Vault secret as Bearer token.
+[functions.email-send]
 verify_jwt = false

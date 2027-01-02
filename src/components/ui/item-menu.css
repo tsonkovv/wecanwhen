@@ -28,7 +28,10 @@
 /* A held item is never text to select or a link to preview: the hold is ours. */
 .hold-area { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* The item's box, for its menu to hang off; never seen, never in the way. */
-.hold-anchor { position: absolute; opacity: 0; pointer-events: none; }
+/* No transition, ever: with less motion on, a blanket rule gives every property a 1 ms one, so on the
+   first opening this box still had no width when the menu was placed, and the menu flipped to the
+   far left of the card and stayed there (WCW-220). */
+.hold-anchor { position: absolute; opacity: 0; pointer-events: none; transition-property: none; }
 
 /* Who did what (WCW-103): one quiet line above the menu's rows. */
 .item-menu-note {

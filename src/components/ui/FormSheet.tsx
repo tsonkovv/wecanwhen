@@ -11,16 +11,12 @@
  * entered data is never lost to a stray swipe; Back, Close, Escape and saving
  * still close it. Every opening starts unguarded again.
  */
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { useEffect, useState } from "react";
 import { haptic } from "@/lib/prefs";
+import { BottomSheet, type SheetProps } from "./Sheet";
 import { dismissToasts } from "./toast";
 
-type Props = Omit<ComponentProps<typeof BottomSheet>, "purpose" | "children" | "sheetId" | "isOpen" | "onOpenChange"> & {
-  isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
-  children: ReactNode;
-};
+type Props = Omit<SheetProps, "purpose">;
 
 export function FormSheet({ children, isOpen, onOpenChange, ...rest }: Props) {
   const [edited, setEdited] = useState(false);

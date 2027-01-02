@@ -67,6 +67,36 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.waitForTimeout(400);
   ok((await data(p)).expenses.some((e) => e.id === cost.id && e.totalMinor === cost.totalMinor), 'Undo puts the old cost back');
 
+  // Somebody corrects the same cost while its form is open here (another window of the app stands for them):
+  // the form stays the form of that cost, saves nothing and says why, so it doesn't count twice (WCW-234).
+  const editCost = async (page) => {
+    await page.getByRole('button', { name: `More for ${cost.title}` }).first().click();
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Edit' }).click();
+    const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Change cost' }) });
+    await form.getByRole('button', { name: 'Equally' }).click();
+    return form;
+  };
+  const other = await ctx.newPage();
+  await other.goto(`${B}/app/space?id=${home}&tab=money`);
+  await editCost(p);
+  await money.getByRole('textbox', { name: 'Amount' }).fill('55');
+  const theirs = await editCost(other);
+  await theirs.getByRole('textbox', { name: 'Amount' }).fill('56');
+  await theirs.getByRole('button', { name: /^Save/ }).click();
+  await theirs.waitFor({ state: 'hidden' });
+  await money.getByRole('button', { name: /^Save/ }).click();
+  const why = money.getByRole('alert').filter({ hasText: 'Not saved' });
+  await why.waitFor();
+  const inView = () => why.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+  for (let i = 0; i < 20 && !(await inView()); i++) await p.waitForTimeout(100);
+  await p.screenshot({ path: `${SHOTS}/wcw-234-cost-gone.png` });
+  ok(/Someone changed or deleted this cost/.test(await why.innerText()) && (await inView()), 'the form says why it was not saved, and the whole message is on the screen');
+  const now = (await data(p)).expenses.filter((e) => e.spaceId === home);
+  ok(now.length === before.length && now.some((e) => e.title === cost.title && e.totalMinor === 5600) && !now.some((e) => e.totalMinor === 5500), 'a cost somebody corrected while its form was open here is there once, as they saved it');
+  await money.getByRole('button', { name: 'Close' }).click();
+  await money.waitFor({ state: 'hidden' });
+  await other.close();
+
   // A grocery item: name and amount in one line.
   await p.goto(`${B}/app/space?id=${home}&tab=shopping`);
   const item = (await data(p)).shopping.find((x) => x.spaceId === home && !x.done);
