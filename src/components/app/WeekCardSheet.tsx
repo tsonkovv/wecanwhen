@@ -117,11 +117,11 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
             />
           )}
           {silent && !pic.isEmpty && <Text type="supporting" color="secondary" textWrap="pretty" className="card-note">{silent}</Text>}
+          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty" className="card-note">{tr("The picture only knows what everyone can see. Check your own plans before you share it.")}</Text>}
         </>
       )}
       options={(
         <>
-          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty">{tr("The picture only knows what everyone can see. Check your own plans before you share it.")}</Text>}
           {pic.plans.length > 0 && (
             <VStack gap={2} role="group" aria-label={tr("Write a plan’s name on it")}>
               <Text weight="medium">{tr("Write a plan’s name on it")}</Text>

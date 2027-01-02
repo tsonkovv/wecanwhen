@@ -148,7 +148,7 @@ function Card({ title, draw, alt, text, note, hasStory, isNameless, about, top, 
           {shareButton}
           <HStack gap={2} wrap="wrap">
             {canShare && <Button variant="secondary" label={tr("Save the picture")} icon={<Icon icon={glyph("download")} />} isDisabled={!isReady || busy} onClick={() => void send(true)} />}
-            <Button variant="secondary" label={linkLabel ?? tr("Copy link")} icon={<Icon icon={glyph("link")} />} onClick={() => void copy()} />
+            <Button variant="secondary" className="wrap-label" label={linkLabel ?? tr("Copy link")} icon={<Icon icon={glyph("link")} />} onClick={() => void copy()} />
           </HStack>
         </>
       )}

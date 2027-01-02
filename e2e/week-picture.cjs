@@ -246,6 +246,26 @@ async function gaps(b) {
   await shot(p, 'silent');
   await done(x, 'somebody silent');
 
+  // A plan of mine somewhere else, inside time everybody here has marked free: said where somebody who shares at once sees it.
+  x = await open(b, devices['iPhone 13']); p = x.p;
+  await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events.push({ id: 'elsewhere', spaceId: s.spaces.find((q) => q.kind === 'personal').id, title: 'Dentist', start: a, end: z, allDay: false }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(13, '15:00'), at(13, '18:00')]);
+  for (const [lang, words] of [['en', /^The picture only knows what everyone can see\./], ['bg', /^Картинката знае само/]]) {
+    await p.evaluate((l) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: l })), lang);
+    await p.goto(`${B}/app/calendar`);
+    await p.getByRole('button', { name: WORDS[lang][0] }).click();
+    await img(p).waitFor();
+    const warning = sheet(p).getByText(words);
+    for (const [width, height] of ROOM) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(400);
+      const said = await warning.boundingBox(), shown = await img(p).boundingBox(), go = await button(p, WORDS[lang][2]).boundingBox();
+      ok(said.y >= 0 && said.y + said.height <= shown.y && go.y + go.height <= height, `${lang}, ${width} × ${height}: “check your own plans” stands above the picture, and Share is still on the screen`);
+    }
+    ok(!/Dentist/.test((await drawn(p)).text), `${lang}: and that plan is not on it`);
+    await shot(p, `mine-elsewhere-${lang}`);
+  }
+  await done(x, 'a plan of mine elsewhere');
+
   x = await open(b, devices['iPhone 13'], { week: { busy: [], free: [], plans: [] } }); p = x.p;
   await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability.push({ id: 'mine', spaceId: s.activeSpaceId, memberId: 'me', status: 'free', start: a, end: z }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(13, '10:00'), at(13, '20:00')]);
   await p.goto(`${B}/app/calendar`);
@@ -479,6 +499,14 @@ async function language(b, lang) {
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const url = await img(p).evaluate(async (el) => { const c = document.createElement('canvas'); c.width = el.naturalWidth; c.height = el.naturalHeight; c.getContext('2d').drawImage(el, 0, 0); return c.toDataURL(); }); fs.writeFileSync(`${SHOTS}/picture-${lang}-${what.replace(/ /g, '-')}.png`, Buffer.from(url.split(',')[1], 'base64')); await shot(p, `sheet-${lang}-${what.replace(/ /g, '-')}`); }
     await done(x, `${lang}, ${what}`);
   }
+  const x = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }, { lang, prefs: { textSize: 'xl' } }), { p } = x;
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: door }).click();
+  await img(p).waitFor();
+  const cut = await sheet(p).evaluate((el) => [...el.querySelectorAll('button, button *, h2')].filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible').map((n) => n.textContent));
+  ok(!cut.length, `${lang}, with the largest text: every button can be read whole ${cut.join(' | ')}`);
+  await shot(p, `largest-${lang}`);
+  await done(x, `${lang}, the largest text`);
 }
 
 (async () => {
