@@ -36,9 +36,18 @@ The app works on its own copy and syncs when it can. Every window of the app on 
 | `wcw-outbox-done-v1` | ids of what was dealt with in the last minute, so that no window sends it again (WCW-D146) |
 | `wcw-sync-awake` | a time: the window that syncs just now is awake (WCW-D146) |
 
-Before you change any of them in code, read what is stored (`latestState()`, `reread()`, `catchUp()`): another window may have been there. The rules are WCW-D52, D144, D145, D146 and D149; two windows are tested in `src/lib/cloud/sync.test.ts` and `e2e/two-windows.cjs`.
+Before you change any of them in code, read what is stored (`latestState()`, `reread()`, `catchUp()`): another window may have been there. The rules are WCW-D52, D144, D145, D146, D149 and D168; two windows are tested in `src/lib/cloud/sync.test.ts` and `e2e/two-windows.cjs`, two phones in `e2e/both-two.cjs` and `e2e/budget-two.cjs`.
 
 A waiting change says whether its row was there before (`edit`) and which cost it corrects (`corrects`). An `edit` goes up as an update, never as an upsert: an upsert would make again what somebody deleted meanwhile (WCW-D149). So a new kind of thing writes its row with `write()` in `apply()`, and gets a line in `CHANGES` in `sync.test.ts`.
+
+An `edit` also says **what** was changed (WCW-D168), and only that goes up, so that somebody else's change to the same row stays. Two windows join each other's waiting changes, so a joined change must read the same, letter by letter, whichever window joined it (`follow()`): else they write it over each other without end.
+
+- `fields`: the columns. Columns the database checks together always go together (`ALONG` in `diff.ts`: begin, end and all-day; done and when; private and whose). A new column that depends on another one gets a line there. A change without `fields` (made by an older version of the app, or by an `add`) goes up whole.
+- `budget`: a budget is one row with lists in it, so what was changed in it (the amount; of which categories the amount, `lines`, or the name, `names`; which goals) is put into the row that is in the account at that moment (`joinBudget()` in `src/lib/domain/budget.ts`), and written only if nobody else wrote in between, else tried again. A category both made is theirs, and costs of mine in it are moved there. Another currency or another kind of budget (none, one amount, categories) is another budget and goes up whole. The open budget sheet joins the same way (`setBudget(…, opened)`).
+- `nth`: a payment says how many like it this phone knew (from, to, amount, currency and day), its own included. When the account has that many already, not counting those this phone is just deleting, it was written down twice and isn't sent.
+- Closing a poll makes a plan. If the poll is closed already with the same answer and another plan, that plan stays, and a yes goes there. Not when mine is no longer as the poll made it (`planTitle()`, its time, no note) or a cost, a question or a meal belongs to it: then there are two.
+
+Each of these looks at the account first and then writes. For a budget the database itself refuses the write if somebody was faster; for a payment and a poll's plan two phones uploading within the same tenth of a second can still both get through.
 
 ## Sign-in (client: PR #10, `src/lib/cloud/`)
 Email **one-time code** (`signInWithOtp` → `verifyOtp`, type `email`). We use a code rather than a magic link because a link opens in Safari, outside the installed iPhone app, so the person would not end up signed in inside the app.
