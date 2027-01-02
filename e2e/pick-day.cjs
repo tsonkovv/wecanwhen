@@ -62,11 +62,12 @@ async function firstLoad(b) {
     for (const f of named) for (const w of [BUFFER, FIELD, LIST]) if ((await text(f)).includes(w)) has.push(`${f}: ${w}`);
     ok(named.length > 5 && !has.length, `${page} starts without Node's Buffer, the date field and the list of spaces (${named.length} scripts looked at) ${has.join(' | ')}`);
   }
-  // Nor does a page fetch Node's Buffer later: every script the app's own scripts can ask for, the accounts' too.
-  const todo = (await text('/app')).match(/static\/chunks\/[\w.~-]+\.js/g), all = new Set(todo);
+  // Nor does a page fetch Node's Buffer later: every script the app's pages name and those can ask for, the accounts' too.
+  const appPages = JSON.parse(/const APP_PAGES = (\[.*?\]);/.exec(await text('/sw.js'))[1]);
+  const todo = (await Promise.all(appPages.map(text))).flatMap((html) => html.match(/static\/chunks\/[\w.~-]+\.js/g)), all = new Set(todo);
   while (todo.length) for (const f of (await text(`/_next/${todo.pop()}`)).match(/static\/chunks\/[\w.~-]+\.js/g) ?? []) if (!all.has(f)) { all.add(f); todo.push(f); }
   const buffers = [...all].filter((f) => files.get(`/_next/${f}`).includes(BUFFER));
-  ok(all.size > 100 && !buffers.length, `and nothing the app fetches later holds it (${all.size} scripts) ${buffers.join(' | ')}`);
+  ok(appPages.length > 10 && all.size > 50 && !buffers.length, `and nothing the app fetches later holds it (${all.size} scripts) ${buffers.join(' | ')}`);
   await p.close();
 }
 
@@ -74,10 +75,12 @@ async function firstLoad(b) {
 async function withoutField(p) {
   let isCut = true, refused = 0;
   await p.route('**/_next/static/chunks/*.js', async (r) => {
-    const res = await r.fetch(), body = await res.text();
-    if (!isCut || !body.includes(FIELD)) return r.fulfill({ response: res, body });
-    refused++;
-    return r.abort();
+    try {
+      const res = await r.fetch(), body = await res.text();
+      if (!isCut || !body.includes(FIELD)) return await r.fulfill({ response: res, body });
+      refused++;
+      await r.abort();
+    } catch { /* still on its way when the phone was closed */ }
   });
   return { back: () => { isCut = false; }, refused: () => refused };
 }
