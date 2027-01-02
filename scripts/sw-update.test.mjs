@@ -190,6 +190,20 @@ describe("sw.js caches the app only once it is opened (WCW-225)", () => {
     expect(w.fetched).toEqual([]);
   });
 
+  it("a file's name cut in two by the way Next writes a page is read as one (WCW-269)", async () => {
+    const d = device();
+    const files = new Map(V1);
+    // As in a built page: the data is a row of scripts cut by length, here in the middle of the only mention of a file.
+    const CUT = "/_next/static/chunks/2sv3pwq-ih_6r.js";
+    files.set(CUT, "only named in the data");
+    files.set("/app/install", `${V1.get("/app/install")}<script>self.__next_f.push([1,"53:\\"/_next/static/chunks/2sv3pwq-ih_"])</script><script>self.__next_f.push([1,"6r.js\\"\\n54:\\"${MAIN}\\""])</script>`);
+    await d.release("1.0.0-a", files, { firstInstall: true, windows: ["/"] });
+    const w = d.worker("1.0.0-a");
+    expect(await w.message({ type: "APP_OPENED" })).toBe(true);
+    expect(w.fetched.filter((u) => u.includes("2sv3pwq"))).toEqual([CUT]);
+    expect(d.entries("wcw-static-1.0.0-a")).toContain(CUT);
+  });
+
   it("a file that failed is fetched the next time the app opens, and only that file", async () => {
     const d = device();
     await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });

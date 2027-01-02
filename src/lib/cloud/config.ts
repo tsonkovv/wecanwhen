@@ -54,8 +54,7 @@ export function legacyKeyRole(jwt: string): string | null {
   try {
     const part = jwt.split(".")[1];
     const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
-    const json = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
-    const role = JSON.parse(json)?.role;
+    const role = JSON.parse(atob(b64))?.role;
     return typeof role === "string" ? role : null;
   } catch {
     return null;

@@ -2,26 +2,22 @@
 /**
  * Choice chips for the Add forms (WCW-069). One row that scrolls sideways instead of
  * wrapping into ragged lines, a clear filled state for the chosen one, a tap haptic.
- * Spaces show as chips with their colour while there are few; past that, a searchable menu.
+ * Today shows its ideas with these, so nothing heavy belongs in here: choosing a space, with
+ * its searchable menu, is in SpaceChoice.tsx (WCW-269).
  */
-import { peopleCount } from "@/lib/counts";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { RollingNumber } from "@/components/ui/RollingNumber";
-import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
-import type { State } from "@/lib/store";
 import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
 import { leftOut } from "@/lib/fitRows";
 import { tr } from "@/lib/i18n";
-import { spaceLabel } from "@/lib/spaceName";
 
 /**
  * The sideways row itself. Keeps the chosen chip in view: when something else picks it
@@ -130,39 +126,6 @@ export function ChipRow({ label, isLabelShown = false, labelEnd, chips, isPresse
       </ChipStrip>
       {description}
     </VStack>
-  );
-}
-
-const dot = (kind: string) => <span className={`swatch-dot hue-${hueFor(kind)}`} aria-hidden />;
-const MAX_SPACE_CHIPS = 5;
-
-/** Where it goes. Few spaces: chips with each space's colour. Many: a menu you can search. */
-export function SpaceChoice({ s, value, onChange, sharedOnly = false, isLabelHidden = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean; isLabelHidden?: boolean }) {
-  const spaces = s.spaces.filter((x) => !sharedOnly || x.kind !== "personal");
-  // One space is no choice: say nothing rather than show a lone chip.
-  if (spaces.length <= 1) return null;
-  if (spaces.length <= MAX_SPACE_CHIPS) {
-    return (
-      <ChipRow
-        label={tr("Space")}
-        isLabelShown={!isLabelHidden}
-        chips={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), icon: dot(x.kind) }))}
-        isPressed={(v) => v === value}
-        onPress={(v) => onChange(v)}
-      />
-    );
-  }
-  return (
-    <Selector
-      label={tr("Space")}
-      isLabelHidden={isLabelHidden}
-      hasSearch
-      searchPlaceholder={tr("Find a space")}
-      presentation="adaptive"
-      value={value}
-      onChange={(v) => v && onChange(v)}
-      options={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
-    />
   );
 }
 

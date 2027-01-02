@@ -40,6 +40,7 @@ import { sayInChat } from "@/lib/sayInChat";
 import { spaceLabel } from "@/lib/spaceName";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import { countWave1 } from "@/lib/togetherCount";
+import { DayField } from "./DayField";
 
 /** More tasks than this and the rest waits behind a tap; how many go is on the row above all the same. */
 const SHOWN = 5;
@@ -134,7 +135,7 @@ function Offer({ s, now, today, onLevel, onYes, onNo }: { s: State; now: number;
             </CheckboxList>
             {tasks.length > shown.length && <Button variant="ghost" width="100%" label={trn(tasks.length - shown.length, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); letTapSettle(); isMore.current = true; setShowAll(true); }} />}
             <Text type="label">{tr("Move to")}</Text>
-            <DayRow days={weekFrom(addDays(today, 1))} today={today} value={c.to} onPick={(d) => d && d > today && setOwn((o) => ({ ...o, to: d }))} />
+            <DayRow Field={DayField} days={weekFrom(addDays(today, 1))} today={today} value={c.to} onPick={(d) => d && d > today && setOwn((o) => ({ ...o, to: d }))} />
           </VStack>
         </Row>
       )}

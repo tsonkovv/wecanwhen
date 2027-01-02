@@ -41,6 +41,7 @@ import { notifyMoment } from "@/lib/push";
 import { spaceLabel } from "@/lib/spaceName";
 import { actions, ME, memberName, spaceById, type State } from "@/lib/store";
 import { countWave1 } from "@/lib/togetherCount";
+import { DayField } from "./DayField";
 
 const TAB: Record<Exclude<AskKind, "event">, string> = { task: "tasks", shopping: "shopping", poll: "polls", expense: "money" };
 const ICON = { event: "calendar", task: "checkCircle", shopping: "cart", poll: "poll", expense: "coins" } as const;
@@ -93,7 +94,7 @@ function about(s: State, v: AskView, now: number): { line?: string; /** Why they
 /** Another day for a plan of whole days: it stays as long as it is. */
 function OtherDays({ plan, now, onPick }: { plan: { start: number; end: number }; now: number; onPick: (to: Change) => void }) {
   const today = isoFromMs(now);
-  return <VStack gap={2}><Text type="label">{tr("Starting on")}</Text><DayRow days={weekFrom(today)} today={today} value={undefined} onPick={(day) => day && onPick(daysFrom(day, plan))} /></VStack>;
+  return <VStack gap={2}><Text type="label">{tr("Starting on")}</Text><DayRow Field={DayField} days={weekFrom(today)} today={today} value={undefined} onPick={(day) => day && onPick(daysFrom(day, plan))} /></VStack>;
 }
 
 /** Another time for a plan: times everybody shares first, each one tap, and any other below. */
@@ -112,7 +113,7 @@ function OtherTime({ s, v, now, onPick }: { s: State; v: AskView; now: number; o
       {free.map((x) => <Button key={x.start} variant="secondary" size="lg" width="100%" className="wrap-label" label={`${fmtDayShort(x.start)} · ${fmtTimeRange(x.start, x.end)}`} icon={<Icon icon={glyph("sparkles")} />} onClick={() => onPick(x)} />)}
       {own ? (
         <VStack gap={3}>
-          <DayRow days={weekFrom(today)} value={day} today={today} onPick={(d) => d && setDay(d)} />
+          <DayRow Field={DayField} days={weekFrom(today)} value={day} today={today} onPick={(d) => d && setDay(d)} />
           <HStack gap={3}>
             <TimeInput label={tr("From")} value={asTime(from)} onChange={(x) => x && setFrom(x)} width="100%" hourFormat={clockFormat()} />
             <TimeInput label={tr("To")} value={asTime(to)} onChange={(x) => x && setTo(x)} width="100%" hourFormat={clockFormat()} />
@@ -146,7 +147,7 @@ function ChangeIt({ s, v, now, onPick }: { s: State; v: AskView; now: number; on
       const e = s.events.find((x) => x.id === id);
       return e?.allDay ? <OtherDays plan={e} now={now} onPick={onPick} /> : <OtherTime s={s} v={v} now={now} onPick={onPick} />;
     }
-    case "task": return <VStack gap={2}><Text type="label">{tr("I can do it on")}</Text><DayRow days={weekFrom(today)} today={today} value={undefined} onPick={(day) => day && onPick({ day })} /></VStack>;
+    case "task": return <VStack gap={2}><Text type="label">{tr("I can do it on")}</Text><DayRow Field={DayField} days={weekFrom(today)} today={today} value={undefined} onPick={(day) => day && onPick({ day })} /></VStack>;
     case "shopping": return <OtherWords label={tr("What should be on the list?")} submit={tr("Save")} was={v.titles.join(", ")} read={(x) => (x.trim() ? { items: x } : tr("Type at least one item."))} onPick={onPick} />;
     case "poll": return <OtherWords label={tr("Another answer")} submit={tr("Suggest it")} read={(x) => (!x.trim() ? tr("Type an answer.") : { answer: x.trim() })} onPick={onPick} />;
     case "expense": {

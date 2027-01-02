@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { DateInput } from "@astryxdesign/core/DateInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -29,11 +30,12 @@ import { haptic } from "@/lib/prefs";
 import { repeatText } from "@/lib/repeatText";
 import { ME, memberName, type State } from "@/lib/store";
 import { SLOT_CHIPS } from "./AddForms";
-import { ChipStrip, SpaceChoice } from "./Chips";
+import { ChipStrip } from "./Chips";
 import { CURRENCY_OPTIONS } from "./currencies";
 import { DayRow, weekFrom } from "./DayRow";
 import { Form } from "./Form";
 import type { ADD_KINDS } from "./kinds";
+import { SpaceChoice } from "./SpaceChoice";
 
 type Kind = (typeof ADD_KINDS)[number];
 const MAX_ANSWERS = 8;
@@ -233,8 +235,8 @@ export function DropCard({ s, d, typed, kinds, today, clock, isSpaceGiven, onCha
             </span>
           </HStack>
         )}
-        {(d.kind === "event" || d.kind === "task") && <DayRow key={d.kind} days={weekFrom(today)} value={d.date} today={today} canClear={d.kind === "task"} onPick={(day) => onChange({ date: day })} />}
-        {d.kind === "expense" && <DayRow key="paid" days={[addDays(today, -1), today]} value={d.date} today={today} onPick={(day) => onChange({ date: day })} />}
+        {(d.kind === "event" || d.kind === "task") && <DayRow key={d.kind} Field={DateInput} days={weekFrom(today)} value={d.date} today={today} canClear={d.kind === "task"} onPick={(day) => onChange({ date: day })} />}
+        {d.kind === "expense" && <DayRow key="paid" Field={DateInput} days={[addDays(today, -1), today]} value={d.date} today={today} onPick={(day) => onChange({ date: day })} />}
         {d.kind === "event" && <TimeRow d={d} today={today} clock={clock} onChange={onChange} />}
         {!isSpaceGiven && d.space && <SpaceChoice s={s} value={d.space.id} onChange={(id) => onChange({ spaceId: id })} sharedOnly={d.kind === "poll"} isLabelHidden />}
 

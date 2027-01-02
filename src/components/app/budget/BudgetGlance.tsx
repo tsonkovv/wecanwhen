@@ -1,6 +1,5 @@
 "use client";
 import { useState, type CSSProperties } from "react";
-import dynamic from "next/dynamic";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -8,6 +7,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { onDemand } from "@/components/ui/onDemand";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BUDGET_KINDS } from "@/lib/domain/budgetMonth";
 import { capital, list, tr } from "@/lib/i18n";
@@ -21,8 +21,8 @@ import { monthName, readBudget, type BudgetRead } from "./read";
 import { headline } from "./words";
 import "./budget-page.css";
 
-// Once per budget, and it brings a date field: not something Today should wait for.
-const AddSeveral = dynamic(() => import("./AddSeveral").then((m) => m.AddSeveral), { ssr: false });
+// Once per budget, and it brings a date field: not something Today should wait for, or go down with when it can't be had.
+const AddSeveral = onDemand(() => import("./AddSeveral").then((m) => m.AddSeveral), null);
 
 /**
  * The budget in three lines, for Today and the space's Costs (WCW-223): the figure, the month
