@@ -5,7 +5,8 @@ import pg from "pg";
 import type { StripeGateway } from "../functions/_shared/billing";
 
 const DB = process.env.WCW_TEST_DATABASE_URL;
-const list = vi.fn(async () => ({ data: [{ invoice: { id: "in_1" } }] }));
+const list = vi.fn(async (): Promise<{ data: unknown[] }> => ({ data: [{ invoice: { id: "in_1" } }] }));
+const invoices = vi.fn();
 const subscriptions = { list: vi.fn(async () => ({ data: [{ id: "sub_1" }] })), search: vi.fn(async () => ({ data: [{ id: "sub_2" }] })) };
 const sessions = {
   create: vi.fn(async () => ({ id: "cs_1", url: "https://checkout.stripe.test/c/1" })),
@@ -13,7 +14,7 @@ const sessions = {
   expire: vi.fn(async () => ({})),
   retrieve: vi.fn(async () => ({ id: "cs_1" })),
 };
-vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; subscriptions = subscriptions; checkout = { sessions }; } }));
+vi.mock("npm:stripe@23", () => ({ default: class { static createFetchHttpClient() {} static createSubtleCryptoProvider() {} invoicePayments = { list }; invoices = { list: invoices }; subscriptions = subscriptions; checkout = { sessions }; } }));
 vi.mock("npm:@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
 async function gateway() {
   vi.stubGlobal("Deno", { env: { get: () => "x" } });
@@ -51,6 +52,18 @@ it("one checkout per space: lists this customer's sessions, closes one by its id
 it("a purchase is read with its price and with the charge that says whether it was given back (WCW-272)", async () => {
   await (await gateway()).retrieveCheckoutSession("cs_1");
   expect(sessions.retrieve).toHaveBeenCalledWith("cs_1", { expand: ["line_items.data.price", "payment_intent.latest_charge"] });
+});
+
+it("other payments are read from this subscription's paid invoices, only the wanted ones, each with its charge (WCW-273)", async () => {
+  const stripe = await gateway();
+  const invoice = (id: string, amount: number) => ({ id, lines: { data: [{ amount, period: { start: 1, end: 2 } }] } });
+  const payment = { amount_paid: 499, payment: { payment_intent: { id: "pi_2", latest_charge: { refunded: false } } } };
+  invoices.mockResolvedValueOnce({ data: [invoice("in_2", 499), invoice("in_free", 0)] });
+  list.mockClear().mockResolvedValueOnce({ data: [payment] });
+  expect(await stripe.paymentsOf("sub_1", (inv) => inv.lines.data[0].amount > 0)).toEqual([payment]);
+  expect(invoices.mock.calls).toEqual([[{ subscription: "sub_1", status: "paid", limit: 100 }]]);
+  // four levels is the most Stripe expands; its mock server lets more through
+  expect(list.mock.calls).toEqual([[{ invoice: "in_2", status: "paid", expand: ["data.payment.payment_intent.latest_charge"], limit: 100 }]]);
 });
 
 it.skipIf(!DB)("every database call uses the function's own argument names (Supabase calls by name)", async () => {

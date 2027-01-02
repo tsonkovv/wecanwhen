@@ -27,6 +27,8 @@ import {
   type StripeCheckoutSessionLike,
   type StripeEventLike,
   type StripeGateway,
+  type StripeInvoiceLike,
+  type StripeInvoicePaymentLike,
   type StripeSubscriptionLike,
   type SubscriptionSnapshot,
   type UserScope,
@@ -222,13 +224,33 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       if (this.failNextInvoiceLookup) { this.failNextInvoiceLookup = false; throw new Error("stripe unavailable"); }
       return structuredClone(this.invoices.get(pi) ?? []);
     }
-    /** What Stripe does when a subscription's invoice is paid, the first one or a renewal: the charge. It names no invoice (gone from the API since 2025-03-31). */
-    payInvoice(subId: string, created = nowSec()): Record<string, unknown> {
+    /** Payment → its invoice as Stripe keeps it: the days it pays for, and its payments with their charges. */
+    bills = new Map<string, StripeInvoiceLike & { sub: string; status: string; period_start: number; period_end: number; payments: StripeInvoicePaymentLike[] }>();
+    failNextPaymentLookup = false;
+    async paymentsOf(subId: string, wanted: (invoice: StripeInvoiceLike) => boolean) {
+      if (this.failNextPaymentLookup) { this.failNextPaymentLookup = false; throw new Error("stripe unavailable"); }
+      const paid = [...new Set(this.bills.values())].filter((b) => b.sub === subId && b.status === "paid");
+      return structuredClone(paid.filter(wanted).flatMap((b) => b.payments));
+    }
+    /**
+     * What Stripe does when a subscription's invoice is paid, the first one or a renewal: the charge. It names no invoice (gone from the API since 2025-03-31).
+     * It pays for the days `from` to `to`, counted from now. `on`: a charge whose invoice takes this payment too.
+     */
+    payInvoice(subId: string, { from = -1, to = 29, on }: { from?: number; to?: number; on?: Record<string, unknown> } = {}): Record<string, unknown> {
       const sub = this.subs.get(subId)!;
       const n = this.invoices.size + 1;
       const pi = `pi_${this.run}i${n}`;
+      const charge = { id: `ch_${this.run}${n}`, customer: sub.customer, payment_intent: pi, amount: 499, amount_refunded: 0, refunded: false, created: nowSec() };
+      const day = (d: number) => nowSec() + d * 86400;
+      const bill = on ? this.bills.get(on.payment_intent as string)! : {
+        sub: subId, status: "paid", payments: [],
+        lines: { data: [{ amount: 499, period: { start: day(from), end: day(to) } }] },
+        period_start: day(from - 30), period_end: day(from), // like Stripe's: the month before, not the one it pays for
+      };
+      bill.payments.push({ amount_paid: 499, status_transitions: { paid_at: nowSec() }, payment: { payment_intent: { id: pi, latest_charge: charge } } });
+      this.bills.set(pi, bill);
       this.invoices.set(pi, [{ id: `in_${this.run}${n}`, parent: { type: "subscription_details", subscription_details: { subscription: subId } } }]);
-      return { id: `ch_${this.run}${n}`, customer: sub.customer, payment_intent: pi, amount: 499, amount_refunded: 0, refunded: false, created };
+      return charge;
     }
     portalFlows: Array<string | undefined> = [];
     async createPortalSession(c: string, ret: string, flow?: string) {
@@ -267,8 +289,8 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     const res = await webhook()(new Request("https://fn.test/stripe-webhook", { method: "POST", headers: { "stripe-signature": sig }, body: payload }));
     return { status: res.status, body: (await res.json()) as { outcome?: string; error?: string } };
   }
-  /** Stripe's event after the whole charge was given back. */
-  const refundOf = (charge: Record<string, unknown>) => event("charge.refunded", { ...charge, refunded: true, amount_refunded: charge.amount });
+  /** The whole charge is given back: Stripe marks it and sends the event. */
+  const refundOf = (charge: Record<string, unknown>) => event("charge.refunded", Object.assign(charge, { refunded: true, amount_refunded: charge.amount }));
   const subEvent = (type: string, subId: string) => event(type, fake.subs.get(subId) as unknown as Record<string, unknown>);
 
   async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config, now?: () => Date) {
@@ -793,6 +815,104 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect((await deliver(refundOf(fake.payInvoice(first.id)))).body.outcome).toBe("revoked");
       expect(fake.cancelled).toEqual([first.id]);
       expect(await isPro(space)).toBe(true);
+    });
+
+    it("a charge taken twice: giving one back leaves Pro and the subscription on, giving both back ends them (WCW-273)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const subId = await buyPro(owner, space);
+      const [first, second] = [fake.payInvoice(subId), fake.payInvoice(subId)];
+      const row = async () => (await pool.query("select status, revoked_at is not null r from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
+
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const ev = refundOf(second);
+      const answer = await deliver(ev);
+      const lines = logged.mock.calls.flat();
+      logged.mockRestore();
+      expect(answer).toMatchObject({ status: 200, body: { outcome: "ignored:period_still_paid" } });
+      expect(lines).toEqual([expect.stringMatching(new RegExp(`${ev.id}.*ignored:period_still_paid`))]); // for a person to look at
+      expect((await pool.query("select outcome from private.stripe_events where id = $1", [ev.id])).rows).toEqual([{ outcome: "ignored:period_still_paid" }]);
+      expect(await isPro(space)).toBe(true);
+      expect(await row()).toEqual({ status: "active", r: false });
+      expect(fake.cancelled).toEqual([]);
+
+      expect((await deliver(refundOf(first))).body.outcome).toBe("revoked");
+      expect(await isPro(space)).toBe(false);
+      expect(await row()).toEqual({ status: "canceled", r: true });
+      expect(fake.cancelled).toEqual([subId]);
+    });
+
+    it("after a full refund only another payment that stands and covers that day keeps Pro (WCW-273)", async () => {
+      const bill = (charge: Record<string, unknown>) => fake.bills.get(charge.payment_intent as string)!;
+      // what else there is, whether Pro stays, and how it came about: returns the charge that is given back
+      const cases: Array<[string, boolean, (sub: string) => Record<string, unknown>]> = [
+        ["a second payment on the same invoice", true, (sub) => { const c = fake.payInvoice(sub); fake.payInvoice(sub, { on: c }); return c; }],
+        ["another payment, partly given back", true, (sub) => { fake.payInvoice(sub).amount_refunded = 100; return fake.payInvoice(sub); }],
+        ["this month, when an old month is given back", true, (sub) => { fake.payInvoice(sub); return fake.payInvoice(sub, { from: -31, to: -1 }); }],
+        ["the next invoice, open and unpaid", false, (sub) => { bill(fake.payInvoice(sub, { from: -3, to: 27 })).status = "open"; return fake.payInvoice(sub, { from: -33, to: -3 }); }],
+        ["last month, when the renewal is given back", false, (sub) => { fake.payInvoice(sub, { from: -31, to: -1 }); return fake.payInvoice(sub); }],
+        ["a month that hasn't begun", false, (sub) => { fake.payInvoice(sub, { from: 29, to: 59 }); return fake.payInvoice(sub); }],
+        ["an invoice of zero", false, (sub) => { bill(fake.payInvoice(sub)).payments[0].amount_paid = 0; return fake.payInvoice(sub); }],
+        ["a free trial on an invoice paid for something else", false, (sub) => { bill(fake.payInvoice(sub)).lines.data[0].amount = 0; return fake.payInvoice(sub); }],
+        ["an invoice paid outside Stripe", false, (sub) => { bill(fake.payInvoice(sub)).payments[0].payment = {}; return fake.payInvoice(sub); }],
+        ["the refunded payment itself, before Stripe's copy says so", false, (sub) => ({ ...fake.payInvoice(sub) })],
+      ];
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      for (const [what, stays, setUp] of cases) {
+        const owner = await newUser("Ana");
+        const space = await newSpace(owner);
+        const subId = await buyPro(owner, space);
+        const { outcome } = (await deliver(refundOf(setUp(subId)))).body;
+        expect.soft({ outcome, pro: await isPro(space), cancelled: fake.cancelled.includes(subId) }, what)
+          .toEqual(stays ? { outcome: "ignored:period_still_paid", pro: true, cancelled: false } : { outcome: "revoked", pro: false, cancelled: true });
+      }
+      logged.mockRestore();
+    });
+
+    it("one of two charges given back before we hear of the purchase: Pro comes on and stays (WCW-273)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      const sub = fake.pay(fake.sessions.at(-1)!.p); // paid at Stripe, and we haven't heard of it yet
+      const [first, second] = [fake.payInvoice(sub.id), fake.payInvoice(sub.id)];
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { outcome } = (await deliver(refundOf(first))).body;
+      logged.mockRestore();
+      expect(outcome).toBe("ignored:period_still_paid");
+      expect((await deliver(subEvent("customer.subscription.created", sub.id))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(true);
+      expect(fake.cancelled).toEqual([]);
+      expect((await deliver(refundOf(second))).body.outcome).toBe("revoked");
+      expect(await isPro(space)).toBe(false);
+    });
+
+    it("Stripe failing halfway through a refund: the retry decides the same (WCW-273)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const subId = await buyPro(owner, space);
+      const [first, second] = [fake.payInvoice(subId), fake.payInvoice(subId)];
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      // the other payment can't be looked up: we don't guess, nothing changes
+      const one = refundOf(first);
+      fake.failNextPaymentLookup = true;
+      const failed = await deliver(one);
+      const stillPro = await isPro(space);
+      const retried = await deliver(one);
+      // both given back: Pro has ended here, the cancel fails, and Stripe takes the next payment before it sends the event again
+      const both = { ...refundOf(second), created: nowSec() - 3600 };
+      fake.failNextCancel = true;
+      const failedCancel = await deliver(both);
+      fake.payInvoice(subId);
+      const retriedCancel = await deliver(both);
+      logged.mockRestore();
+      expect(failed.status).toBe(500);
+      expect(stillPro).toBe(true);
+      expect(retried).toMatchObject({ status: 200, body: { outcome: "ignored:period_still_paid" } });
+      expect(failedCancel.status).toBe(500);
+      // otherwise Stripe would go on charging for a Pro that is off
+      expect(retriedCancel).toMatchObject({ status: 200, body: { outcome: "revoked" } });
+      expect(fake.cancelled).toEqual([subId]);
+      expect(await isPro(space)).toBe(false);
     });
 
     it("a refund that overtakes the purchase still ends Pro, and the late purchase doesn't bring it back", async () => {

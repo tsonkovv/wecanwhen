@@ -13,6 +13,8 @@
  *    converge on Stripe's current state.
  *  - A full refund ends Pro immediately and stops future renewals, only for
  *    what that payment paid for: one customer can pay for several spaces.
+ *    It changes nothing while another payment covers the same day: a charge
+ *    taken twice is given back in full (/terms#refunds, WCW-273).
  */
 
 /* ------------------------------------------------------------------ catalogue */
@@ -138,6 +140,16 @@ export interface StripeCheckoutSessionLike {
   metadata: Record<string, string> | null;
   line_items?: { data: Array<{ price: StripePriceLike | null }> } | null;
 }
+/** What an invoice pays for. Only its lines say which time: its own period_start and period_end are another window (Stripe's docs). */
+export interface StripeInvoiceLike {
+  lines: { data: Array<{ amount: number; period: { start: number; end: number } }> };
+}
+/** A payment on an invoice, with its charge expanded. Every Checkout payment has a payment intent; one made outside Stripe has none. */
+export interface StripeInvoicePaymentLike {
+  amount_paid: number | null;
+  status_transitions: { paid_at: number | null };
+  payment: { payment_intent?: { id: string; latest_charge: { refunded: boolean } | null } };
+}
 export interface StripeEventLike {
   id: string;
   type: string;
@@ -224,6 +236,8 @@ export interface StripeGateway {
   cancelSubscriptionNow(id: string): Promise<void>;
   /** The invoices a payment paid. Stripe's charges and payments don't name their invoice any more (API 2025-03-31). */
   invoicesPaidBy(paymentIntentId: string): Promise<Record<string, unknown>[]>;
+  /** The payments on this subscription's paid invoices, only of the invoices `wanted` picks, each with its charge. */
+  paymentsOf(subscriptionId: string, wanted: (invoice: StripeInvoiceLike) => boolean): Promise<StripeInvoicePaymentLike[]>;
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
   /** The customer's newest Checkout Sessions, each in the state it is in now. */
   checkoutSessionsOf(customerId: string): Promise<StripeCheckoutSessionLike[]>;
@@ -465,6 +479,19 @@ async function subscriptionPaidBy(paymentIntentId: string, d: WebhookDeps): Prom
   return ids.size === 1 ? [...ids][0] : null;
 }
 
+/**
+ * Does another payment of this subscription, one that isn't refunded, cover the moment of this refund (`at`)?
+ * Only what was paid by then counts: a retry must not decide otherwise once Pro has ended here, or Stripe goes on charging for nothing.
+ */
+async function coveredByAnother(subId: string, refundedPi: string, at: number, d: WebhookDeps): Promise<boolean> {
+  const payments = await d.stripe.paymentsOf(subId, (invoice) =>
+    invoice.lines.data.some((l) => l.amount > 0 && l.period.start <= at && at <= l.period.end));
+  return payments.some((p) => {
+    const pi = p.payment.payment_intent;
+    return !!p.amount_paid && (p.status_transitions.paid_at ?? 0) <= at && !!pi && pi.id !== refundedPi && pi.latest_charge?.refunded === false;
+  });
+}
+
 /** Process one verified event. Returns the outcome stored with the event. Throws → caller answers 500 → Stripe retries. */
 export async function processEvent(event: StripeEventLike, d: WebhookDeps): Promise<string> {
   const obj = event.data.object;
@@ -500,6 +527,8 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       const subId = pi && (await subscriptionPaidBy(pi, d));
       // The refund can arrive before the purchase: store the subscription first, or the late purchase turns Pro on again.
       if (subId) await reconcile(subId, d);
+      // A charge taken twice, or an older month: today is still paid for, so Pro and the subscription stay.
+      if (pi && subId && (await coveredByAnother(subId, pi, event.created, d))) return "ignored:period_still_paid";
       // No match: nothing changes, and a person looks at it (engineering/BILLING.md, Operations).
       if (!subId || !(await d.store.revokeSubscriptionForRefund(subId, reason))) return "rejected:refund_unmatched";
       const sub = await d.stripe.retrieveSubscription(subId);
@@ -534,7 +563,8 @@ export async function handleWebhookEvent(event: StripeEventLike, d: WebhookDeps)
   try {
     const outcome = await processEvent(event, d);
     await d.store.finishEvent(event.id, outcome);
-    if (outcome.startsWith("rejected:")) console.error(`stripe event ${event.id} rejected: ${outcome}`);
+    // For a person to look at (engineering/BILLING.md, Operations).
+    if (outcome.startsWith("rejected:") || outcome === "ignored:period_still_paid") console.error(`stripe event ${event.id} needs a look: ${outcome}`);
     return { status: 200, outcome };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

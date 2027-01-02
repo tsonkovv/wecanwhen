@@ -17,6 +17,7 @@ import {
   type StripeCheckoutSessionLike,
   type StripeEventLike,
   type StripeGateway,
+  type StripeInvoicePaymentLike,
   type StripeSubscriptionLike,
   type UserScope,
 } from "./billing.ts";
@@ -71,6 +72,14 @@ export const stripe: StripeGateway = {
       limit: 100,
     });
     return r.data.map((p) => p.invoice) as unknown as Record<string, unknown>[];
+  },
+  async paymentsOf(subscriptionId, wanted) {
+    // Newest first: one page is years of renewals.
+    const invoices = await stripeClient.invoices.list({ subscription: subscriptionId, status: "paid", limit: 100 });
+    // Asked per invoice: Stripe expands four levels at most, and seen from the invoices list the charge is six down.
+    const pages = await Promise.all(invoices.data.filter(wanted).map((invoice) =>
+      stripeClient.invoicePayments.list({ invoice: invoice.id, status: "paid", expand: ["data.payment.payment_intent.latest_charge"], limit: 100 })));
+    return pages.flatMap((page) => page.data) as unknown as StripeInvoicePaymentLike[];
   },
   async priceIdForLookupKey(key) {
     const r = await stripeClient.prices.list({ lookup_keys: [key], active: true, limit: 1 });
