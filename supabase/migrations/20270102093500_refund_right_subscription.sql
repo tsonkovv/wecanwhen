@@ -3,8 +3,9 @@
 --
 -- Until now billing_revoke_for_refund() took the customer's newest subscription
 -- older than the charge. That was right while a person could pay for one space.
--- Since 20261221153000_pro_each_space.sql they can pay for several, and then a
--- refund for the older space ended Pro in the newer one and cancelled it.
+-- Since 20261221153000_pro_each_space.sql they can pay for several, and then
+-- giving back a later payment for the older space ended Pro in the newer one and
+-- cancelled it.
 --
 -- The stripe-webhook function now asks Stripe which subscription's invoice the
 -- refunded payment paid and names that subscription here. Nothing is guessed: an

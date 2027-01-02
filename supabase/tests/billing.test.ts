@@ -128,7 +128,9 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       if (!s) throw new Error(`no such subscription ${id}`);
       return structuredClone(s);
     }
+    failNextCancel = false;
     async cancelSubscriptionNow(id: string) {
+      if (this.failNextCancel) { this.failNextCancel = false; throw new Error("stripe unavailable"); }
       this.cancelled.push(id);
       this.update(id, { status: "canceled", ended_at: nowSec() });
     }
@@ -520,6 +522,12 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(((await status(owner, space)).subscription)).toBeNull(); // canceled subscriptions are not shown as current
       const row = (await pool.query("select status, revoked_at is not null r, revoke_reason from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
       expect(row).toEqual({ status: "canceled", r: true, revoke_reason: `refund:${charge.id}` });
+      // a second payment of the same subscription given back: nothing left to end, and the first reason stays
+      const mark = async () => (await pool.query("select revoked_at, revoke_reason from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
+      const first = await mark();
+      expect((await deliver(refundOf(fake.payInvoice(subId)))).body.outcome).toBe("revoked");
+      expect(await mark()).toEqual(first);
+      expect(fake.cancelled).toEqual([subId]);
     });
 
     it("one customer, two paid spaces: a refund ends Pro only for the space it paid for (WCW-265)", async () => {
@@ -618,6 +626,10 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect((await deliver(ev)).status).toBe(500);
       expect(await isPro(space)).toBe(true);
       expect(fake.cancelled).toEqual([]);
+      // found this time, but cancelling fails: if we took that for done, Stripe would go on charging
+      fake.update(subId, { status: "past_due" });
+      fake.failNextCancel = true;
+      expect((await deliver(ev)).status).toBe(500);
       expect(await deliver(ev)).toMatchObject({ status: 200, body: { outcome: "revoked" } });
       expect(await isPro(space)).toBe(false);
       expect(fake.cancelled).toEqual([subId]);

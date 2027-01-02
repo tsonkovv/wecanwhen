@@ -57,5 +57,6 @@ A standard secret key (`sk_live_…`, Developers → API keys → Standard keys)
 ## Operations
 - Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription, only for the space that payment paid for; the customer's other spaces keep Pro. Partial refunds change nothing.
 - A full refund with outcome `rejected:refund_unmatched` changed nothing: the payment paid no subscription we know, or more than one. Look the payment up in Stripe. If it was for Pro, cancel that subscription there (**Cancel immediately**); the webhook then ends Pro for its space.
+- Did a refund end the wrong Pro before WCW-265 was live? Look at once, when it goes live, and compare each row with the payment in Stripe (`revoke_reason` names the charge): `select * from private.space_subscriptions where revoke_reason like 'refund:%' and stripe_customer_id in (select stripe_customer_id from private.space_subscriptions group by 1 having count(*) > 1);`
 - Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%';`
 - Two live subscriptions on one space (should not happen; checkout blocks it): `select space_id from private.space_subscriptions where status in ('active','trialing','past_due') group by 1 having count(*) > 1;` → refund and cancel the newer one.
