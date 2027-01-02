@@ -11,7 +11,8 @@
  *  - Pro is granted only from verified webhooks, and every webhook re-reads the
  *    subscription from the Stripe API, so duplicate, late or out-of-order events
  *    converge on Stripe's current state.
- *  - A full refund ends Pro immediately and stops future renewals.
+ *  - A full refund ends Pro immediately and stops future renewals, only for
+ *    what that payment paid for: one customer can pay for several spaces.
  */
 
 /* ------------------------------------------------------------------ catalogue */
@@ -142,7 +143,8 @@ export interface BillingStore {
   beginEvent(id: string, type: string, createdIso: string): Promise<"process" | "duplicate">;
   finishEvent(id: string, outcome: string, error?: string): Promise<void>;
   applySubscription(snapshot: SubscriptionSnapshot): Promise<string>;
-  revokeForRefund(customerId: string, chargeCreatedIso: string, reason: string): Promise<string | null>;
+  /** Returns the subscription's id, or null if we don't know it (then nothing changed). */
+  revokeSubscriptionForRefund(subscriptionId: string, reason: string): Promise<string | null>;
   applyLifetime(pass: LifetimeSnapshot): Promise<string>;
   /** Returns the pass's session id, or null if that payment was not a lifetime pass. */
   revokeLifetimeForRefund(paymentIntentId: string, reason: string): Promise<string | null>;
@@ -205,6 +207,8 @@ export interface GiftCheckoutParams {
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
   cancelSubscriptionNow(id: string): Promise<void>;
+  /** The invoices a payment paid. Stripe's charges and payments don't name their invoice any more (API 2025-03-31). */
+  invoicesPaidBy(paymentIntentId: string): Promise<Record<string, unknown>[]>;
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
   priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey | GiftLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
@@ -407,6 +411,12 @@ function subscriptionIdOfInvoice(inv: Record<string, unknown>): string | null {
   return s == null ? null : typeof s === "string" ? s : s.id;
 }
 
+/** The subscription whose invoice this payment paid. null when there is none, or more than one: then it is not ours to guess. */
+async function subscriptionPaidBy(paymentIntentId: string, d: WebhookDeps): Promise<string | null> {
+  const ids = new Set((await d.stripe.invoicesPaidBy(paymentIntentId)).map(subscriptionIdOfInvoice).filter((id) => id !== null));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
 /** Process one verified event. Returns the outcome stored with the event. Throws → caller answers 500 → Stripe retries. */
 export async function processEvent(event: StripeEventLike, d: WebhookDeps): Promise<string> {
   const obj = event.data.object;
@@ -433,14 +443,17 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
     }
     case "charge.refunded": {
       // Only a FULL refund ends Pro. Partial refunds (goodwill) change nothing.
-      if (obj.refunded !== true || !obj.customer) return "ignored:partial_refund";
-      const customer = typeof obj.customer === "string" ? obj.customer : (obj.customer as { id: string }).id;
-      // A lifetime pass is matched by its payment; a subscription by customer and date.
+      if (obj.refunded !== true) return "ignored:partial_refund";
+      // Matched by the payment itself, never by customer and date (WCW-265).
       const pi = idOf(obj.payment_intent as string | { id: string } | null | undefined);
-      if (pi && (await d.store.revokeLifetimeForRefund(pi, `refund:${obj.id as string}`))) return "revoked:lifetime";
-      if (pi && (await d.store.revokeGiftForRefund(pi, `refund:${obj.id as string}`))) return "revoked:gift";
-      const subId = await d.store.revokeForRefund(customer, iso(obj.created as number)!, `refund:${obj.id as string}`);
-      if (!subId) return "ignored:no_subscription";
+      const reason = `refund:${obj.id as string}`;
+      if (pi && (await d.store.revokeLifetimeForRefund(pi, reason))) return "revoked:lifetime";
+      if (pi && (await d.store.revokeGiftForRefund(pi, reason))) return "revoked:gift";
+      const subId = pi && (await subscriptionPaidBy(pi, d));
+      // The refund can arrive before the purchase: store the subscription first, or the late purchase turns Pro on again.
+      if (subId) await reconcile(subId, d);
+      // No match: nothing changes, and a person looks at it (engineering/BILLING.md, Operations).
+      if (!subId || !(await d.store.revokeSubscriptionForRefund(subId, reason))) return "rejected:refund_unmatched";
       const sub = await d.stripe.retrieveSubscription(subId);
       if (!["canceled", "incomplete_expired"].includes(sub.status)) await d.stripe.cancelSubscriptionNow(subId);
       await reconcile(subId, d);
@@ -473,6 +486,7 @@ export async function handleWebhookEvent(event: StripeEventLike, d: WebhookDeps)
     return { status: 200, outcome };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    console.error(`stripe event ${event.id} failed, Stripe sends it again: ${message}`);
     await d.store.finishEvent(event.id, "error", message.slice(0, 500)).catch(() => {});
     return { status: 500, outcome: "error" };
   }
