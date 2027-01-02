@@ -32,9 +32,9 @@ export const othersWithAccount = (space: { members: readonly PersonLike[] } | un
 /** The names in a space that nobody has joined for yet. Somebody who deleted their account isn't waited for. */
 export const notJoined = <M extends PersonLike>(space: { members: readonly M[] }): M[] => space.members.filter((m) => m.id !== ME && !m.account && m.name !== FORMER_MEMBER);
 
-/** The others who are really here. Without accounts in the build (`canJoin` false) a name is all there can be, so there it counts. */
+/** The others who are really here. Without accounts in the build (`canJoin` false) a name is all there can be, so there it counts; somebody who deleted their account is no longer here. */
 export const othersHere = (space: { members: readonly PersonLike[] } | undefined, canJoin: boolean): Set<string> =>
-  canJoin ? othersWithAccount(space) : new Set((space?.members ?? []).filter((m) => m.id !== ME).map((m) => m.id));
+  canJoin ? othersWithAccount(space) : new Set((space?.members ?? []).filter((m) => m.id !== ME && m.name !== FORMER_MEMBER).map((m) => m.id));
 
 /** Somebody else is in one of your spaces. */
 export const hasSomebody = (spaces: readonly SpaceLike[], canJoin: boolean): boolean =>

@@ -5,7 +5,7 @@
  *
  * WAVE1_COUNT_ON is the founder's switch: the privacy page says what is counted, and its sentence follows this switch.
  * On since Plamen's yes of 2026-12-30 ("Yes, with counting"). The sentence names only what people can do already: the
- * lighter day and Today's ticks are in it since 0.9.0, the week's picture joins it with its own slice.
+ * lighter day and Today's ticks are in it since 0.9.0, the week's picture since 0.10.0.
  * No framework imports.
  */
 export const WAVE1_COUNT_ON: boolean = true;

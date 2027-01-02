@@ -75,9 +75,10 @@ const LONGEST_MS = 13 * HOUR;
 /**
  * The shifts somebody has that begin in these days. Free and busy don't say what a time is, and a wrong word would go out to
  * everybody, so a time is called a shift only by hours that can hardly be anything else: a common rota's, or the same on three
- * days. An ordinary working day, sleep after a night, a day away and the hours left unticked in a link stay plain busy.
+ * days. An ordinary working day, sleep after a night, a day away and the hours left unticked in a link stay plain busy. One that
+ * is over before the paper begins isn't drawn, so it has no word either.
  */
-function shiftsOf(entries: AvailabilityEntry[], days: string[]): { kind: ShiftWord; day: string }[] {
+function shiftsOf(entries: AvailabilityEntry[], days: string[], begins: number): { kind: ShiftWord; day: string }[] {
   const long = entries.filter((a) => a.status === "busy" && a.end - a.start >= LONG_BUSY_MS), theirs = long.filter((a) => days.includes(isoFromMs(a.start)));
   const isNight = (a: AvailabilityEntry) => isNightShift(a, localHour), length = (a: AvailabilityEntry) => a.end - a.start;
   const hours = (a: AvailabilityEntry) => `${hhmmFromMs(a.start)}-${hhmmFromMs(a.end)}`;
@@ -89,7 +90,7 @@ function shiftsOf(entries: AvailabilityEntry[], days: string[]): { kind: ShiftWo
   // Asleep every night of the week: nobody works seven of them, unless they are longer than a night's sleep.
   const slept = new Set(theirs.filter((a) => isNight(a) && length(a) <= 9 * HOUR).map((a) => isoFromMs(a.start))).size === days.length;
   return theirs.flatMap((a): { kind: ShiftWord; day: string }[] => {
-    if (isWorkday(a) || (!isKnown(a) && (length(a) > LONGEST_MS || isSleep(a) || isUnticked(a) || !isOften(a)))) return [];
+    if (a.end <= begins || isWorkday(a) || (!isKnown(a) && (length(a) > LONGEST_MS || isSleep(a) || isUnticked(a) || !isOften(a)))) return [];
     const from = localHour(a.start);
     if (isNight(a)) return slept && length(a) <= 9 * HOUR ? [] : [{ kind: "night", day: isoFromMs(a.start) }];
     return [{ kind: length(a) > NIGHT_MAX_MS ? "long" : from < 7 ? "early" : from < 12 ? "day" : "late", day: isoFromMs(a.start) }];
@@ -115,7 +116,8 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   const isOff = (e: CalEvent) => log[e.id]?.a === "moved" || log[e.id]?.a === "missed";
   const saysNo = (e: CalEvent) => ids.filter((id) => e.rsvp?.[id] === "no").length;
   // A plan of the space, whoever looks: at least two of us come.
-  const ours = s.events.filter((e) => e.spaceId === sp.id && e.end > from && isoFromMs(e.start) < next && ids.length - saysNo(e) >= 2 && !isOff(e));
+  // It stands on the day it begins, also before that day's paper does: a taxi at 3:30 on Monday is Monday's.
+  const ours = s.events.filter((e) => e.spaceId === sp.id && (e.end > from || isoFromMs(e.start) >= days[0]) && isoFromMs(e.start) < next && ids.length - saysNo(e) >= 2 && !isOff(e));
   const plans = [...ours].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)).map((e) => {
     const col = Math.max(0, days.indexOf(isoFromMs(e.start)));
     return { id: e.id, title: e.title, col, last: Math.max(col, days.filter((day) => atLocal(day, "06:00") < e.end).length - 1), isOver: e.end <= now };
@@ -143,12 +145,13 @@ export function weekPictureOf(s: State, sp: Space, weekStart: string, log: KeptL
   const withHours = (h: number) => awake.flatMap((ms, col) => (ms >= h * HOUR ? [col] : []));
   const freeDays = withHours(2).length ? withHours(2) : withHours(1);
 
-  // Hours that are all one person's say whose they are. My own I may send around, somebody else's I may not.
-  const speaks = ids.filter((id) => said.some((a) => a.memberId === id) || taskBusy(known, sp.id, id).some((x) => x.start < to && x.end > from));
-  const isTheirs = speaks.length === 1 && speaks[0] !== ME;
-  const busy = isTheirs ? [] : columns(days, [...said.filter((a) => a.status === "busy" && !isLinkNight(a)), ...ids.flatMap((id) => taskBusy(known, sp.id, id))]);
+  // Hours that are all one person's say whose they are. My own I may send around, somebody else's I may not. Saying when I'm free makes them no less theirs.
+  const marked = said.filter((a) => a.status === "busy" && !isLinkNight(a)), tasks = ids.map((id) => ({ id, times: taskBusy(known, sp.id, id) }));
+  const owners = ids.filter((id) => marked.some((a) => a.memberId === id) || tasks.some((t) => t.id === id && t.times.some((x) => x.start < to && x.end > from)));
+  const isTheirs = owners.length === 1 && owners[0] !== ME;
+  const busy = isTheirs ? [] : columns(days, [...marked, ...tasks.flatMap((t) => t.times)]);
   const near = isTheirs ? [] : s.availability.filter((a) => a.spaceId === sp.id && a.start > from - AROUND * DAY_MS && a.start < to + AROUND * DAY_MS);
-  const all = ids.flatMap((id) => shiftsOf(near.filter((a) => a.memberId === id), days));
+  const all = ids.flatMap((id) => shiftsOf(near.filter((a) => a.memberId === id), days, from));
   const shifts = WORDS.map((kind) => ({ kind, count: new Set(all.flatMap((x) => (x.kind === kind ? [x.day] : []))).size })).filter((x) => x.count);
 
   const total = (ws: { start: number; end: number }[]) => ws.reduce((n, w) => n + w.end - w.start, 0);

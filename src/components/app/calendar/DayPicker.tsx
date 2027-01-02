@@ -94,7 +94,7 @@ export function DayPicker({ s, now, today, selected, onSelect, shiftOn }: Props)
             {away && <Button variant="ghost" label={tr("Back to today")} onClick={() => turnTo(month ? today.slice(0, 7) : startOfWeek(today, first))} />}
             <Button variant="ghost" label={tr("Paint my days")} href="/app/paint" icon={canShare ? undefined : <Icon icon={glyph("pencil")} />} />
             {/* A week that is over has nothing left to ask anybody. */}
-            {canShare && addDays(startOfWeek(selected, first), 6) >= today && <Button variant="ghost" label={tr("Share your week")} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(selected, first) }); }} />}
+            {canShare && addDays(startOfWeek(selected, first), 6) >= today && <Button variant="ghost" data-tour="share-week" label={tr("Share your week")} onClick={() => { haptic("tap"); openWeekPicture({ week: startOfWeek(selected, first) }); }} />}
           </HStack>
         </MakeRoom>
       </VStack>

@@ -28,6 +28,7 @@ describe("who is really here (WCW-252)", () => {
     expect(hasSomebody([alone, couple(true)], true)).toBe(true);
     expect(hasSomebody([alone, couple(false)], false)).toBe(true);
     expect(hasSomebody([alone, { ...couple(false), members: [{ id: ME, name: "Alex" }] }], false)).toBe(false);
+    expect(hasSomebody([{ ...couple(false), members: [{ id: ME, name: "Alex" }, { id: TOMAS, name: FORMER_MEMBER }] }], false)).toBe(false);
   });
   it("I speak for myself and for names without an account, never for somebody who has one", () => {
     expect(mayActFor(couple(false), TOMAS)).toBe(true);

@@ -306,7 +306,7 @@ async function night(b) {
     await p.waitForTimeout(500);
     const q = await el.boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
     await p.touchscreen.tap(x, y);
-    await p.waitForTimeout(250);
+    await p.waitForTimeout(120); // a quick second tap; a busy machine makes it slower by itself
     await p.touchscreen.tap(x, y);
     await back(p);
     ok(facts(await store(p)) === facts(before) && new URL(p.url()).pathname === '/app' && !(await p.locator('[role=dialog]:visible, dialog[open]').count()), `a double tap on "${name}" is one: what lies below it isn’t hit`);
@@ -347,7 +347,7 @@ async function quick(b) {
   await p.waitForTimeout(500);
   const was = await ticks(), q = await more.boundingBox(), at = [q.x + q.width / 2, q.y + q.height / 2];
   await p.touchscreen.tap(...at);
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(120); // a quick second tap; a busy machine makes it slower by itself
   await p.touchscreen.tap(...at);
   await until(async () => (await ticks()) === was + 4, 'a double tap on "Show 4 more" shows four more, and unticks none of them');
 

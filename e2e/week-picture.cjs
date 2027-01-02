@@ -194,6 +194,15 @@ async function weeks(b) {
   await done(x, 'weeks');
 }
 
+/** The public page for shift workers, and its copy for AI apps, promise only what the picture keeps: it counts "Night shift" by the hours. */
+async function promise(b, now, before) {
+  const p = await (await quiet(b, { locale: 'en-GB' })).newPage();
+  await p.goto(`${B}/shifts`);
+  for (const [what, text] of [['/shifts', await p.locator('main').innerText()], ['its copy for AI apps', await (await fetch(`${B}/md/shifts.markdown`)).text()]]) ok(text.includes(now) && !text.includes(before), `${what} says: ${now}`);
+  await p.context().close();
+}
+const CALLED = 'never where you work or what you call the shift.', IS = 'never where you work or what the shift is.';
+
 /** Opened a second time it starts afresh: nothing from the last time goes out by accident. */
 async function again(b) {
   let x = await open(b, devices['iPhone 13'], { all: true }), p = x.p;
@@ -246,6 +255,26 @@ async function gaps(b) {
   await shot(p, 'silent');
   await done(x, 'somebody silent');
 
+  // A plan of mine somewhere else, inside time everybody here has marked free: said where somebody who shares at once sees it.
+  x = await open(b, devices['iPhone 13']); p = x.p;
+  await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events.push({ id: 'elsewhere', spaceId: s.spaces.find((q) => q.kind === 'personal').id, title: 'Dentist', start: a, end: z, allDay: false }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(13, '15:00'), at(13, '18:00')]);
+  for (const [lang, words] of [['en', /^The picture only knows what everyone can see\./], ['bg', /^Картинката знае само/]]) {
+    await p.evaluate((l) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: l })), lang);
+    await p.goto(`${B}/app/calendar`);
+    await p.getByRole('button', { name: WORDS[lang][0] }).click();
+    await img(p).waitFor();
+    const warning = sheet(p).getByText(words);
+    for (const [width, height] of ROOM) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(400);
+      const said = await warning.boundingBox(), shown = await img(p).boundingBox(), go = await button(p, WORDS[lang][2]).boundingBox();
+      ok(said.y >= 0 && said.y + said.height <= shown.y && go.y + go.height <= height, `${lang}, ${width} × ${height}: “check your own plans” stands above the picture, and Share is still on the screen`);
+    }
+    ok(!/Dentist/.test((await drawn(p)).text), `${lang}: and that plan is not on it`);
+    await shot(p, `mine-elsewhere-${lang}`);
+  }
+  await done(x, 'a plan of mine elsewhere');
+
   x = await open(b, devices['iPhone 13'], { week: { busy: [], free: [], plans: [] } }); p = x.p;
   await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability.push({ id: 'mine', spaceId: s.activeSpaceId, memberId: 'me', status: 'free', start: a, end: z }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(13, '10:00'), at(13, '20:00')]);
   await p.goto(`${B}/app/calendar`);
@@ -254,6 +283,13 @@ async function gaps(b) {
   await box.getByRole('button', { name: 'Add plan' }).waitFor();
   ok(/Nothing marked for these days yet: Jamie\./.test(await box.innerText()) && !(await box.getByRole('link', { name: 'Paint my days' }).count()), 'my days are in and Jamie’s aren’t: it says so, and doesn’t send me to paint again');
   await shot(p, 'empty-waiting');
+  // Jamie has nights and I have only said when I'm free: her hours stay off, and nobody has to paint anything again.
+  await p.evaluate(([a, z]) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability.push({ id: 'hers', spaceId: s.activeSpaceId, memberId: 'demo-jamie', status: 'busy', start: a, end: z }); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, [at(9, '22:00'), at(10, '06:00')]);
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: 'Share your week' }).click();
+  await box.getByText(/You’re not all free at the same time yet/).waitFor();
+  ok(!(await box.getByRole('link', { name: 'Paint my days' }).count()) && await box.getByRole('button', { name: 'Add plan' }).isVisible() && !/Jamie/.test(await box.innerText()), 'only Jamie is busy and I marked when I’m free: it says what is missing, and a plan is what’s left to add');
+  await shot(p, 'empty-theirs');
   await done(x, 'only mine');
 
   const many = ['Breakfast', 'A swim', 'Lunch at Marta’s', 'The market', 'Board games', 'A film'];
@@ -412,6 +448,46 @@ const WORDS = {
   en: ['Share your week', 'Our week', 'Share', 'Dark', 'Story'], cs: ['Sdílet týden', 'Náš týden', 'Sdílet', 'Tmavý', 'Příběh'], pl: ['Udostępnij tydzień', 'Nasz tydzień', 'Udostępnij', 'Ciemny', 'Relacja'],
   uk: ['Поділитися тижнем', 'Наш тиждень', 'Поділитися', 'Темна', 'Історія'], bg: ['Сподели седмицата', 'Нашата седмица', 'Сподели', 'Тъмна', 'История'],
 };
+/** What's new after the update: one card that shows the button in the calendar, whole on the smallest phone, and nothing for somebody alone. */
+async function news(b) {
+  for (const lang of Object.keys(WORDS)) {
+    const x = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }, { lang }), { p } = x, card = p.locator('.guide-card');
+    const update = async () => { await p.evaluate(() => localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '0.9.0' }))); await p.goto(`${B}/app`); };
+    await update();
+    await card.waitFor();
+    await p.waitForTimeout(700);
+    await card.getByRole('button').last().click(); // "Show me"
+    await p.waitForURL(/\/app\/calendar/);
+    await p.waitForTimeout(900);
+    await shot(p, `news-${lang}`);
+    const door = p.locator('[data-tour="share-week"]'), at = await door.boundingBox(), box = await card.boundingBox();
+    ok((await card.getByRole('heading').innerText()).trim() === WORDS[lang][0] && await door.isVisible(), `${lang}: What’s new names the button in the calendar`);
+    ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568 && (box.y >= at.y + at.height || box.y + box.height <= at.y), `${lang}: its card is on the screen and not over the button`);
+    const cut = await card.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((n) => n.clientWidth && (n.scrollWidth > n.clientWidth + 1 || (/auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight))).map((n) => n.textContent.slice(0, 30)));
+    ok(!cut.length, `${lang}: whole, with nothing to scroll ${cut.join(' | ')}`);
+    await card.getByRole('button').last().click();
+    await card.waitFor({ state: 'detached' });
+    if (lang === 'en') {
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.activeSpaceId = s.spaces.find((q) => q.kind === 'personal').id; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'with only the personal space on screen, where the button isn’t, it is not named');
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.activeSpaceId = null; for (const q of s.spaces) for (const m of q.members) if (m.id !== 'me') m.name = 'Former member'; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'nor where the others have deleted their accounts');
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.spaces = s.spaces.filter((q) => q.kind === 'personal'); s.activeSpaceId = null; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+      await update();
+      await p.waitForSelector('main .today-widget');
+      await p.waitForTimeout(2500);
+      ok(!(await card.count()), 'somebody alone is told nothing of it');
+    }
+    await done(x, `${lang}, what’s new`);
+  }
+}
+
 async function language(b, lang) {
   const [door, title] = WORDS[lang];
   for (const [what, week] of [['a week', WEEK], ['a very full week', FULL], ['only plans', PLANS_ONLY]]) {
@@ -432,13 +508,21 @@ async function language(b, lang) {
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const url = await img(p).evaluate(async (el) => { const c = document.createElement('canvas'); c.width = el.naturalWidth; c.height = el.naturalHeight; c.getContext('2d').drawImage(el, 0, 0); return c.toDataURL(); }); fs.writeFileSync(`${SHOTS}/picture-${lang}-${what.replace(/ /g, '-')}.png`, Buffer.from(url.split(',')[1], 'base64')); await shot(p, `sheet-${lang}-${what.replace(/ /g, '-')}`); }
     await done(x, `${lang}, ${what}`);
   }
+  const x = await open(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }, { lang, prefs: { textSize: 'xl' } }), { p } = x;
+  await p.goto(`${B}/app/calendar`);
+  await p.getByRole('button', { name: door }).click();
+  await img(p).waitFor();
+  const cut = await sheet(p).evaluate((el) => [...el.querySelectorAll('button, button *, h2')].filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible').map((n) => n.textContent));
+  ok(!cut.length, `${lang}, with the largest text: every button can be read whole ${cut.join(' | ')}`);
+  await shot(p, `largest-${lang}`);
+  await done(x, `${lang}, the largest text`);
 }
 
 (async () => {
   // A machine without a language set would save every file with a “–” or a “č” in its name as “download”.
   const b = await chromium.launch({ ...WIDEST, env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const parts = { calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
-  if (process.env.WEEK_OFF) await off(b);
+  const parts = { promise: (x) => promise(x, CALLED, IS), calendar: fromCalendar, weeks, again, gaps, doors, saves, letters, offline, news, ...Object.fromEntries(Object.keys(WORDS).map((l) => [l, (x) => language(x, l)])) };
+  if (process.env.WEEK_OFF) { await off(b); await promise(b, IS, CALLED); }
   else for (const [name, run] of Object.entries(parts)) if (!process.env.WEEK_ONLY || process.env.WEEK_ONLY.split(',').includes(name)) await run(b);
   await b.close();
   console.log(process.env.WEEK_OFF ? '\n✓ the picture of a week stays hidden' : '\n✓ the picture of a week');

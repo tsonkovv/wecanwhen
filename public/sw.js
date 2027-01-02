@@ -114,7 +114,9 @@ async function precache(pages, follow, local = false) {
           }
           await shell.put(u, res.clone());
         }
-        const html = await res.text();
+        // Next writes a page's data as a row of scripts, cut by length and now and then in the middle of a file's name.
+        // Put together again first: half a name was asked for, and the app never counted as complete (WCW-269).
+        const html = (await res.text()).replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, "");
         // Only a browser without modules runs a noModule script, and no such browser runs this worker.
         for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
           const src = /\bnomodule\b/i.test(tag) && /\bsrc="([^"]+)"/.exec(tag);

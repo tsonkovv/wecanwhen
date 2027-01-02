@@ -69,6 +69,8 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
   const running = startOfWeek(today, first), coming = addDays(running, 7);
   // Opened with no week in mind, on a Sunday evening: this one has nothing left to look forward to, the next one has.
   const [start, setStart] = useState(() => week ?? (!isAhead(of(running)) && isAhead(of(coming)) ? coming : running));
+  // What is added from here begins on a day that is left: this week's Monday may be last month's.
+  const from = start < today ? today : start;
   const [written, setWritten] = useState<string[]>([]);
   // Drawn again only when something on it changed, not with every change in the app.
   const now = JSON.stringify(of(start));
@@ -86,7 +88,9 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
   const leave = (then?: () => void) => { onClose(); then?.(); };
   // Before the picture, not under it: whoever shares at once would send one that knows only half of us.
   const silent = pic.silent.length > 0 && tr("Nothing marked for these days yet: {names}. Until then the picture can’t say when you’re all free.", { names: pic.silent.map((id) => memberName(s, id)).join(", ") });
+  // My own days are in already: then it is the others' turn, or there is no time together yet, and only a plan is mine to add.
   const isMine = !pic.silent.includes(ME);
+  const waiting = isMine && (silent || tr("You’re not all free at the same time yet, and what only one of you has on stays off the picture. Add a plan, and there is a picture to share."));
 
   return (
     <ShareCardSheet
@@ -113,11 +117,11 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
             />
           )}
           {silent && !pic.isEmpty && <Text type="supporting" color="secondary" textWrap="pretty" className="card-note">{silent}</Text>}
+          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty" className="card-note">{tr("The picture only knows what everyone can see. Check your own plans before you share it.")}</Text>}
         </>
       )}
       options={(
         <>
-          {pic.hasMineUnder && <Text type="supporting" color="secondary" textWrap="pretty">{tr("The picture only knows what everyone can see. Check your own plans before you share it.")}</Text>}
           {pic.plans.length > 0 && (
             <VStack gap={2} role="group" aria-label={tr("Write a plan’s name on it")}>
               <Text weight="medium">{tr("Write a plan’s name on it")}</Text>
@@ -139,11 +143,10 @@ function OneWeek({ s, space, week, isOpen, onClose }: { s: State; space: Space; 
       )}
       empty={pic.isEmpty && (
         <VStack gap={3}>
-          {/* My own days are in already: then it is the others' turn, and only a plan is mine to add. */}
-          <Text color="secondary" textWrap="pretty">{(isMine && silent) || tr("Nothing here yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.")}</Text>
+          <Text color="secondary" textWrap="pretty">{waiting || tr("Nothing here yet. Paint when you’re free or busy, or add a plan, and there is a picture to share.")}</Text>
           <HStack gap={2} wrap="wrap">
-            {!(isMine && silent) && <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${start}`} onClick={() => leave()} />}
-            <Button variant={isMine && silent ? "primary" : "secondary"} label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: start < today ? today : start }))} />
+            {!waiting && <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&day=${from}`} onClick={() => leave()} />}
+            <Button variant={waiting ? "primary" : "secondary"} label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => leave(() => add("event", { spaceId: space.id, date: from }))} />
           </HStack>
         </VStack>
       )}

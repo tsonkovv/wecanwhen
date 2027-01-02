@@ -118,9 +118,9 @@ jobs:
       # Today together and its weekly score (WCW-261, WCW-D164): on since Plamen's yes of 2026-12-30. Its migration went live
       # first. Rollback = repository variable NEXT_PUBLIC_TOGETHER_SCORE=off, then release again (src/lib/domain/scoreFlag.ts).
       NEXT_PUBLIC_TOGETHER_SCORE: ${{ vars.NEXT_PUBLIC_TOGETHER_SCORE || 'beta' }}
-      # The picture of a week to share (WCW-262): hidden when unset. Repository variable NEXT_PUBLIC_WEEK_PICTURE=beta
-      # shows it, after Plamen's yes (src/lib/domain/weekPictureFlag.ts); it has no migration. Clear it and release again to hide it.
-      NEXT_PUBLIC_WEEK_PICTURE: ${{ vars.NEXT_PUBLIC_WEEK_PICTURE }}
+      # The picture of a week to share (WCW-262, WCW-D166): on since Plamen's yes of 2027-01-02. It has no migration.
+      # Rollback = repository variable NEXT_PUBLIC_WEEK_PICTURE=off, then release again (src/lib/domain/weekPictureFlag.ts).
+      NEXT_PUBLIC_WEEK_PICTURE: ${{ vars.NEXT_PUBLIC_WEEK_PICTURE || 'beta' }}
       # Costs without the debt talk (WCW-217, WCW-D131): on since Plamen's yes of 2026-12-23. Rollback =
       # repository variable NEXT_PUBLIC_COSTS_TOGETHER=off, then release again.
       NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER || 'beta' }}
