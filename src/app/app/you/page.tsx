@@ -1,8 +1,8 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -18,7 +18,14 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
+import { CURRENCY_OPTIONS } from "@/components/app/add/currencies";
 import { Diagnostics } from "@/components/app/Diagnostics";
+import { CircleSpaces, ProfileCircle } from "@/components/app/profile/ProfileCircle";
+import { ProfileStreak } from "@/components/app/profile/ProfileStreak";
+import { readSetupRecord, setupCardShows, YourSetup } from "@/components/app/YourSetup";
+import type { IconName } from "@/components/Icon";
+import { useThemePreference } from "@/components/themePreference";
+import { BackLink } from "@/components/ui/BackLink";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
@@ -29,10 +36,15 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import { clearErrors } from "@/lib/diagnostics";
 import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
-import { ActionError, ME, actions, useAppState } from "@/lib/store";
-import { clearAboutYou } from "@/lib/prefs";
+import { hasSomebody } from "@/lib/people";
+import { ActionError, actions, useAppState } from "@/lib/store";
+import { pressable } from "@/lib/press";
+import { clearAboutYou, resetPrefs, setPrefs, settingsChanged, usePrefs } from "@/lib/prefs";
+import { partHref, partTitle, type SettingPart } from "@/lib/settingParts";
+import { forgetTogether } from "@/lib/togetherSent";
+import { wasSigningIn } from "@/lib/codeSent";
 import { pushIsOn } from "@/lib/push";
-import { useI18n } from "@/lib/i18n";
+import { LANGUAGES, useI18n } from "@/lib/i18n";
 
 const noop = () => () => {};
 const isStandalone = () =>
@@ -40,14 +52,14 @@ const isStandalone = () =>
 const chevron = <Icon icon="chevronRight" color="secondary" />;
 
 /**
- * You (WCW-038, tidied in T-041): one calm, scannable screen in the shape people
- * already know from phone settings, TimeTree, Cozi and banking apps.
- *  - One top card: who you are, account and sync state, who you plan with. No
+ * You and every setting (WCW-038, T-041, WCW-223): the screen behind Today's Settings button, in the
+ * shape people already know from phone settings, TimeTree, Cozi and banking apps.
+ *  - One top card: you among your people, account and sync state, your spaces and streak. No
  *    second Account card; the sync explanation sits behind a small info tip.
+ *  - Settings come right after it, a row per group with its current value; each opens on its own.
  *  - Sentence-case group labels, quiet row icons; colour only on Pro and danger rows.
  *  - Sign out, hand-over and delete rows share one card at the bottom.
- *  - Identity card on top: who you are, where your data lives, who you plan with.
- *    The name is edited in place (pencil), not in a separate form.
+ *  - The name is edited in place (pencil), not in a separate form.
  *  - Sign-in is a single invitation until you choose it; the email form opens on tap.
  *  - Pro is one featured card, not a row among settings.
  *  - Inset grouped lists with small labels; rows show their current value
@@ -57,7 +69,9 @@ const chevron = <Icon icon="chevronRight" color="secondary" />;
  */
 export default function YouPage() {
   const s = useAppState()!;
-  const { tr, trn } = useI18n();
+  const { tr, trn, lang } = useI18n();
+  const prefs = usePrefs();
+  const theme = useThemePreference();
   const toast = useUndoToast();
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
@@ -65,7 +79,7 @@ export default function YouPage() {
   const standalone = useSyncExternalStore(noop, isStandalone, () => false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(s.profile.name);
-  const [signingIn, setSigningIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(wasSigningIn); // also after a reload while waiting for the code (WCW-252)
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -75,8 +89,16 @@ export default function YouPage() {
 
   useEffect(() => { void pushIsOn().then(setAlerts).catch(() => setAlerts(false)); }, []);
 
-  const people = [...new Set(s.spaces.flatMap((sp) => sp.members).filter((m) => m.id !== ME).map((m) => m.name))];
-  const spaces = s.spaces.length;
+  // Your setup (WCW-116): while its card shows, the rows below don't repeat its steps.
+  const [setupRecord] = useState(readSetupRecord);
+  const setupFacts = {
+    picture: !!s.profile.avatar,
+    invited: hasSomebody(s.spaces, cloudEnabled), // a name you typed is nobody invited yet (WCW-252)
+    alerts: cloudEnabled ? alerts : undefined,
+    standalone,
+  };
+  const setupShows = setupCardShows(setupFacts, setupRecord);
+
   const waiting = sync.pending + sync.held;
 
   const download = () => {
@@ -108,23 +130,28 @@ export default function YouPage() {
 
   return (
     <VStack gap={6}>
-      {/* ---------- One top card: identity, account, sync, people ---------- */}
-      <Card>
-        {editing ? (
-          <form noValidate onSubmit={(e) => { e.preventDefault(); saveName(); }}>
-            <VStack gap={3}>
-              <TextInput label={tr("Your name")} value={name} onChange={setName} width="100%" size="lg" autoComplete="given-name" hasAutoFocus enterKeyHint="done" />
-              <HStack gap={2}>
-                <Button variant="secondary" width="100%" label={tr("Cancel")} onClick={cancelEdit} />
-                <Button type="submit" variant="primary" width="100%" label={tr("Save")} isDisabled={!name.trim()} />
-              </HStack>
-            </VStack>
-          </form>
-        ) : (
-          <HStack gap={4} vAlign="center">
-            <Avatar name={s.profile.name} size={64} tooltip={false} />
-            <VStack gap={1} className="you-id">
-              <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
+      {/* ---------- You: your circle, name, account, spaces and streak ---------- */}
+      <VStack gap={2}>
+      <BackLink />
+      <Card padding={0}>
+        <ProfileCircle s={s} />
+        <VStack gap={3} hAlign="center" className="profile-body">
+          {editing ? (
+            <form className="profile-form" noValidate onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+              <VStack gap={3}>
+                <TextInput label={tr("Your name")} value={name} onChange={setName} width="100%" size="lg" autoComplete="given-name" hasAutoFocus enterKeyHint="done" />
+                <HStack gap={2}>
+                  <Button variant="secondary" width="100%" label={tr("Cancel")} onClick={cancelEdit} />
+                  <Button type="submit" variant="primary" width="100%" label={tr("Save")} isDisabled={!name.trim()} />
+                </HStack>
+              </VStack>
+            </form>
+          ) : (
+            <VStack gap={0} hAlign="center" className="profile-id">
+              <div className="profile-name">
+                <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
+                <IconButton label={tr("Edit your name")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={() => { setName(s.profile.name); setEditing(true); }} />
+              </div>
               {session ? (
                 <>
                   <Text color="secondary" type="supporting" className="you-email">{tr("Signed in as {email}", { email: session.user.email ?? "" })}</Text>
@@ -144,50 +171,40 @@ export default function YouPage() {
                   <Text color="secondary" type="supporting">{s.cloud ? tr("Synced with your account") : tr("Saved on this device")}</Text>
                 </HStack>
               )}
+              {session && (sync.phase === "error" || sync.phase === "offline") && (
+                <HStack className="you-sync-now"><Button variant="secondary" size="sm" label={tr("Sync now")} onClick={() => void syncNow()} /></HStack>
+              )}
             </VStack>
-            <IconButton label={tr("Edit your name")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={() => { setName(s.profile.name); setEditing(true); }} />
-          </HStack>
-        )}
-        {!editing && session && (sync.phase === "error" || sync.phase === "offline") && (
-          <HStack className="you-sync-now"><Button variant="secondary" size="sm" label={tr("Sync now")} onClick={() => void syncNow()} /></HStack>
-        )}
-        {!editing && spaces > 0 && (
-          <Link href="/app/spaces" className="you-stats">
-            <strong className="tnum">{trn(spaces, "{n} space", "{n} spaces")}</strong>
-            <span aria-hidden="true">·</span>
-            <span className="you-stats-people">{people.length ? tr("with {names}", { names: listNames(people, tr) }) : tr("just you so far")}</span>
-          </Link>
-        )}
-        {!editing && cloudEnabled && ready && !session && !signingIn && (
-          <div className="you-signin">
-            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Use it on all your devices. Sign in with your email, no password needed.")}</Text>
-            <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setSigningIn(true)} />
-          </div>
-        )}
+          )}
+          <CircleSpaces s={s} />
+          <ProfileStreak s={s} />
+          {cloudEnabled && ready && !session && !signingIn && (
+            <div className="you-signin">
+              <Text type="supporting" color="secondary" textWrap="pretty">{tr("Use it on all your devices. Sign in with your email, no password needed.")}</Text>
+              <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setSigningIn(true)} />
+            </div>
+          )}
+        </VStack>
       </Card>
+      </VStack>
 
       {/* ---------- Sign-in form, only once chosen ---------- */}
       {cloudEnabled && ready && !session && signingIn && <AccountSection />}
 
-      {/* ---------- Pro: one featured card ---------- */}
-      <Link href="/app/pro" className="you-pro">
-        <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
-        <span className="you-pro-text">
-          <strong>WeCanWhen Pro</strong>
-          <span>{tr("Up to 8 people in one shared space you choose")}</span>
-        </span>
-        {chevron}
-      </Link>
-
-      {/* ---------- Preferences ---------- */}
-      <Group id="preferences" title={tr("Preferences")}>
-        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">{tr("Settings")}</Text>} description={tr("Look and styles, week start, clock, start screen")} endContent={chevron} />
+      {/* ---------- Settings: one row per group, each with what it is set to (WCW-223) ---------- */}
+      <Group id="settings" title={tr("Settings")}>
+        <SettingRow part="look" icon="sun" value={{ system: tr("Automatic"), light: tr("Light"), dark: tr("Dark") }[theme]} />
+        <SettingRow part="language" icon="book" value={LANGUAGES.find((l) => l.id === lang)?.name} />
         <ListItem
           href="/app/notifications"
           startContent={<RowIcon name="bell" />}
           label={<Text weight="semibold">{tr("Notifications")}</Text>}
           endContent={<HStack gap={2} vAlign="center">{alerts !== null && <Text color="secondary">{alerts ? tr("On") : tr("Off")}</Text>}{chevron}</HStack>}
         />
+        <SettingRow part="time" icon="calendar" />
+        <SettingRow part="home" icon="home" />
+        <SettingRow part="features" icon="layers" />
+        <SettingRow part="about" icon="note" />
         <ListItem
           startContent={<RowIcon name="coins" />}
           label={<Text weight="semibold">{tr("Currency")}</Text>}
@@ -199,27 +216,43 @@ export default function YouPage() {
               size="sm"
               value={s.profile.currency}
               onChange={(v) => v && actions.setCurrency(v as Currency)}
-              options={["EUR", "CZK", "GBP", "USD"]}
+              options={CURRENCY_OPTIONS.map((c) => c.value)}
               presentation="adaptive"
             />
           }
         />
+        {settingsChanged(prefs) && <ListItem onClick={() => { resetPrefs(); toast(tr("Settings reset"), () => setPrefs(prefs)); }} startContent={<RowIcon name="undo" />} label={<Text weight="semibold">{tr("Reset all settings")}</Text>} />}
       </Group>
+
+      {/* ---------- Your setup: progress with a payoff per step (WCW-116) ---------- */}
+      <YourSetup {...setupFacts} />
+
+      {/* ---------- Pro: one featured card ---------- */}
+      <Link href="/app/pro" className="you-pro" {...pressable}>
+        <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
+        <span className="you-pro-text">
+          <strong>WeCanWhen Pro</strong>
+          <span>{tr("Up to {n} people in one shared space you choose", { n: OFFER.pro.people })}</span>
+        </span>
+        {chevron}
+      </Link>
 
       {/* ---------- Invite and share ---------- */}
       <Group id="invite" title={tr("Invite and share")}>
-        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />
-        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={tr("One link, no app needed")} endContent={chevron} />
+        {!setupShows && <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />}
+        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={<Wrap>{tr("One link, no app needed")}</Wrap>} endContent={chevron} />
       </Group>
 
       {/* ---------- Help ---------- */}
       <Group id="help" title={tr("Help")}>
-        {!standalone && (
+        {!standalone && !setupShows && (
           <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">{tr("Install on your phone")}</Text>} endContent={chevron} />
         )}
+        <ListItem href="/app/tips" startContent={<RowIcon name="info" />} label={<Text weight="semibold">{tr("Tips")}</Text>} description={<Wrap>{tr("Hold, swipe, paint and other things worth knowing")}</Wrap>} endContent={chevron} />
+        <ListItem href="/app/help" startContent={<RowIcon name="book" />} label={<Text weight="semibold">{tr("Help")}</Text>} description={<Wrap>{tr("Shifts, links, Pro, refunds, your data")}</Wrap>} endContent={chevron} />
         <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">{tr("Take the tour")}</Text>} endContent={chevron} />
         <ListItem onClick={() => requestGuide("whatsNew")} startContent={<RowIcon name="bolt" />} label={<Text weight="semibold">{tr("What’s new")}</Text>} endContent={chevron} />
-        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">{tr("Contact us")}</Text>} description="support@wecanwhen.app" endContent={chevron} />
+        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">{tr("Contact us")}</Text>} description={<Wrap>support@wecanwhen.app</Wrap>} endContent={chevron} />
         <ListItem href="/" startContent={<RowIcon name="info" />} label={<Text weight="semibold">{tr("About WeCanWhen")}</Text>} endContent={chevron} />
       </Group>
 
@@ -300,10 +333,15 @@ export default function YouPage() {
         title={tr("Delete all data on this device?")}
         description={tr("Spaces, plans, lists, notes and your setup answers on this device are deleted. Export a backup first if you might want it.")}
         actionLabel={tr("Delete everything")}
-        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); clearErrors(); }}
+        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); forgetTogether(); clearErrors(); }}
       />
     </VStack>
   );
+}
+
+/** A row description that wraps instead of truncating with "…" (long languages, 320 px). */
+function Wrap({ children }: { children: ReactNode }) {
+  return <Text type="supporting" color="secondary" textWrap="pretty">{children}</Text>;
 }
 
 /** Inset grouped list: a small label above, rows in one card, an optional note below. */
@@ -321,8 +359,8 @@ function Group({ id: key, title, footnote, children }: { id: string; title: stri
   );
 }
 
-function listNames(names: string[], tr: ReturnType<typeof useI18n>["tr"]): string {
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return tr("{a} and {b}", { a: names[0], b: names[1] });
-  return tr("{a}, {b} and {count} more", { a: names[0], b: names[1], count: names.length - 2 });
+/** A group of settings: its name, what it is set to, and the way in. */
+function SettingRow({ part, icon, value }: { part: SettingPart; icon: IconName; value?: string }) {
+  const { tr } = useI18n();
+  return <ListItem href={partHref(part)} startContent={<RowIcon name={icon} />} label={<Text weight="semibold">{tr(partTitle(part))}</Text>} endContent={<HStack gap={2} vAlign="center">{value && <Text color="secondary">{value}</Text>}{chevron}</HStack>} />;
 }

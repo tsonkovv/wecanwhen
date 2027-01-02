@@ -1,46 +1,56 @@
 /*
- * Landing motion (WCW-053), CSS only: no client JS, so the landing bundle is unchanged.
- * Imported after landing.css. Selectors use the .lp-* classes shared by main's landing
- * and the WCW-040/043 redesign, so it keeps working when those land.
- * Reduced motion: landing.css already turns every .lp animation off, and every base
- * style here is the finished, visible state.
+ * Landing motion, CSS only (WCW-053, redrawn for WCW-221). Two rules:
+ * 1. Each drawing plays once, when you scroll to it, and then rests: no loops, no bounce
+ *    (founder rule, WCW-072). playOnce.ts adds .is-armed to what is still below the screen
+ *    after the first scroll, and .is-play when it comes into view.
+ * 2. The base styles are always the finished picture. No script, reduced motion, a deep link
+ *    or a full-page capture never meets an empty gap.
+ * The first screen's own moment, two evenings meeting, is in site.css (.ac-evening).
  */
-
-/* Hero, on load: copy rises in a short stagger, the screen settles in, then the two
-   floating cards arrive in story order (Alex is free → Sat 19:00 confirmed) and
-   keep their gentle bob. */
 @media (prefers-reduced-motion: no-preference) {
-  .lp-hero-copy > * { animation: lp-m-rise 640ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-hero-copy > :nth-child(2) { animation-delay: 60ms; }
-  .lp-hero-copy > :nth-child(3) { animation-delay: 120ms; }
-  .lp-hero-copy > :nth-child(4) { animation-delay: 180ms; }
-  .lp-hero-copy > :nth-child(5) { animation-delay: 240ms; }
-  .lp-hero-copy > :nth-child(n + 6) { animation-delay: 300ms; }
-  .lp-hero-art { animation: lp-m-settle 900ms cubic-bezier(.23, 1, .32, 1) 120ms both; }
-  .lp-float-2 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 700ms both, lp-bob 6s ease-in-out 1.3s infinite; }
-  .lp-float-1 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 1150ms both, lp-bob 5s ease-in-out 1.7s infinite; }
-  .lp-float-1 .lp-float-icon { animation: lp-m-tick 420ms cubic-bezier(.34, 1.56, .64, 1) 1450ms both; }
-  .lp-facts li { animation: lp-m-rise 560ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-facts li:nth-child(2) { animation-delay: 60ms; }
-  .lp-facts li:nth-child(3) { animation-delay: 120ms; }
-  .lp-facts li:nth-child(n + 4) { animation-delay: 180ms; }
+  .lp-g-poll p i, .lp-ex-week i, .lp-g-week i { transform-origin: left; }
+
+  /* paint a rota, day by day */
+  .is-armed:not(.is-play) .lp-g-rota i { opacity: .2; }
+  .is-play .lp-g-rota i { animation: lp-paint 300ms var(--ease) calc(var(--i) * 26ms) both; }
+  /* the evenings you share light up */
+  .is-armed:not(.is-play) :is([data-on="both"], .lp-story-best) { opacity: 0; }
+  .is-play [data-on="both"] { animation: lp-lit 420ms var(--ease) calc(160ms + var(--n, 0) * 110ms) both; }
+  .is-play .lp-story-best { animation: lp-rise 360ms var(--ease) 460ms both; }
+  /* votes come in, the winner gets its tick */
+  .is-armed:not(.is-play) .lp-g-poll p i { transform: scaleX(0); }
+  .is-play .lp-g-poll p i { animation: lp-grow 520ms var(--ease) both; }
+  .is-play .lp-g-poll p:nth-child(2) i { animation-delay: 90ms; } .is-play .lp-g-poll p:nth-child(3) i { animation-delay: 180ms; }
+  .is-armed:not(.is-play) .is-win b { opacity: 0; }
+  .is-play .is-win b { animation: lp-lit 320ms var(--ease) 460ms both; }
+  /* the share goes over */
+  .is-armed:not(.is-play) .lp-g-owes span { opacity: 0; }
+  .is-play .lp-g-owes span { animation: lp-pay 480ms var(--ease) 200ms both; }
+  /* a print lands on the table */
+  .is-armed:not(.is-play) .lp-g-photo figure { opacity: 0; }
+  .is-play .lp-g-photo figure { animation: lp-print 520ms var(--ease) 100ms both; }
+
+  /* Homepage demo (LandingDemo.tsx): the example chat plays like a real one, then the one link lands. */
+  .lp-demo.is-armed:not(.is-play) :is(.lp-demo-bubble, .lp-demo-count, .lp-demo-link) { opacity: 0; }
+  .lp-demo.is-play .lp-demo-bubble { animation: lp-rise 340ms var(--ease) var(--d) both; }
+  .lp-demo.is-play .lp-demo-count { animation: lp-rise 380ms var(--ease) 2000ms both; }
+  .lp-demo.is-play .lp-demo-link { animation: lp-rise 420ms var(--ease) 2500ms both; }
+  /* The answer: your partner's days open one after the other, then lime spreads over the evening
+     you share, on your row and theirs (what was there stays under it), then the words. */
+  .lp-demo-grid .lp-demo-cell:not([data-sealed]) { transition: background-color 240ms ease calc(var(--i) * 45ms); }
+  .lp-demo-cell:not([data-sealed])::after { transition: opacity 240ms ease calc(var(--i) * 45ms); }
+  .lp-demo-cell:not([data-sealed]) > :is(svg, i) { animation: lp-open 260ms var(--ease) calc(var(--i) * 45ms + 60ms) both; }
+  .lp-demo-grid .lp-demo-cell[data-both] { background-color: light-dark(#FFC3AC, #7A4A3E); }
+  .lp-demo-day[data-both] { animation: lp-was 780ms linear both; }
+  .lp-demo-grid [data-both]::before { content: ""; position: absolute; inset: -.5px; z-index: -1; border-radius: inherit; background: var(--lime); animation: lp-spread 360ms var(--ease) 420ms both; }
+  .lp-demo-best { animation: lp-rise 420ms var(--ease) 560ms both; }
 }
-
-/* Scroll: section headings and the demo rise into view like the rows below them
-   (scroll-driven, runs off the main thread; browsers without scroll timelines
-   simply show everything). */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .lp-section-head, .lp-together-hook, .lp-how-demo {
-      animation: lp-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%;
-    }
-  }
-}
-
-/* The looping demo under "How it works". */
-.lp-how-demo { display: flex; justify-content: center; margin-top: 40px; }
-
-@keyframes lp-m-rise { from { opacity: 0; transform: translateY(16px); } }
-@keyframes lp-m-settle { from { opacity: 0; transform: translateY(24px) scale(.97); } }
-@keyframes lp-m-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
-@keyframes lp-m-tick { from { transform: scale(.6) rotate(-12deg); } }
+@keyframes lp-paint { from { opacity: .2; transform: scale(.72); } }
+@keyframes lp-lit { from { opacity: 0; transform: scale(.8); } }
+@keyframes lp-grow { from { transform: scaleX(0); } }
+@keyframes lp-pay { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes lp-open { from { opacity: 0; scale: .5; } }
+@keyframes lp-was { from, 59% { background-color: var(--primary); color: var(--on-primary); } 60% { color: var(--on-lime); } 99% { background-color: var(--primary); } }
+@keyframes lp-spread { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(72% at 50% 50%); } }
+@keyframes lp-print { from { opacity: 0; transform: rotate(-9deg) translateY(14px); } }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(10px); } }

@@ -17,7 +17,7 @@ describe("defaults by kind of space", () => {
     for (const l of Object.values(DEFAULT_LAYOUTS)) expect([...l.order].sort()).toEqual([...WIDGETS].sort());
   });
   it("puts what each kind of space checks first", () => {
-    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 3)).toEqual(["next", "shifts", "tonight"]);
+    expect(visibleWidgets(DEFAULT_LAYOUTS.couple, ["reminders"]).slice(0, 3)).toEqual(["next", "shifts", "tonight"]);
     expect(visibleWidgets(DEFAULT_LAYOUTS.household)).toContain("chores");
     expect(visibleWidgets(DEFAULT_LAYOUTS.friends)).toContain("together");
   });
@@ -42,6 +42,15 @@ describe("effective layout", () => {
     expect(visibleWidgets(effectiveLayout(null, "couple", [], "shifts")).slice(0, 2)).toEqual(["next", "shifts"]);
     expect(visibleWidgets(effectiveLayout(null, "couple", [], "days")).slice(0, 2)).toEqual(["next", "shifts"]);
   });
+  it("shows what somebody added also where that card is off by default, and leaves an order of their own alone (WCW-259)", () => {
+    expect(visibleWidgets(effectiveLayout(null, "friends"))).not.toContain("tasks");
+    const l = effectiveLayout(null, "friends", [], null, ["tasks", "shopping"]);
+    expect(visibleWidgets(l)).toEqual([...visibleWidgets(DEFAULT_LAYOUTS.friends), "tasks", "shopping"]);
+    expect(visibleWidgets(effectiveLayout(null, "couple", [], null, ["tasks"]))).toEqual(visibleWidgets(DEFAULT_LAYOUTS.couple));
+    expect(visibleWidgets(effectiveLayout(null, "friends", ["tasks"], null, ["tasks"]))).not.toContain("tasks");
+    const saved = { order: [...WIDGETS], hidden: ["tasks" as const] };
+    expect(effectiveLayout(saved, "friends", [], null, ["tasks"])).toBe(saved);
+  });
   it("leaves out cards whose feature is off", () => {
     expect(visibleWidgets(DEFAULT_LAYOUTS.couple, ["polls"])).not.toContain("polls");
   });
@@ -55,21 +64,24 @@ describe("parseLayout", () => {
     const l = parseLayout({ order: ["tasks", "nope", "tasks", "next"], hidden: ["next", "zzz"] })!;
     expect(l.order.slice(0, 2)).toEqual(["tasks", "next"]);
     expect(l.order).toHaveLength(WIDGETS.length);
-    expect(visibleWidgets(l)).toEqual(["tasks", "budget"]);
+    expect(visibleWidgets(l)).toEqual(["tasks", "reminders", "budget"]);
   });
   it("the monthly budget joins an arranged Today shown, after the Timeline (WCW-077)", () => {
     const l = parseLayout({ order: ["shifts", "polls"], hidden: [] })!;
-    expect(visibleWidgets(l)).toEqual(["shifts", "budget", "polls"]);
-    expect(visibleWidgets(parseLayout({ order: ["polls", "next"], hidden: [] })!)).toEqual(["polls", "next", "budget"]);
-    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 4)).toEqual(["next", "shifts", "tonight", "budget"]);
+    expect(visibleWidgets(l)).toEqual(["shifts", "reminders", "budget", "polls"]);
+    expect(visibleWidgets(parseLayout({ order: ["polls", "next"], hidden: [] })!)).toEqual(["polls", "next", "reminders", "budget"]);
+    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 5)).toEqual(["next", "shifts", "reminders", "tonight", "budget"]);
   });
   it("a Today arranged with Today by hour keeps it as the Timeline, in the same place", () => {
     const l = parseLayout({ order: ["polls", "next", "hours", "tasks"], hidden: [] })!;
-    expect(visibleWidgets(l)).toEqual(["polls", "next", "shifts", "budget", "tasks"]);
+    expect(visibleWidgets(l)).toEqual(["polls", "next", "shifts", "reminders", "budget", "tasks"]);
     const both = parseLayout({ order: ["next", "hours", "tasks", "shifts"], hidden: ["shifts"] })!;
-    expect(visibleWidgets(both)).toEqual(["next", "tasks", "shifts", "budget"]);
+    expect(visibleWidgets(both)).toEqual(["next", "tasks", "shifts", "reminders", "budget"]);
     const off = parseLayout({ order: ["next", "hours"], hidden: ["hours"] })!;
-    expect(visibleWidgets(off)).toEqual(["next", "budget"]);
+    expect(visibleWidgets(off)).toEqual(["next", "reminders", "budget"]);
+  });
+  it("reminders that are up show on every kind of Today, right after the week (WCW-224)", () => {
+    for (const l of Object.values(DEFAULT_LAYOUTS)) expect(visibleWidgets(l)[2]).toBe("reminders");
   });
   it("every default shows the Timeline second", () => {
     for (const l of Object.values(DEFAULT_LAYOUTS)) expect(visibleWidgets(l)[1]).toBe("shifts");

@@ -5,7 +5,7 @@
  * Spaces show as chips with their colour while there are few; past that, a searchable menu.
  */
 import { peopleCount } from "@/lib/counts";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -14,11 +14,14 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
 import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
+import { leftOut } from "@/lib/fitRows";
 import { tr } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 /**
  * The sideways row itself. Keeps the chosen chip in view: when something else picks it
@@ -36,9 +39,9 @@ export function ChipStrip({ children }: { children: ReactNode }) {
     shown.current = key;
     const left = on.offsetLeft - strip.offsetLeft;
     const fits = left >= strip.scrollLeft && left + on.offsetWidth <= strip.scrollLeft + strip.clientWidth - 20;
-    if (!fits) strip.scrollTo({ left: Math.max(0, left - 6), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
+    if (!fits) strip.scrollTo({ left: Math.max(0, left - 26), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
   });
-  return <span ref={ref} className="chip-strip">{children}</span>;
+  return <span ref={ref} className="chip-strip" onScroll={(e) => { e.currentTarget.toggleAttribute("data-past", e.currentTarget.scrollLeft > 6); }}>{children}</span>;
 }
 
 /**
@@ -55,48 +58,62 @@ export function IdeaRows({ label, rows = 2, pinLast = false, className, children
   children: ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
+  const fitted = useRef<{ kids: HTMLElement[]; words: string; width: number }>({ kids: [], words: "", width: -1 });
+  const fit = useCallback(() => {
     const box = ref.current;
     if (!box) return;
-    let width = -1;
-    const lines = (els: HTMLElement[]) => new Set(els.filter((k) => !k.hidden).map((k) => k.offsetTop)).size;
-    const fit = (force = false) => {
-      if (!force && box.clientWidth === width) return;
-      width = box.clientWidth;
-      const kids = [...box.children] as HTMLElement[];
-      kids.forEach((k) => { k.hidden = false; });
-      if (lines(kids) <= rows) return;
-      // Let go of ideas from the end (keeping the way out, when pinned) until the rest fit.
-      const last = pinLast ? kids.length - 2 : kids.length - 1;
-      for (let i = last; i > 0 && lines(kids) > rows; i--) kids[i].hidden = true;
-    };
-    fit(true);
-    const ro = new ResizeObserver(() => fit());
+    const kids = [...box.children] as HTMLElement[];
+    for (const k of kids) k.hidden = false;
+    const from = kids[0]?.offsetLeft ?? 0;
+    const room = { width: box.clientWidth, gap: parseFloat(getComputedStyle(box).columnGap) || 0 };
+    fitted.current = { kids, words: kids.map((k) => k.textContent).join("\n"), width: room.width };
+    const out = leftOut(kids.map((k) => ({ top: k.offsetTop, left: k.offsetLeft - from, width: k.offsetWidth })), room, rows, pinLast);
+    if (!out.includes(true)) return;
+    kids.forEach((k, i) => { k.hidden = out[i]; });
+    // Sizes are read in whole pixels: if the pinned one still lands a row lower, one more goes.
+    const lines = () => new Set(kids.filter((k) => !k.hidden).map((k) => k.offsetTop)).size;
+    if (pinLast) for (let i = out.indexOf(true) - 1; i > 0 && lines() > rows; i--) kids[i].hidden = true;
+  }, [rows, pinLast]);
+  // The same ideas still fit the way they did: a tap somewhere else on the screen doesn't measure them again.
+  useLayoutEffect(() => {
+    const kids = [...(ref.current?.children ?? [])], was = fitted.current;
+    if (kids.length !== was.kids.length || kids.some((k, i) => k !== was.kids[i]) || kids.map((k) => k.textContent).join("\n") !== was.words) fit();
+  });
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const ro = new ResizeObserver(() => { if (box.clientWidth !== fitted.current.width) fit(); });
     ro.observe(box);
     // A web font (Inter for Cyrillic) changes chip widths without changing the box.
-    let live = true;
-    document.fonts?.ready.then(() => { if (live) fit(true); });
-    return () => { live = false; ro.disconnect(); };
-  });
+    document.fonts?.addEventListener?.("loadingdone", fit);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener?.("loadingdone", fit); };
+  }, [fit]);
   return <span ref={ref} role="group" aria-label={label} className={`idea-rows${className ? ` ${className}` : ""}`}>{children}</span>;
 }
 
 export type Chip = { value: string; label: string; icon?: ReactNode };
 
 /** A labelled single row of chips. `label` is shown when `isLabelShown`, always given to screen readers. */
-export function ChipRow({ label, isLabelShown = false, chips, isPressed, onPress, isMulti = false, description }: {
+export function ChipRow({ label, isLabelShown = false, labelEnd, chips, isPressed, onPress, isMulti = false, description }: {
   label: string;
   isLabelShown?: boolean;
+  /** A small button at the end of the label's line: a way out of these choices. */
+  labelEnd?: ReactNode;
   chips: Chip[];
   isPressed: (value: string) => boolean;
   onPress: (value: string, on: boolean) => void;
   isMulti?: boolean;
   description?: ReactNode;
 }) {
-  const id = `chips-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = useId(); // made from the label it was the same for every row in Ukrainian and Bulgarian
   return (
     <VStack gap={2}>
-      {isLabelShown && <Text type="label" id={id}>{label}</Text>}
+      {isLabelShown && (
+        <HStack gap={2} vAlign="center" justify="between">
+          <Text type="label" id={id}>{label}</Text>
+          {labelEnd && <span className="no-shrink section-action">{labelEnd}</span>}
+        </HStack>
+      )}
       <ChipStrip>
         <HStack gap={2} role="group" {...(isLabelShown ? { "aria-labelledby": id } : { "aria-label": label })}>
           {chips.map((c) => (
@@ -120,7 +137,7 @@ const dot = (kind: string) => <span className={`swatch-dot hue-${hueFor(kind)}`}
 const MAX_SPACE_CHIPS = 5;
 
 /** Where it goes. Few spaces: chips with each space's colour. Many: a menu you can search. */
-export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean }) {
+export function SpaceChoice({ s, value, onChange, sharedOnly = false, isLabelHidden = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean; isLabelHidden?: boolean }) {
   const spaces = s.spaces.filter((x) => !sharedOnly || x.kind !== "personal");
   // One space is no choice: say nothing rather than show a lone chip.
   if (spaces.length <= 1) return null;
@@ -128,8 +145,8 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
     return (
       <ChipRow
         label={tr("Space")}
-        isLabelShown
-        chips={spaces.map((x) => ({ value: x.id, label: x.name, icon: dot(x.kind) }))}
+        isLabelShown={!isLabelHidden}
+        chips={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), icon: dot(x.kind) }))}
         isPressed={(v) => v === value}
         onPress={(v) => onChange(v)}
       />
@@ -138,12 +155,13 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
   return (
     <Selector
       label={tr("Space")}
+      isLabelHidden={isLabelHidden}
       hasSearch
       searchPlaceholder={tr("Find a space")}
       presentation="adaptive"
       value={value}
       onChange={(v) => v && onChange(v)}
-      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
+      options={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
     />
   );
 }
@@ -151,7 +169,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
 /**
  * How many (WCW-069, after the founder's "quantity selectors" reel): a −/+ stepper
  * for one more or less, and quick amounts for the usual pack sizes. The number
- * ticks in as it changes; each step is a light select tick.
+ * rolls as it changes; each step is a light select tick.
  */
 export function QtyPicker({ value, onChange, label = tr("How many") }: { value: number; onChange: (n: number) => void; label?: string }) {
   const step = (n: number) => { if (n < 1 || n > QTY_MAX || n === value) return; haptic("select"); onChange(n); };
@@ -162,7 +180,7 @@ export function QtyPicker({ value, onChange, label = tr("How many") }: { value: 
         <HStack gap={2} vAlign="center" role="group" aria-label={label}>
           <IconButton size="lg" variant="secondary" label={tr("One less")} icon={<Icon icon={glyph("minus")} />} isDisabled={value <= 1} onClick={() => step(value - 1)} />
           <Text weight="semibold" hasTabularNumbers aria-live="polite" className="qty-count">
-            <span key={value} className="qty-tick">{value}</span>
+            <RollingNumber value={String(value)} />
           </Text>
           <IconButton size="lg" variant="secondary" label={tr("One more")} icon={<Icon icon={glyph("plus")} />} isDisabled={value >= QTY_MAX} onClick={() => step(value + 1)} />
           {QTY_PRESETS.map((n) => (

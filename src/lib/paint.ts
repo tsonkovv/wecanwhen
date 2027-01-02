@@ -1,6 +1,7 @@
 import { addDays, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import type { AvailabilityEntry } from "./store";
 import type { NewEntry } from "./fill";
+import { isRotaShift } from "./domain/rotation";
 
 /**
  * Paint shifts (WCW-056): a person makes their own shift buttons ("stamps"), picks one
@@ -88,6 +89,14 @@ export function stampFor(a: Pick<AvailabilityEntry, "status" | "start" | "end">,
   return stamps.find((s) => s.status === a.status && hhmmFromMs(a.start) === s.from && hhmmFromMs(a.end) === s.to) ?? null;
 }
 
+/** Busy for so long that it is a day's work and not an appointment (WCW-252): one of these takes another's place on a day. */
+export const LONG_BUSY_MS = 5 * 3_600_000;
+const isLongBusy = (a: Pick<AvailabilityEntry, "status" | "start" | "end">) => a.status === "busy" && a.end - a.start >= LONG_BUSY_MS;
+
+/** Can this be called a shift? Free/busy alone doesn't say: only one with a name, or with the hours of a button or a common rota (WCW-252). */
+export const isShift = (a: Pick<AvailabilityEntry, "status" | "start" | "end" | "label">, stamps: Stamp[]) =>
+  isLongBusy(a) && (!!a.label || !!stampFor(a, stamps) || isRotaShift(hhmmFromMs(a.start), hhmmFromMs(a.end)));
+
 /**
  * Everything painted on a day (WCW-056 stacking): the stamps whose entries start that
  * day, earliest first, and whether anything else (entered another way) starts there too.
@@ -142,18 +151,24 @@ export interface PaintStep {
   /** Entries to take away (kept whole, so Undo can put them back with their ids). */
   remove: AvailabilityEntry[];
   add: NewEntry[];
+  /** Of `remove`: shifts whose hours are not touched, taken away as a swap. Said, so that both can be kept (WCW-252). */
+  beside?: AvailabilityEntry[];
 }
+
+/** Less than this between two shifts and nobody works both. Early and Night on one date is a day with two shifts. */
+export const REST_MS = 8 * 3_600_000;
 
 /**
  * Paint `stamp` on `day` for every target (null = erase the whole day). Things stack:
  * painting adds the stamp beside what the day already holds, and only takes away what
  * it clashes with in time. A busy stamp inside a free stretch stacks too (a day off
  * with the gym at 20:00); anything else it overlaps is replaced (Early over Late's
- * hours, Off over a shift). Returns null when nothing would change, so dragging back
- * over a painted day does nothing and costs nothing.
+ * hours, Off over a shift). A shift also takes the place of another one that ends or
+ * starts close to it: Late for Early is a swap, nobody works both (WCW-252). Returns null
+ * when nothing would change, so dragging back over a painted day does nothing and costs nothing.
  */
 export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: string, stamp: Stamp | null): PaintStep | null {
-  const remove: AvailabilityEntry[] = [];
+  const remove: AvailabilityEntry[] = [], beside: AvailabilityEntry[] = [];
   const add: NewEntry[] = [];
   for (const t of targets) {
     const have = startingOn(entries, t, day);
@@ -161,10 +176,13 @@ export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: s
     const want = stampEntry(stamp, t, day);
     if (!want) continue;
     if (have.some((a) => a.status === want.status && a.start === want.start && a.end === want.end)) continue;
-    remove.push(...have.filter((a) => a.start < want.end && a.end > want.start && !(a.status === "free" && want.status === "busy")));
+    const isInTheWay = (a: AvailabilityEntry) => a.start < want.end && a.end > want.start && !(a.status === "free" && want.status === "busy");
+    const isSwapped = (a: AvailabilityEntry) => !isInTheWay(a) && isLongBusy(a) && isLongBusy(want) && a.start < want.end + REST_MS && a.end > want.start - REST_MS;
+    beside.push(...have.filter(isSwapped));
+    remove.push(...have.filter((a) => isInTheWay(a) || isSwapped(a)));
     add.push(want);
   }
-  return remove.length || add.length ? { remove, add } : null;
+  return remove.length || add.length ? { remove, add, beside } : null;
 }
 
 /** Takes just one stamp off a day (tap it again), leaving the rest of what's painted there. */
@@ -195,16 +213,17 @@ export function addMonths(month: string, n: number): string {
 }
 
 /**
- * Repeat a rota: the painted days of one cycle (`cycle` days from `start`) are painted
- * again cycle after cycle until `days` days from `start` are covered. Only painted days
- * are copied; a day left empty in the cycle leaves its copies as they are. One step, so
- * a single Undo takes the whole repeat back.
+ * Repeat a rota: the days of one cycle (`cycle` days from `start`) are painted again
+ * cycle after cycle until `days` days from `start` are covered. They are the days painted
+ * there, or those of the rota that is saved (`saved`): a swapped shift isn't part of it
+ * (WCW-252). Only painted days are copied; a day left empty in the cycle leaves its copies
+ * as they are. One step, so a single Undo takes the whole repeat back.
  */
-export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], targets: Target[], start: string, cycle: number, days: number): PaintStep | null {
+export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], targets: Target[], start: string, cycle: number, days: number, saved?: Stamp[][]): PaintStep | null {
   if (targets.length === 0 || cycle < 1 || days <= cycle) return null;
   const remove: AvailabilityEntry[] = [];
   const add: NewEntry[] = [];
-  const pattern = Array.from({ length: cycle }, (_, i) => stampsOn(entries, stamps, targets[0], addDays(start, i)).stamps);
+  const pattern = saved ?? Array.from({ length: cycle }, (_, i) => stampsOn(entries, stamps, targets[0], addDays(start, i)).stamps);
   for (let i = cycle; i < days; i++) {
     const src = pattern[i % cycle];
     if (src.length === 0) continue;
@@ -219,3 +238,9 @@ export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], tar
   }
   return remove.length || add.length ? { remove, add } : null;
 }
+
+/** How many days already hold something that a step puts something else on: said before it is done (WCW-252). */
+export const daysReplaced = (step: PaintStep | null): number => {
+  const added = new Set(step?.add.map((a) => isoFromMs(a.start)));
+  return new Set(step?.remove.map((a) => isoFromMs(a.start)).filter((d) => added.has(d))).size;
+};

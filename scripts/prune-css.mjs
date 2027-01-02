@@ -12,12 +12,13 @@
  *
  * A pruned file gets a new name (its content hash), and every reference in
  * the build is rewritten, so a browser or service worker never serves an
- * older pruned copy under the same immutable URL.
+ * older pruned copy under the same immutable URL. The original file is kept
+ * as well, for a reference the rewrite can't reach (see pruneBuild).
  *
  * Usage: node scripts/prune-css.mjs out
  */
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import postcss from "postcss";
 import { listFiles } from "./lib/files.mjs";
@@ -75,7 +76,10 @@ export function pruneBuild(dir) {
     const name = basename(f.rel, ".css");
     const next = `${name}-${createHash("sha256").update(pruned).digest("hex").slice(0, 8)}.css`;
     writeFileSync(join(dirname(f.path), next), pruned);
-    rmSync(f.path);
+    // The original stays too: Next streams the page's RSC payload in chunks, and a
+    // chunk boundary can fall inside "name.css" (seen 2026-12-19: "…677rx.c" | "ss"
+    // on /app/add), so that one reference can't be rewritten and must still load.
+    // Same name, same original content: no stale-copy risk.
     renames.set(`${name}.css`, next);
     console.log(`prune-css: ${f.rel} ${(css.length / 1024).toFixed(0)} KB -> ${next} ${(pruned.length / 1024).toFixed(0)} KB`);
   }

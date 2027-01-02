@@ -18,7 +18,7 @@ describe("sign-up funnel steps (WCW-105)", () => {
     expect(init.credentials).toBe("omit");
   });
 
-  it("stays off until the founders switch it on (privacy line + live migration)", () => {
-    expect(SIGNUP_COUNT_ON).toBe(false);
+  it("is on: both founders approved, migration live (2026-12-15)", () => {
+    expect(SIGNUP_COUNT_ON).toBe(true);
   });
 });

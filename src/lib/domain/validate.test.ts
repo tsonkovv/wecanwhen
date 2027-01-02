@@ -47,6 +47,15 @@ describe("checkData (QA-06)", () => {
     expect(r.issues).toHaveLength(3);
   });
 
+  it("checks the line a cost is on and a budget's goals (WCW-227)", () => {
+    const cost = { id: "x", spaceId: "s1", title: "T", paidBy: "me", currency: "EUR", totalMinor: 150, shares: [], date: "2026-01-01" };
+    const budget = { id: "s1", spaceId: "s1", currency: "EUR", monthlyMinor: 100, updatedAt: 1 };
+    const good = { ...sound, expenses: [{ ...cost, category: "groceries" }], budgets: [{ ...budget, goals: [{ id: "g", capMinor: 100 }, { id: "h", line: "eating", capMinor: 50 }] }] };
+    expect(checkData(good)).toMatchObject({ issues: [], data: { expenses: good.expenses, budgets: good.budgets } });
+    const bad = checkData({ ...sound, expenses: [{ ...cost, category: 5 }], budgets: [{ ...budget, goals: [{ id: "g", capMinor: "a lot" }] }] });
+    expect(bad.issues).toEqual(["1 of 1 expenses are damaged", "1 of 1 budgets are damaged"]);
+  });
+
   it("repairs a broken profile and an active space that no longer exists", () => {
     const r = checkData({ ...sound, profile: { name: 5, onboarded: "yes", currency: "BTC" }, activeSpaceId: "gone" });
     expect(r.data.profile).toEqual({ name: "", onboarded: false, currency: "EUR" });

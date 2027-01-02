@@ -9,11 +9,13 @@
  * (OS or app setting) stops that.
  */
 import type { ReactNode } from "react";
+import type { IconName } from "@/components/Icon";
 import type { PresetId } from "@/lib/domain/budget";
 import "./budget.css";
 
 export type Hue = "blue" | "orange" | "aqua" | "yellow" | "magenta" | "green" | "violet" | "red";
 const HUES: Hue[] = ["blue", "orange", "aqua", "yellow", "magenta", "green", "violet", "red"];
+export const PRESET_ICON: Record<PresetId, IconName> = { rent: "home", bills: "bolt", groceries: "cart", eating: "utensils", transport: "car", kids: "heart", fun: "star" };
 const PRESET_HUE: Record<PresetId, Hue> = { rent: "blue", bills: "orange", groceries: "aqua", eating: "yellow", transport: "magenta", kids: "green", fun: "violet" };
 
 /**

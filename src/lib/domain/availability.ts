@@ -18,6 +18,8 @@ export interface AvailabilityInterval {
   start: number; // inclusive, epoch ms UTC
   end: number; // exclusive, epoch ms UTC
   status: AvailabilityStatus;
+  /** Taken by a plan in the calendar (WCW-247), not by work: however long and late, no sleep follows it. */
+  plan?: true;
 }
 
 export interface ParticipantAvailability {

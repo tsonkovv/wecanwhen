@@ -17,6 +17,43 @@ export const PRO_STEPS = [
   "trial_ending_shown",
   "trial_ended_shown",
   "checkout_opened",
+  // Pro moments (WCW-140): which unasked sheet showed, and trials started from it.
+  "moment_welcome_shown",
+  "moment_joined_shown",
+  "moment_open_shown",
+  "moment_trial_ending_shown",
+  "moment_trial_ended_shown",
+  "moment_welcome_started",
+  "moment_joined_started",
+  "moment_open_started",
+  "pro_chip_tapped",
+  // Contextual triggers (WCW-189): paywall_view / dismiss / trial_start per trigger, and dismissals of every moment.
+  "moment_kept_shown",
+  "moment_rota_shown",
+  "moment_sunday_shown",
+  "moment_limit_shown",
+  "moment_kept_started",
+  "moment_rota_started",
+  "moment_sunday_started",
+  "moment_limit_started",
+  "moment_welcome_dismissed",
+  "moment_joined_dismissed",
+  "moment_open_dismissed",
+  "moment_trial_ending_dismissed",
+  "moment_trial_ended_dismissed",
+  "moment_kept_dismissed",
+  "moment_rota_dismissed",
+  "moment_sunday_dismissed",
+  "moment_limit_dismissed",
+  // Gifted Pro ending / ended (WCW-194).
+  "moment_gift_ending_shown",
+  "moment_gift_ended_shown",
+  "moment_gift_ending_dismissed",
+  "moment_gift_ended_dismissed",
+  // Third shared space (WCW-202, WCW-D120 M3).
+  "moment_space_cap_shown",
+  "moment_space_cap_started",
+  "moment_space_cap_dismissed",
 ] as const;
 /** Steps a browser may count. "trial_started" is counted by the server. */
 export type ProStep = (typeof PRO_STEPS)[number];
@@ -34,6 +71,8 @@ export interface ProExperimentState {
 const DAY = 24 * 60 * 60 * 1000;
 /** The days-left line appears from this many days before the end. */
 export const TRIAL_ENDING_DAYS = 3;
+/** Free days said before the server has told us (signed out); the server's own number wins. */
+export const TRIAL_DAYS = 7;
 
 export type TrialPhase =
   | { phase: "none" }
@@ -41,13 +80,19 @@ export type TrialPhase =
   | { phase: "ending"; daysLeft: number; endsAt: number }
   | { phase: "ended"; endedAt: number };
 
-/** Days are counted up: 3 days and 1 hour left reads as "4 days". */
+/** Calendar days from one moment to another on this phone's clock, as dates are read: Tuesday 9:00 to Thursday 10:00 is two (WCW-252). */
+export function daysBetween(from: number, to: number): number {
+  const at = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((at(to) - at(from)) / DAY);
+}
+
+/** Days left are counted by date, never fewer than one while it runs, so they agree with the dates on the strip. */
 export function trialPhase(trial: ProExperimentState["trial"], now: number): TrialPhase {
   if (!trial) return { phase: "none" };
   const endsAt = Date.parse(trial.ends_at);
   if (!Number.isFinite(endsAt)) return { phase: "none" };
   if (now >= endsAt) return { phase: "ended", endedAt: endsAt };
-  const daysLeft = Math.max(1, Math.ceil((endsAt - now) / DAY));
+  const daysLeft = Math.max(1, daysBetween(now, endsAt));
   return daysLeft <= TRIAL_ENDING_DAYS ? { phase: "ending", daysLeft, endsAt } : { phase: "active", daysLeft, endsAt };
 }
 
@@ -56,21 +101,6 @@ export function trialActive(s: ProExperimentState | null | undefined, now: numbe
   if (!s?.trial) return false;
   const p = trialPhase(s.trial, now).phase;
   return p === "active" || p === "ending";
-}
-
-/**
- * What a locked Pro feature shows in this space.
- * - "open": the space has Pro (paid or trial), nothing to show.
- * - "trial_offer": variant B, an owner/admin can start the trial.
- * - "paywall": everything else (variant A, a member who can't start it,
- *   a trial already used, or the experiment off).
- */
-export type LockedFeatureView = "open" | "trial_offer" | "paywall";
-
-export function lockedFeatureView(s: ProExperimentState | null | undefined, paidPro: boolean, now: number): LockedFeatureView {
-  if (paidPro || s?.paid_pro || trialActive(s, now)) return "open";
-  if (s?.enabled && s.variant === "trial" && s.can_start_trial) return "trial_offer";
-  return "paywall";
 }
 
 /** The quiet status line for a space: only for trials that are ending or have ended, never paid Pro. */

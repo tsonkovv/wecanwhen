@@ -6,9 +6,9 @@
  * no comments, no notifications. Earlier days stay for 30 days, then go.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { AlertDialog } from "@/components/ui/AlertDialog";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { BottomSheet, LEAVING_MS } from "@/components/ui/Sheet";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -30,17 +30,20 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { fmtDateLong, fmtTime, todayISO } from "@/lib/dates";
-import { CAPTION_MAX, hasPosted, memoryRoll, photosOn, REPORT_REASONS, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
+import { CAPTION_MAX, hasPosted, memoryRoll, photosOn, REPORT_REASONS, weekAgo, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
 import { cloudEnabled } from "@/lib/cloud/client";
 import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
-import { haptic } from "@/lib/prefs";
+import { genie, grow } from "@/lib/genie";
+import { pressable } from "@/lib/press";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { withMark } from "@/components/ui/MomentMark";
 import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import { tr, trc, trn, useI18n } from "@/lib/i18n";
 import "./day-photos.css";
+import { spaceLabel } from "@/lib/spaceName";
 
 const errText = (e: unknown) => (e instanceof Error && e.message ? e.message : tr("Something went wrong. Try again in a moment."));
 const heartsText = (n: number) => trn(n, "{n} heart", "{n} hearts");
@@ -55,6 +58,40 @@ function lovesText(hearted: boolean, others: string[]): string {
     : names.length === 3 ? tr("{a}, {b} and {c}", { a: names[0], b: names[1], c: names[2] })
     : tr("{a}, {b} and {others}", { a: names[0], b: names[1], others: trn(names.length - 2, "{n} other", "{n} others") });
   return tr("{names} love it", { names: list });
+}
+
+/** The open viewer, its photo, and the small one on the screen that the photo belongs to (WCW-255). */
+function opened() {
+  const viewer = document.querySelector<HTMLDialogElement>("dialog.astryx-lightbox[open]");
+  const photo = viewer?.querySelector<HTMLImageElement>("[data-current] img");
+  // Opened from Earlier, it belongs to the small one in that sheet, not to the same photo on the page under it.
+  const sheet = [...document.querySelectorAll("dialog[open]")].filter((d) => d !== viewer).at(-1) ?? null;
+  const room = sheet?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const print = photo && [...document.images].filter((i) => i.src === photo.src && i.closest("dialog[open]") === sheet).find((i) => {
+    const r = i.getBoundingClientRect();
+    return r.width && r.bottom > Math.max(0, room.top) && r.top < Math.min(window.innerHeight, room.bottom);
+  });
+  return { viewer, photo, print };
+}
+
+/** It comes out of its print, and what is around it fades in. */
+function outOfPrint() {
+  const { viewer, photo, print } = opened();
+  if (!viewer || !print || prefersReducedMotion()) return;
+  grow(photo, print);
+  const fade = { duration: 200, easing: "ease-out", id: "come" };
+  viewer.animate([{ opacity: 0 }, {}], { ...fade, pseudoElement: "::backdrop" });
+  const words = viewer.querySelector("[data-current] [data-lightbox-caption]")?.parentElement;
+  for (const e of [...viewer.querySelectorAll("[data-lightbox-chrome]"), words]) e?.animate([{ opacity: 0 }, {}], fade);
+}
+
+/** And goes back into it. */
+function backToPrint() {
+  const { viewer, photo, print } = opened();
+  const around = viewer?.querySelector("[data-lightbox-chrome]");
+  // Pulled away with a finger: it has left already, and its controls with it. (Closed at once, they are only on their way in.)
+  if (!viewer || (around && Number(getComputedStyle(around).opacity) < 0.5 && !around.getAnimations().some((a) => a.id === "come"))) return;
+  genie(photo, print, getComputedStyle(viewer, "::backdrop").backgroundColor);
 }
 
 export function DayPhotos({ s }: { s: State }) {
@@ -72,6 +109,8 @@ export function DayPhotos({ s }: { s: State }) {
   const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
   /** Photos in the open viewer (today's strip or one earlier day) and which one shows. */
   const [viewer, setViewer] = useState<{ ids: string[]; index: number } | null>(null);
+  const isOpen = !!viewer;
+  useEffect(() => { if (isOpen) try { outOfPrint(); } catch { /* a browser that can't animate a part of it: the photo is simply there */ } }, [isOpen]);
   const [rollOpen, setRollOpen] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -86,6 +125,7 @@ export function DayPhotos({ s }: { s: State }) {
   const inScope = useMemo(() => st.photos.filter((p) => spaces.some((x) => x.id === p.spaceId)), [st.photos, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const todays = photosOn(inScope, today, now);
   const roll = memoryRoll(inScope, today, now);
+  const lastWeek = weekAgo(inScope, today, now);
   const openFor = spaces.filter((sp) => !hasPosted(inScope, sp.id, myMemberId(s, sp.id) ?? "", today));
   const byId = (id: string | null) => inScope.find((p) => p.id === id) ?? null;
 
@@ -101,7 +141,7 @@ export function DayPhotos({ s }: { s: State }) {
             <VStack gap={1}>
               <Text weight="semibold">{tr("One photo a day, from each of you")}</Text>
               <Text color="secondary">{sharedInScope.length === 1
-                ? tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with {space}.", { space: sharedInScope[0].name })
+                ? tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with {space}.", { space: spaceLabel(sharedInScope[0]) })
                 : tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with your spaces.")}</Text>
               <HStack><Button variant="secondary" label={tr("Sign in")} href="/app/you" /></HStack>
             </VStack>
@@ -147,20 +187,22 @@ export function DayPhotos({ s }: { s: State }) {
         <Text color="secondary">{tr("Nothing here yet today.")}</Text>
       ) : todays.length === 0 ? (
         // Nobody has posted yet: one compact row, not a tall empty frame (WCW-092).
+        // Wraps: when the button won't fit beside the text (narrow phones, long
+        // translations) it drops under it instead of being clipped by the card.
         <Card variant="muted" padding={3}>
-          <HStack gap={3} vAlign="center">
+          <HStack gap={3} vAlign="center" wrap="wrap" className="dp-empty">
             <div className="dp-print dp-print-ghost" aria-hidden><span className="dp-ghost-in"><Icon icon={glyph("camera")} /></span></div>
-            <VStack gap={0.5} className="grow">
+            <VStack gap={0.5} className="grow dp-empty-text">
               <Text weight="semibold">{tr("Today’s photo")}</Text>
               <Text color="secondary">{tr("One each, nothing more")}</Text>
             </VStack>
-            <span className="no-shrink"><Button variant="secondary" label={tr("Add yours")} icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
+            <span className="no-shrink dp-empty-add"><Button variant="secondary" label={tr("Add yours")} icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
           </HStack>
         </Card>
       ) : (
         <Carousel label={tr("Today’s photos")} hasSnap={paging} hasEdgeFade padding={0.5} className="dp-strip">
           {openFor.length > 0 && (
-            <button type="button" className="dp-print dp-print-add" onClick={() => fileRef.current?.click()}>
+            <button type="button" className="dp-print dp-print-add" {...pressable} onClick={() => fileRef.current?.click()}>
               <span className="dp-add-in">
                 <Icon icon={glyph("camera")} />
                 <span>{tr("Add yours")}</span>
@@ -183,6 +225,22 @@ export function DayPhotos({ s }: { s: State }) {
           ))}
         </Carousel>
       )}
+      {lastWeek && (
+        // WCW-161: once a week, on the same weekday, the photos from a week ago come back.
+        <Card variant="muted" padding={3} data-testid="dp-week-ago">
+          <VStack gap={2}>
+            <VStack gap={0.5}>
+              <Text weight="semibold">{tr("This day last week")}</Text>
+              <Text type="supporting" color="secondary">{fmtDateLong(lastWeek.day)}</Text>
+            </VStack>
+            <div className="dp-grid">
+              {lastWeek.photos.map((p) => (
+                <Thumbnail key={p.id} src={st.urls[p.id]} alt={`${name(p)}, ${fmtDateLong(p.day)}`} label={name(p)} isLoading={!st.urls[p.id]} onClick={() => open(lastWeek.photos, p.id)} />
+              ))}
+            </div>
+          </VStack>
+        </Card>
+      )}
       {st.error && <Text type="supporting" color="secondary" role="status">{st.error}</Text>}
 
       <input
@@ -200,16 +258,17 @@ export function DayPhotos({ s }: { s: State }) {
 
       {draft && (
         <ShareSheet
+          key={draft.url}
           s={s}
           draft={draft}
           spaceIds={openFor.map((x) => x.id)}
-          onClose={() => { URL.revokeObjectURL(draft.url); setDraft(null); }}
+          onClosed={() => { URL.revokeObjectURL(draft.url); setDraft((d) => (d === draft ? null : d)); }}
         />
       )}
 
       <Lightbox
         isOpen={!!viewer && viewList.length > 0}
-        onOpenChange={(o) => !o && setViewer(null)}
+        onOpenChange={(o) => { if (o) return; try { backToPrint(); } catch { /* it closes without the way back */ } setViewer(null); }}
         hasZoom
         media={viewList.map((p) => ({
           src: st.urls[p.id] ?? "",
@@ -287,7 +346,7 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
   const loves = lovesText(hearted, others);
   return (
     <figure className="dp-print" style={{ "--dp-tilt": `${[-1.2, 0.9, -0.5, 1.3][i % 4]}deg` } as CSSProperties}>
-      <button type="button" className="dp-photo" onClick={onOpen}
+      <button type="button" className="dp-photo" {...pressable} data-press="own" onClick={onOpen}
         aria-label={`${who}${p.caption ? `: ${p.caption}` : ""}${p.hearts.length ? `, ${heartsText(p.hearts.length)}` : ""}`}>
         <AspectRatio ratio={4 / 5} fit="cover">
           {url ? <img src={url} alt="" loading="lazy" decoding="async" /> : <span className="dp-blank" />}
@@ -333,16 +392,21 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
   );
 }
 
-function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: File; url: string }; spaceIds: string[]; onClose: () => void }) {
+function ShareSheet({ s, draft, spaceIds: open, onClosed }: { s: State; draft: { file: File; url: string }; spaceIds: string[]; onClosed: () => void }) {
+  // The spaces open for a photo as this sheet came up: sharing closes one, and the sheet is still leaving then.
+  const [spaceIds] = useState(open);
   const [spaceId, setSpaceId] = useState(spaceIds[0] ?? "");
   const [caption, setCaption] = useState("");
+  // Slides away first, and only then lets go of the photo (it used to vanish in one frame).
+  const [isOpen, setIsOpen] = useState(true);
+  const onClose = () => { setIsOpen(false); setTimeout(onClosed, LEAVING_MS); };
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState(false);
   const [err, setErr] = useState("");
   const toast = useToast();
   const sp = spaceById(s, spaceId);
   return (
-    <FormSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label={tr("Share today’s photo")} height="hug" padding={4}>
+    <FormSheet isOpen={isOpen} onOpenChange={(o) => !o && !busy && onClose()} label={tr("Share today’s photo")} height="hug" padding={4}>
       <VStack gap={4}>
         <Heading level={2}>{tr("Today’s photo")}</Heading>
         <div className="dp-preview"><img src={draft.url} alt={tr("Your photo")} /></div>
@@ -353,14 +417,14 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
         )}
         <TextInput label={tr("A few words")} isOptional value={caption} onChange={(v) => setCaption(v.slice(0, CAPTION_MAX))} placeholder={tr("Morning, from the windowsill")} />
         <Text type="supporting" color="secondary">
-          {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp?.name ?? tr("this space") })}
+          {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp ? spaceLabel(sp) : tr("this space") })}
         </Text>
         {err && <FieldStatus type="error" variant="detached" message={err} />}
         <DoneButton
           variant="primary"
           size="lg"
           width="100%"
-          label={sp ? tr("Share with {space}", { space: sp.name }) : tr("Share")}
+          label={sp ? tr("Share with {space}", { space: spaceLabel(sp) }) : tr("Share")}
           isDone={shared}
           doneLabel={tr("Shared")}
           isLoading={busy}
@@ -373,7 +437,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
               // The button says it's done (T-060), then the print develops in the toast (WCW-100).
               setShared(true);
               await holdDone();
-              toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp?.name ?? tr("your space") })) });
+              toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp ? spaceLabel(sp) : tr("your space") })) });
               onClose();
             } catch (e) {
               setErr(errText(e));

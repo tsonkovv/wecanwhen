@@ -37,6 +37,8 @@ const remote = (p, kind) => p.evaluate((kind) => {
     await p.goto(B + '/app');
     const bought = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).shopping.find((x) => !x.done).title);
     await remote(p, 'buy-and-add');
+    // A short window: since WCW-220 the list starts above the fold on a phone, and this is about one that doesn't.
+    if (!reduced) await p.setViewportSize({ width: 390, height: 400 });
     await p.goto(url);
     const line = p.getByText(/^Since you last looked/);
     await line.waitFor();
@@ -48,7 +50,7 @@ const remote = (p, kind) => p.evaluate((kind) => {
       ok(await was.count() === 1 && !(await was.isChecked()), 'the bought item starts where it was, not ticked');
       await p.waitForTimeout(1200);
       ok(!(await was.isChecked()), 'nothing plays while the list is still below the fold');
-      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); // a scroll, not a tap: doesn't skip
+      await line.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 120)); // a scroll, not a tap: doesn't skip
       let ticked = false;
       for (let i = 0; i < 30 && !ticked; i++) { await p.waitForTimeout(100); ticked = (await was.count()) === 1 && (await was.isChecked()); }
       ok(ticked, 'then it ticks in place');

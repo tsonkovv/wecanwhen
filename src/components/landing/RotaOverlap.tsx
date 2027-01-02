@@ -1,11 +1,11 @@
 import { rotationById, shiftOn, type ShiftKind } from "@/lib/domain/rotation";
 
 /*
- * Two weeks of two fictional rotas side by side, worked out with the same rota maths
- * the app uses, so the page shows what Find time would show. Static: no dates, no data.
+ * A week of two fictional rotas side by side, worked out with the same rota maths the app
+ * uses, so the page shows what Find time would show. Static: no dates, no data.
  */
 const START = "2027-01-04"; // a Monday; only the weekday letters are shown
-const DAYS = 14;
+const DAYS = 7;
 const WEEKDAY = ["M", "T", "W", "T", "F", "S", "S"];
 const LABEL: Record<ShiftKind, string> = { day: "Day", night: "Night", long: "24 h", off: "Off" };
 
@@ -27,7 +27,7 @@ export function RotaOverlap() {
     return { i, a, b, both };
   });
   return (
-    <figure className="lp-rota" aria-label="Example: two people on different rotas over two weeks">
+    <figure className="lp-rota" aria-label="Example: two people on different rotas over a week">
       <div className="lp-rota-grid" role="table">
         <div role="row" className="lp-rota-row">
           <span role="rowheader" className="lp-rota-who" />

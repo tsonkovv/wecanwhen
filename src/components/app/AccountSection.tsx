@@ -23,8 +23,10 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
 import { SectionHeader } from "@/components/ui/kit";
+import { pressableText } from "@/lib/press";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { AuthError, sendCode, signOut, useAccount, useResendWait, verifyCode } from "@/lib/cloud/auth";
+import { codeSent, noteCodeSent, wasSigningIn } from "@/lib/codeSent";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
 import { formatLocale, tr, trn, useI18n } from "@/lib/i18n";
 
@@ -32,12 +34,15 @@ import { formatLocale, tr, trn, useI18n } from "@/lib/i18n";
  * `embedded`: shown inside another flow (Join) that has its own heading and progress.
  * `lead`: extra fields shown above the email (Join asks your name on the same
  * screen); `beforeSend` returning false stops the code request (it shows its own error).
+ * `name`: what Join asked for with the email, held with the code for after a reload.
  */
-export function AccountSection({ embedded = false, lead, beforeSend }: { embedded?: boolean; lead?: ReactNode; beforeSend?: () => boolean }) {
+export function AccountSection({ embedded = false, lead, beforeSend, name }: { embedded?: boolean; lead?: ReactNode; beforeSend?: () => boolean; name?: string }) {
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // A reload while the code is looked up in the mail app comes back to the code (WCW-252).
+  const [sentTo, setSentTo] = useState<string | null>(() => (wasSigningIn() ? codeSent()!.to : null));
+  const [email, setEmail] = useState(sentTo ?? "");
+  const wait = useResendWait(sentTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -62,12 +67,14 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
 
   const requestCode = () => run(async () => {
     if (beforeSend && !beforeSend()) return;
-    setSentTo(await sendCode(email));
+    const to = await sendCode(email);
+    setSentTo(to);
+    noteCodeSent({ to, mode: "signin", ...(name?.trim() ? { name: name.trim() } : {}) });
     setCode("");
   });
-  const submitCode = (c = code) => sentTo && run(() => verifyCode(sentTo, c));
+  const submitCode = (c = code) => sentTo && run(async () => { await verifyCode(sentTo, c); noteCodeSent(null); });
   // FieldStatus announces itself through Astryx's live region; a role="alert" wrapper made screen readers read it twice.
-  const doSignOut = () => run(async () => { await signOut(); setSentTo(null); setCode(""); });
+  const doSignOut = () => run(async () => { await signOut(); noteCodeSent(null); setSentTo(null); setCode(""); });
   const error = msg ? <FieldStatus type="error" variant="detached" id={errId} message={msg} /> : null;
 
   return (
@@ -135,7 +142,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
               <StepLabel step={2} text={tr("Enter the code")} showCount={!embedded} />
               <Text type="supporting" textWrap="pretty">
                 {trNode("We sent a sign-in code to {email}. It expires in about an hour.", { email: <strong>{sentTo}</strong> })}{" "}
-                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>{tr("Change email")}</button>
+                <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { noteCodeSent(null); setSentTo(null); setCode(""); setMsg(""); }}>{tr("Change email")}</button>
               </Text>
               <CodeInput
                 label={tr("Sign-in code")}
@@ -149,7 +156,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
               />
               {error}
               <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
-              <Button variant="ghost" size="sm" label={tr("Send a new code")} isDisabled={busy} onClick={requestCode} />
+              <Button variant="ghost" size="sm" label={wait > 0 ? tr("Send a new code in {n} s", { n: wait }) : tr("Send a new code")} isDisabled={busy || wait > 0} onClick={requestCode} />
             </VStack>
           </form>
         )}

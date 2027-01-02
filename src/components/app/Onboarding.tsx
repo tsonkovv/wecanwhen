@@ -1,5 +1,5 @@
 "use client";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -16,42 +16,71 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { actions, ActionError, getState, useAppState } from "@/lib/store";
+import { actions, ActionError, getState, ME, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthAside, AuthPeek } from "./AuthVisual";
-import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { AuthError, sendCode, useAccount, useResendWait, verifyCode } from "@/lib/cloud/auth";
 import { noteSignUp } from "@/lib/channelCount";
 import { noteSignupStep } from "@/lib/signupCount";
 import { CodeInput } from "@/components/ui/CodeInput";
+import { normalizeEmail } from "@/lib/cloud/config";
 import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
+import { codeSent as codeWaiting, noteCodeSent } from "@/lib/codeSent";
+import { nameHere } from "@/lib/nameHere";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
 import { markSetupPending } from "./setupFlag";
 import { noteSetupCard } from "./setupGrow";
 import { moment } from "@/lib/moments";
 import type { SpaceKind } from "@/lib/domain/entitlements";
+import { pressableText } from "@/lib/press";
 import { setPrefs } from "@/lib/prefs";
-import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
+import type { Work } from "@/lib/aboutYou";
+import { weekEntries, type WeekDraft } from "@/lib/setupWeek";
 import { BRAND } from "@/lib/brand";
-import { AgePicker, SetupPreview, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
-import { tr, trNode } from "@/lib/i18n";
-
-/** Saves the monthly budget answered at setup (WCW-082) on the space just made. Never blocks setup. */
-function withBudget(spaceId: string, first: FirstSpace) {
-  if (!first?.budget) return;
-  try {
-    actions.setBudget(spaceId, getState().profile.currency, first.budget.monthlyMinor, first.budget.categories);
-  } catch {
-    /* the space is made; the budget can be set from its Money tab */
-  }
-}
+import { isStandalone } from "@/lib/installPrompt";
+import { paintsShifts, SetupPreview, WeekStep, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
+import { activeLang, msg, tr, trNode } from "@/lib/i18n";
+import { visitorCurrency } from "@/lib/billing";
+import { startCurrency } from "@/lib/startCurrency";
+import { intentPrice, useFounding, useIntent } from "@/lib/planIntent";
+import { planHeadline } from "./CheckoutSummary";
+import { countStep } from "@/lib/togetherCount";
+import { trackEvent } from "@/lib/posthog";
+import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
+import type { PaidIntent } from "@/lib/domain/planIntent";
 
 type Mode = "signup" | "signin" | "local";
 
+/**
+ * A new account is these steps, counted the same on every screen (funnel brief
+ * 2026-12-19, "1 of 3" then "1 of 2" before; Muse P0-2: one state machine).
+ * The sign-up card's "Step n of N" and the setup Stepper both read this list.
+ * The week is part of Work. Sign-in has no steps.
+ */
+const ACCOUNT_STEPS = [msg("Email"), msg("Code"), msg("Work"), msg("People")] as const;
+const SIGNUP_STEPS = ACCOUNT_STEPS.length;
+
+/**
+ * Opened from the Home Screen (start_url /app?source=pwa): iPhone gives the installed
+ * app its own storage, so someone who signed up in Safari arrives signed out. Sign-in
+ * comes first there, so nobody creates a second account; "New here?" stays one tap away,
+ * and the words fit somebody who never signed up too (WCW-252).
+ */
+const fromHomeScreen = (): boolean => {
+  try {
+    return isStandalone() || new URLSearchParams(window.location.search).get("source") === "pwa";
+  } catch {
+    return false;
+  }
+};
+
 const initialMode = (): Mode => {
   if (!cloudEnabled) return "local";
+  const waiting = codeWaiting();
+  if (waiting) return waiting.mode;
   try {
-    return new URLSearchParams(window.location.search).get("mode") === "signin" ? "signin" : "signup";
+    return new URLSearchParams(window.location.search).get("mode") === "signin" || fromHomeScreen() ? "signin" : "signup";
   } catch {
     return "signup";
   }
@@ -67,7 +96,7 @@ const initialMode = (): Mode => {
  */
 export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [codeSent, setCodeSent] = useState(false);
+  const [codeSent, setCodeSent] = useState(() => cloudEnabled && !!codeWaiting());
   const { session } = useAccount();
   const profileName = useAppState()?.profile.name ?? "";
 
@@ -75,7 +104,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
     return (
       <SetupFlow
         knownName={profileName}
-        onFinish={(first) => { if (first) { withBudget(actions.createSpace(first.name, first.kind, first.people), first); noteSignupStep("signup_space"); } onDone?.(); }}
+        onFinish={(first) => { if (first) { actions.createSpace(first.name, first.kind, first.people); noteSignupStep("signup_space"); } onDone?.(); }}
       />
     );
   }
@@ -83,9 +112,9 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
   if (mode === "local") {
     return (
       <SetupFlow
-        onFinish={(first, name) => withBudget(actions.completeOnboarding(name, first), first)}
+        onFinish={(first, name) => { actions.completeOnboarding(name, first); }}
         onAccount={cloudEnabled ? () => setMode("signup") : undefined}
-        footer={cloudEnabled ? tr("Everything stays on this device. You can create an account later in You.") : tr("No account needed: without one, your data stays on this device. No tracking.")}
+        footer={cloudEnabled ? tr("Everything stays on this device. You can create an account later in Settings.") : tr("No account needed: without one, your data stays on this device. No tracking.")}
       />
     );
   }
@@ -112,9 +141,6 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
             <Text type="supporting" color="secondary" justify="center" textWrap="pretty">
               {trNode("Free, no card needed. No ads. See our {terms} and {privacy}.", { terms: <Link href="/terms" type="supporting">{tr("Terms")}</Link>, privacy: <Link href="/privacy" type="supporting">{tr("Privacy Policy")}</Link> })}
             </Text>
-            <Text type="supporting" color="secondary" justify="center">
-              <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>{tr("Use it on this device without an account")}</button>
-            </Text>
           </VStack>
         </VStack>
       </div>
@@ -124,21 +150,33 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
 
 /**
  * Sign-up / sign-in card (Astryx Login Card pattern): brand above, one raised
- * card with a centred header, large fields, one primary button, an "or"
- * divider, the guest path and the switch to the other mode at the bottom.
+ * card with a centred header, large fields, one primary button, the guest path,
+ * an "or" divider, a friend's link and the switch to the other mode at the bottom.
  * Step 1 asks name + email; step 2 the emailed code, which confirms the email
  * and signs in on its last digit; step 3 (first space) follows in AppGate.
  */
 function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode: (m: Mode) => void; onSent: (sent: boolean) => void }) {
   const signup = mode === "signup";
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [homeScreen] = useState(fromHomeScreen);
+  // The paid plan picked on the pricing section (WCW-184): echoed here, kept through setup.
+  const intent = useIntent();
+  const shownIntent = signup ? intent : null;
+  useEffect(() => { if (shownIntent && PLAN_COUNT_ON) countStep("intent_gate"); }, [shownIntent]);
+  // WCW-193: the sign-up screen shown (PostHog only, after consent).
+  useEffect(() => { if (signup) trackEvent("signup_started"); }, [signup]);
+  // The name given on a free-time link isn't asked for again, nor the step a reload interrupted (WCW-252).
+  const [name, setName] = useState(nameHere);
+  const [named] = useState(!!name);
+  const [sentTo, setSentTo] = useState<string | null>(() => { const w = codeWaiting(); return w?.mode === mode ? w.to : null; });
+  const [email, setEmail] = useState(sentTo ?? "");
+  const wait = useResendWait(sentTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [nameErr, setNameErr] = useState("");
+  const [emailErr, setEmailErr] = useState("");
   const [msg, setMsg] = useState("");
   const errId = useId();
+  const form = useRef<HTMLFormElement>(null);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -153,37 +191,62 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
     }
   };
   const send = () => {
-    if (signup && !name.trim()) { setNameErr(tr("Add your first name so your people know it’s you.")); return; }
+    // Both fields are checked at once, and the first one to fix is scrolled to and focused.
+    const nErr = signup && !name.trim() ? tr("Add your first name so your people know it’s you.") : "";
+    const eErr = !email.trim() ? tr("Add your email: we send the code there.") : !normalizeEmail(email) ? tr("Enter a valid email address.") : "";
+    setNameErr(nErr);
+    setEmailErr(eErr);
+    if (nErr || eErr) {
+      // Picked by which check failed, not by aria-invalid: that attribute may not be
+      // rendered yet when the frame runs (seen on slower CI machines).
+      requestAnimationFrame(() => {
+        const bad = form.current?.querySelector<HTMLInputElement>(nErr ? 'input[autocomplete="given-name"]' : 'input[autocomplete="email"]');
+        bad?.scrollIntoView({ block: "center", behavior: "smooth" });
+        bad?.focus({ preventScroll: true });
+      });
+      return;
+    }
     void run(async () => {
       const to = await sendCode(email, signup ? name.trim() : undefined);
       if (signup) { actions.setName(name.trim()); markSetupPending(); noteSignupStep("signup_code_sent"); }
       setSentTo(to);
+      noteCodeSent({ to, mode });
       setCode("");
       onSent(true);
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); } }); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); noteCodeSent(null); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
+  // Right under "Create account", where it is seen without scrolling: a quiet button, the account stays first (WCW-252).
+  const guest = (
+    <VStack gap={1}>
+      <Button variant="ghost" size="lg" width="100%" label={tr("Try it without an account")} onClick={() => onMode("local")} />
+      <Text type="supporting" color="secondary" justify="center">{tr("Everything stays on this phone. Add an account later.")}</Text>
+    </VStack>
+  );
 
   return (
     <Card padding={6} elevation="med" width="100%">
       <VStack gap={5} hAlign="stretch">
-        {signup && <ProgressBar label={tr("Step {step} of {total}", { step, total: 3 })} isLabelHidden value={(step / 3) * 100} />}
+        {signup && (
+          <ProgressBar label={tr("Step {step} of {total}", { step, total: SIGNUP_STEPS })} value={(step / SIGNUP_STEPS) * 100} />
+        )}
+        {shownIntent && <IntentNote plan={shownIntent} />}
         <VStack gap={1.5} hAlign="center">
           <Heading level={1} type="display-3" textWrap="balance" justify="center">
-            {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : tr("Welcome back")}
+            {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : homeScreen ? tr("Sign in or start here") : tr("Welcome back")}
           </Heading>
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
               ? trNode("Enter the code we sent to {email}.", { email: <strong>{sentTo}</strong> })
-              : signup ? tr("Find time, make plans, do life together. In sync on every phone.") : tr("Sign in with a code we email you. No password.")}
+              : signup ? (shownIntent ? tr("First your free account, no card yet. You’ll see the price and terms again before you pay.") : tr("We’ll email you a code. No password. Free forever, no card.")) : homeScreen ? tr("Signed up already? Use the same email. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
           </Text>
         </VStack>
 
         {!sentTo && <InAppBrowserNotice reason="signin" />}
 
         {!sentTo ? (
-          <form noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
             <VStack gap={3}>
               {signup && (
                 <TextInput
@@ -194,7 +257,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                   onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
                   autoComplete="given-name"
                   enterKeyHint="next"
-                  hasAutoFocus
+                  hasAutoFocus={!named}
                   width="100%"
                   size="lg"
                   status={nameErr ? { type: "error", message: nameErr } : undefined}
@@ -206,17 +269,17 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                 isLabelHidden
                 placeholder={tr("Email address")}
                 value={email}
-                onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
+                onChange={(v) => { setEmail(v); if (msg) setMsg(""); if (emailErr) setEmailErr(""); }}
                 autoComplete="email"
                 inputMode="email"
                 autoCapitalize="off"
                 hasAutoCorrect={false}
                 hasSpellCheck={false}
                 enterKeyHint="send"
-                hasAutoFocus={!signup}
+                hasAutoFocus={!signup || named}
                 width="100%"
                 size="lg"
-                status={msg ? { type: "error", message: msg } : undefined}
+                status={emailErr || msg ? { type: "error", message: emailErr || msg } : undefined}
               />
               <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Create account") : tr("Email me a code")} isLoading={busy} />
             </VStack>
@@ -238,10 +301,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Verify email") : tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
               <VStack gap={2} hAlign="center">
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link" disabled={busy} onClick={send}>{tr("send a new code")}</button> })}
+                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link tnum" {...pressableText} disabled={busy || wait > 0} onClick={send}>{wait > 0 ? tr("send a new code in {n} s", { n: wait }) : tr("send a new code")}</button> })}
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
+                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { noteCodeSent(null); setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
                 </Text>
               </VStack>
             </VStack>
@@ -250,10 +313,15 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
 
         {!sentTo && (
           <>
+            {signup && guest}
             <Divider label={tr("or")} />
             <FriendLink />
+            {!signup && guest}
             <Text type="supporting" color="secondary" justify="center">
-              {trNode(signup ? "Already have an account? {link}" : "New here? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode(signup ? "signin" : "signup")}>{signup ? tr("Sign in") : tr("Create a free account")}</button> })}
+              {/* Two literal keys, so both reach the translators (they showed in English before, WCW-184). */}
+              {signup
+                ? trNode("Already have an account? {link}", { link: <button type="button" className="inline-link" {...pressableText} onClick={() => onMode("signin")}>{tr("Sign in")}</button> })
+                : trNode("New here? {link}", { link: <button type="button" className="inline-link" {...pressableText} onClick={() => onMode("signup")}>{tr("Create a free account")}</button> })}
             </Text>
           </>
         )}
@@ -278,25 +346,29 @@ function Shell({ step, of, footer, wide = false, children }: { step?: number; of
 }
 
 /**
- * The first-run questions (WCW-061) on a named Stepper, in one raised card; on
- * wide screens a live preview of Today fills in beside it. 1 you: name (unless
- * the account already gave it), age range and area; 2 when you work (one tap
- * moves on); 3 who it's for: just you, or a couple, home, friends or family
- * with the people in it. Used for on-device setup and, after a new account's
- * code (WCW-043), as its last step. Age, area and working time stay on this
- * device (prefs).
+ * The first-run questions (WCW-061, WCW-167) on a named Stepper, in one raised
+ * card; on wide screens a live preview of Today fills in beside it.
+ * On this device: You (name) → Work → People. After a new account's code:
+ * Email ✓ → Code ✓ → Work → People, so the count never restarts. Work is a pick
+ * plus Continue (no jump on a mis-tap), then the next 7 days: shifts painted
+ * from Early / Late / Night / Off, or free evenings tapped; both skippable.
+ * Every step has Back. Working time stays on this device (prefs).
  */
 function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: string; onFinish: (first: FirstSpace, name: string) => void; onAccount?: () => void; footer?: string }) {
-  const currency = useAppState()?.profile.currency ?? "EUR";
-  const [step, setStep] = useState(0);
+  const askName = knownName === undefined;
+  // One currency rule everywhere (WCW-D97): Kč for Czech, € in the EU, $ elsewhere.
+  // A new person's money starts in it (they can switch in You); it was € for everyone.
+  const [currency] = useState(() => startCurrency(activeLang()));
+  // Steps: 0 You (device) / Email (account), 1 Code (account only), 2 Work, 3 Week, 4 People.
+  const first = askName ? 0 : 2;
+  const [step, setStep] = useState(first);
   const [name, setName] = useState(knownName ?? "");
-  const [age, setAge] = useState<AgeRange | null>(null);
   const [work, setWork] = useState<Work | null>(null);
-  const [area, setArea] = useState("");
+  const [week, setWeek] = useState<WeekDraft>({});
+  const [repeat, setRepeat] = useState(false);
   const [kind, setKind] = useState<SpaceKind | "solo" | null>(null);
   const [nameErr, setNameErr] = useState("");
   const [err, setErr] = useState("");
-  const askName = knownName === undefined;
   // Two columns (form + live preview) only where there is room; phones get the form alone.
   const wide = useMediaQuery("(min-width: 960px)");
   // Each step starts at its top: a long step otherwise leaves the next one half scrolled away.
@@ -307,27 +379,39 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   }, [step]);
   const stepper = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  // Stepper position: the week is part of Work.
+  const shown = (i: number) => (askName ? (i === 0 ? 0 : i >= 4 ? 2 : 1) : i >= 4 ? 3 : 2);
   // A finished step gets the green done moment on its number in the stepper (T-056 step 2),
   // drawn after the next step has scrolled back to the top so the number is on screen.
   const advance = (to: number) => {
-    const forward = to > step;
+    const forward = shown(to) > shown(step);
     setStep(to);
-    if (forward) requestAnimationFrame(() => moment("done", stepper.current?.querySelectorAll(".astryx-step-indicator")[to - 1] ?? null));
+    if (forward) requestAnimationFrame(() => moment("done", stepper.current?.querySelectorAll(".astryx-step-indicator")[shown(to) - 1] ?? null));
   };
   const next = () => {
-    if (askName && !name.trim()) return setNameErr(tr("Add your first name."));
-    if (!age) return setNameErr("");
-    advance(1);
+    if (askName && !name.trim()) {
+      setNameErr(tr("Add your first name."));
+      requestAnimationFrame(() => card.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
+    advance(2);
   };
-  const finish = (first: FirstSpace) => {
-    setPrefs({ ageRange: age, work, area: cleanArea(area) });
+  const finish = (space: FirstSpace) => {
+    setPrefs({ work });
+    actions.setCurrency(currency);
     // The card grows into Today once the app takes over (setupGrow.ts).
     noteSetupCard(card.current);
     try {
-      onFinish(first, name.trim());
+      onFinish(space, name.trim());
     } catch (e) {
       setErr(e instanceof ActionError ? e.message : tr("Couldn’t create the space. Try again."));
+      return;
     }
+    // The week painted at setup, in every space the person is in now.
+    const st = getState();
+    const targets = st.spaces.filter((x) => x.members.some((m) => m.id === ME)).map((x) => ({ spaceId: x.id, memberId: ME }));
+    const entries = weekEntries(week, targets, repeat);
+    if (entries.length) actions.addAvailabilityMany(entries);
   };
 
   const form = (
@@ -337,11 +421,17 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
         <Text weight="semibold" size="lg">{BRAND.wordmark}</Text>
       </HStack>
       <div ref={stepper}>
-      <Stepper activeStep={step} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i < step) setStep(i); }}>
-        <Step step={0} label={tr("You")} />
-        <Step step={1} label={tr("Work")} />
-        <Step step={2} label={tr("People")} />
-      </Stepper>
+      {askName ? (
+        <Stepper activeStep={shown(step)} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i < shown(step)) setStep(i === 0 ? 0 : 2); }}>
+          <Step step={0} label={tr("You")} />
+          <Step step={1} label={tr("Work")} />
+          <Step step={2} label={tr("People")} />
+        </Stepper>
+      ) : (
+        <Stepper activeStep={shown(step)} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i === 2 && shown(step) > 2) setStep(2); }}>
+          {ACCOUNT_STEPS.map((l, i) => <Step key={l} step={i} label={tr(l)} />)}
+        </Stepper>
+      )}
       </div>
       <div ref={card}>
       <Card padding={6} elevation="med">
@@ -349,50 +439,56 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
           <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <VStack gap={5}>
               <VStack gap={2}>
-                <Heading level={1} type="display-2" textWrap="balance">{askName ? tr("Welcome to WeCanWhen") : tr("Welcome, {name}", { name })}</Heading>
-                <Text size="lg" color="secondary" textWrap="pretty">{askName ? tr("Find time. Make plans. Do life together. A few quick questions and you’re in.") : tr("Your account is ready. A few quick questions and you’re in.")}</Text>
+                <Heading level={1} type="display-2" textWrap="balance">{tr("Welcome to WeCanWhen")}</Heading>
+                <Text size="lg" color="secondary" textWrap="pretty">{tr("Find time. Make plans. Do life together. A few quick questions and you’re in.")}</Text>
               </VStack>
-              {askName && (
-                <TextInput
-                  label={tr("What should we call you?")}
-                  value={name}
-                  onChange={(v) => { setName(v); if (nameErr) setNameErr(""); }}
-                  placeholder={tr("Your first name")}
-                  autoComplete="given-name"
-                  hasAutoFocus
-                  enterKeyHint="next"
-                  size="lg"
-                  status={nameErr ? { type: "error", message: nameErr } : undefined}
-                />
-              )}
-              <AgePicker value={age} onChange={setAge} />
               <TextInput
-                label={tr("Your town or area")}
-                isOptional
-                description={tr("For your time zone and places to meet. A town is enough, no street address.")}
-                value={area}
-                onChange={(v) => setArea(v.slice(0, AREA_MAX))}
-                placeholder={tr("Town or neighbourhood")}
-                autoComplete="address-level2"
+                label={tr("What should we call you?")}
+                value={name}
+                onChange={(v) => { setName(v); if (nameErr) setNameErr(""); }}
+                placeholder={tr("Your first name")}
+                autoComplete="given-name"
+                hasAutoFocus
                 enterKeyHint="next"
                 size="lg"
+                status={nameErr ? { type: "error", message: nameErr } : undefined}
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={(askName && !name.trim()) || !age} />
-              {askName && (
-                <VStack gap={1}>
-                  {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}
-                  {onAccount && <Button variant="ghost" width="100%" label={tr("Create a free account instead")} onClick={onAccount} />}
-                </VStack>
-              )}
+              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} />
+              <VStack gap={1} className="btn-wrap">
+                {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}
+                {onAccount && <Button variant="ghost" width="100%" label={tr("Create a free account instead")} onClick={onAccount} />}
+              </VStack>
             </VStack>
           </form>
         )}
-        {step === 1 && <WorkStep name={name.trim()} value={work} onPick={(w) => { setWork(w); advance(2); }} />}
-        {step === 2 && <WhoForStep currency={currency} onKind={setKind} onBack={() => setStep(1)} onCreate={finish} />}
+        {step === 2 && (
+          <WorkStep
+            name={name.trim()}
+            value={work}
+            onPick={setWork}
+            onContinue={() => advance(3)}
+            onSkip={() => { setWork(null); setWeek({}); advance(4); }}
+            onBack={askName ? () => setStep(0) : undefined}
+          />
+        )}
+        {step === 3 && (
+          <WeekStep
+            mode={paintsShifts(work) ? "shifts" : "evenings"}
+            value={week}
+            onChange={setWeek}
+            repeat={repeat}
+            onRepeat={setRepeat}
+            onDone={() => advance(4)}
+            onSkip={() => { setWeek({}); advance(4); }}
+            onBack={() => setStep(2)}
+          />
+        )}
+        {step === 4 && <WhoForStep onKind={setKind} onBack={() => setStep(work ? 3 : 2)} onCreate={finish} />}
         {err && <Text role="alert" color="secondary">{err}</Text>}
       </Card>
       </div>
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}
+      {!askName && <IntentNext />}
     </VStack>
   );
 
@@ -401,7 +497,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
       {wide ? (
         <Grid columns={2} gap={10} align="center" maxWidth={1040}>
           {form}
-          <SetupPreview name={name} work={work} kind={step === 2 ? (kind ?? "couple") : null} area={area} />
+          <SetupPreview name={name} work={work} kind={step === 4 ? kind : null} />
         </Grid>
       ) : form}
     </div>
@@ -449,4 +545,32 @@ function FriendLink() {
       </VStack>
     </form>
   );
+}
+
+/**
+ * The plan someone picked on the pricing section, on the sign-up card (WCW-184,
+ * Muse P0-2): "Founding lifetime · €99 once". The price is the one the Pro page
+ * will ask (same helpers, same server count); without the count it shows the
+ * plan name only, never a guessed price.
+ */
+function IntentNote({ plan }: { plan: PaidIntent }) {
+  const { status } = useFounding();
+  const [currency] = useState(() => visitorCurrency(activeLang()));
+  const p = intentPrice(plan, currency, status);
+  return (
+    <div className="intent-note" role="note" aria-label={tr("Your plan")}>
+      <Icon icon={glyph("star")} color="accent" />
+      <VStack gap={0}>
+        <Text type="label" color="secondary">{tr("Your plan")}</Text>
+        <Text weight="semibold" className="tnum" textWrap="pretty">{planHeadline(plan, p.foundingAnnual, p.price)}</Text>
+      </VStack>
+    </div>
+  );
+}
+
+/** Under setup, after a new account's code: the plan waits for them once the space exists. */
+function IntentNext() {
+  const plan = useIntent();
+  if (!plan) return null;
+  return <Text type="supporting" color="secondary" justify="center" textWrap="pretty">{tr("Next, after this: the plan you picked, with its price and terms before you pay.")}</Text>;
 }

@@ -42,7 +42,8 @@ describe("prune-css", () => {
     const files = readdirSync(join(dir, "_next/static/chunks"));
     const renamed = files.find((f) => /^app-[0-9a-f]{8}\.css$/.test(f));
     expect(renamed).toBeTruthy();
-    expect(files).not.toContain("app.css");
+    // The original stays, for a reference split across RSC chunks that no rewrite can reach.
+    expect(files).toContain("app.css");
     expect(files).toContain("own.css");
     expect(readFileSync(join(dir, "_next/static/chunks", renamed), "utf8")).toBe(".x1used{color:red}");
     expect(readFileSync(join(dir, "app.html"), "utf8")).toContain(`/_next/static/chunks/${renamed}`);

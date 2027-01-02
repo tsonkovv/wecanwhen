@@ -17,18 +17,20 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('.nav');
 
-  // You → Settings
-  await p.goto(B + '/app/you');
-  await p.getByRole('link', { name: /Settings/ }).click();
-  await p.waitForURL('**/app/settings');
-  ok(await p.getByRole('heading', { name: 'Settings' }).isVisible(), 'You links to Settings');
+  // Every group under one another; Today's Settings button opens them one at a time (e2e/you.cjs).
+  await p.goto(B + '/app/settings');
+  await p.getByRole('heading', { level: 2, name: 'Features you use' }).waitFor();
+  const groups = await p.locator('main section[aria-labelledby] h2').allTextContents();
+  ok(groups.join() === 'Your picture,Language,Appearance,Calendar and time,Today and start screen,About you,Features you use', `every group is on one page as well (${groups.join(', ')})`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/settings-default.png`, fullPage: true });
 
   // Accent colour
   const addBg = () => p.$eval('.nav .add', (e) => getComputedStyle(e).backgroundColor);
   const plum = await addBg();
   await p.getByRole('radio', { name: 'Ocean' }).click();
-  ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'ocean', 'accent applies at once');
+  // The colours cross-fade: the new one is there with the next frame, not in the same tick.
+  await p.waitForFunction(() => document.documentElement.dataset.accent === 'ocean', null, { timeout: 2000 });
+  ok(true, 'accent applies at once');
   await p.waitForTimeout(300);
   ok((await addBg()) !== plum, 'accent recolours the Add button');
   ok(await p.getByRole('radio', { name: 'Ocean' }).getAttribute('aria-checked') === 'true', 'chosen swatch is marked');
@@ -81,7 +83,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.waitForSelector('.nav');
   ok(!(await p.getByRole('heading', { name: 'Shopping' }).count()), 'Today hides the switched-off Shopping list');
   ok(!(await p.getByRole('heading', { name: 'Coming up' }).count()), 'Today hides Coming up');
-  ok(await p.getByRole('heading', { name: 'To do' }).isVisible(), 'Today keeps To do');
+  ok(await p.getByRole('heading', { name: 'Tasks' }).isVisible(), 'Today keeps Tasks');
   await p.getByRole('button', { name: 'Add', exact: true }).click();
   await p.getByRole('heading', { name: 'Add something' }).waitFor();
   ok(!(await p.getByRole('button', { name: /^Shopping:/ }).count()) && await p.getByRole('button', { name: /^Task:/ }).isVisible(), 'Add hides Shopping');
@@ -89,6 +91,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // A space opens on a tab that is still on (the personal space would open on Shopping)
   await p.goto(B + '/app/spaces');
+  await p.locator('a[href*="space?id="]').first().waitFor();
   const href = await p.$eval('a[href*="space?id="]', (a) => a.getAttribute('href'));
   await p.goto(B + href);
   await p.getByText('Tasks', { exact: true }).first().waitFor();
@@ -114,12 +117,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => !document.documentElement.dataset.accent && !document.documentElement.dataset.text && !document.documentElement.dataset.motion), 'Reset all settings returns to defaults');
   ok(await p.getByText('Settings reset').first().isVisible(), 'reset offers Undo');
 
-  // No "Under 18" range (2026-12-15): setup doesn't offer it and an older stored value is dropped from the device.
-  await p.evaluate(() => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), ageRange: 'u18' })));
+  // No age is kept (WCW-D102): an age range saved by an older build is removed from the device, and Settings doesn't ask.
+  await p.evaluate(() => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), ageRange: '35-44' })));
   await p.reload();
   await p.waitForTimeout(500);
-  ok(await p.evaluate(() => !(localStorage.getItem('wcw-prefs') || '').includes('u18')), 'an old "Under 18" answer is removed from the device');
-  ok(await p.getByText('Under 18').count() === 0, 'Under 18 is not offered');
+  ok(await p.evaluate(() => !(localStorage.getItem('wcw-prefs') || '').includes('ageRange')), 'an age range saved by an older build is removed from the device');
+  ok(await p.getByText('Age range').count() === 0, 'Settings has no age question');
+  ok(await p.title() === 'Settings · WeCanWhen', 'Settings has its own tab title');
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await b.close();

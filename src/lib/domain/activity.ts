@@ -11,11 +11,14 @@
  *    for to-dos and chores later.
  */
 
-export type ActivityList = "shopping" | "tasks";
-export const LISTS: readonly ActivityList[] = ["shopping", "tasks"];
+/** `plans`: what people said about a shared plan once it had passed (WCW-261, ./planAnswers.ts). Never in a list's history. */
+export type ActivityList = "shopping" | "tasks" | "plans";
+export const LISTS: readonly ActivityList[] = ["shopping", "tasks", "plans"];
+/** What people said about a plan; `reopened` takes the answer before it back. */
+export type PlanAction = "kept" | "moved" | "missed" | "reopened";
 /** bought/unbought: groceries; done/undone: to-dos and chores (a chore's turn done counts as done). */
-export type ActivityAction = "added" | "bought" | "unbought" | "done" | "undone" | "edited" | "removed" | "cleared";
-export const ACTIONS: readonly ActivityAction[] = ["added", "bought", "unbought", "done", "undone", "edited", "removed", "cleared"];
+export type ActivityAction = "added" | "bought" | "unbought" | "done" | "undone" | "edited" | "removed" | "cleared" | PlanAction;
+export const ACTIONS: readonly ActivityAction[] = ["added", "bought", "unbought", "done", "undone", "edited", "removed", "cleared", "kept", "moved", "missed", "reopened"];
 
 export interface Activity {
   id: string;
@@ -26,7 +29,7 @@ export interface Activity {
   /** The item's name at the time, so the history still reads after it is gone. */
   title: string;
   action: ActivityAction;
-  /** For a change of name: what it was called before ("Milk" in "changed Milk to Oat milk"). */
+  /** For a change of name: what it was called before ("Milk" in "changed Milk to Oat milk"). For a plan: when it was, as an ISO time. */
   was?: string;
   /** Member id ("me" for this account, like everywhere else on the device). */
   by: string;
@@ -44,41 +47,56 @@ export interface Attribution {
 
 /** The history keeps this many days... */
 export const KEEP_DAYS = 14;
-/** ...and at most this many entries per list in a space. */
+/** ...and at most this many entries per list in a space. Ticks are not counted against it: the week's points come from them (./score.ts). */
 export const KEEP_PER_LIST = 60;
+/** What people said about their plans stays longer than a list's history: the weeks in a row are read from it. */
+export const PLAN_KEEP_DAYS = 420;
 /** A tick and its un-tick by the same person this close together cancel out: a slip, not news. */
 export const SLIP_MS = 60_000;
 /** Same person, same verb, this close together: one line in the history ("added Bread, Milk"). */
 export const GROUP_MS = 5 * 60_000;
 
+/** A tick or its un-tick, and what undoes it. */
+const OPPOSITE: Partial<Record<ActivityAction, ActivityAction>> = { bought: "unbought", unbought: "bought", done: "undone", undone: "done" };
+
 /** Drops entries past the window or past the cap, newest kept. Returns the same array when nothing changes. */
 export function trimActivity(list: Activity[], now: number): Activity[] {
-  const oldest = now - KEEP_DAYS * 86_400_000;
+  const since = (days: number) => now - days * 86_400_000;
   const counts = new Map<string, number>();
   const keep = new Set<string>();
   for (const a of [...list].sort((x, y) => y.at - x.at)) {
-    if (a.at < oldest) continue;
-    const k = `${a.spaceId}|${a.list}`;
-    const n = counts.get(k) ?? 0;
-    if (n >= KEEP_PER_LIST) continue;
-    counts.set(k, n + 1);
+    if (a.at < since(a.list === "plans" ? PLAN_KEEP_DAYS : KEEP_DAYS)) continue;
+    if (a.list !== "plans" && !OPPOSITE[a.action]) {
+      const k = `${a.spaceId}|${a.list}`;
+      const n = counts.get(k) ?? 0;
+      if (n >= KEEP_PER_LIST) continue;
+      counts.set(k, n + 1);
+    }
     keep.add(a.id);
   }
   return keep.size === list.length ? list : list.filter((a) => keep.has(a.id));
 }
 
 /**
- * Adds one entry. A tick undone by the same person within SLIP_MS removes the earlier
- * entry instead of adding a second one, so tapping twice leaves no trace.
+ * Adds one entry. Nothing is ever taken out for it: a tick may have gone up to the others already, and taken out here
+ * it stayed there (WCW-261). A slip is left out when the history is read instead (see withoutSlips).
  */
-export function logActivity(list: Activity[], entry: Activity): Activity[] {
-  const opposite: Partial<Record<ActivityAction, ActivityAction>> = { bought: "unbought", unbought: "bought", done: "undone", undone: "done" };
-  const undoes = opposite[entry.action];
-  if (undoes) {
-    const last = latestFor(list, entry.itemId);
-    if (last && last.action === undoes && last.by === entry.by && entry.at - last.at < SLIP_MS) return list.filter((a) => a.id !== last.id);
+export const logActivity = (list: Activity[], entry: Activity): Activity[] => [...list, entry];
+
+const takesBack = (a: Activity) => (a.action === "unbought" || a.action === "undone" ? 1 : 0);
+/** Oldest first, the same on every phone. In one and the same millisecond a tick comes before the un-tick that takes it back. */
+export const inOrder = (a: Activity, b: Activity): number => a.at - b.at || takesBack(a) - takesBack(b) || (a.id < b.id ? -1 : 1);
+
+/** Without the ticks the same person took back within SLIP_MS: tapping twice leaves no trace. `list` oldest first. */
+function withoutSlips(list: Activity[]): Activity[] {
+  const last = new Map<string, Activity[]>(), gone = new Set<Activity>();
+  for (const a of list) {
+    if (!OPPOSITE[a.action]) continue;
+    const before = last.get(a.itemId) ?? [], b = before[before.length - 1];
+    if (b && b.action === OPPOSITE[a.action] && b.by === a.by && a.at - b.at < SLIP_MS) { gone.add(b).add(a); before.pop(); } else before.push(a);
+    last.set(a.itemId, before);
   }
-  return [...list, entry];
+  return gone.size ? list.filter((a) => !gone.has(a)) : list;
 }
 
 /** The newest entry about an item, if any. */
@@ -106,7 +124,7 @@ export interface HistoryLine { id: string; by: string; action: ActivityAction; t
  * same person with the same verb within GROUP_MS become one line.
  */
 export function historyFor(list: Activity[], spaceId: string, which: ActivityList, limit = 20): HistoryLine[] {
-  const mine = list.filter((a) => a.spaceId === spaceId && a.list === which).sort((x, y) => y.at - x.at || (x.id < y.id ? 1 : -1));
+  const mine = withoutSlips(list.filter((a) => a.spaceId === spaceId && a.list === which).sort(inOrder)).reverse();
   const out: HistoryLine[] = [];
   for (const a of mine) {
     const prev = out[out.length - 1];

@@ -124,6 +124,7 @@ function sentence(list: ActivityList, action: ActivityAction, mine: boolean, who
       if (list === "tasks") return mine ? tr("You deleted {things}", { things }) : tr("{who} deleted {things}", { who, things });
       return mine ? tr("You removed {things}", { things }) : tr("{who} removed {things}", { who, things });
     case "cleared": return mine ? tr("You cleared {things}", { things }) : tr("{who} cleared {things}", { who, things });
+    case "kept": case "moved": case "missed": case "reopened": return ""; // about a plan, never in a list's history
   }
 }
 
@@ -151,7 +152,7 @@ export function HistorySheet({ s, spaceId, list, isOpen, onOpenChange }: { s: St
     return out;
   }, [lines]);
   const close = (open: boolean) => { if (!open) haptic("soft"); onOpenChange(open); };
-  const title = list === "shopping" ? tr("Grocery history") : tr("To-do history");
+  const title = list === "shopping" ? tr("Grocery history") : tr("Task history");
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={close} label={title} height="hug" padding={4}>
       <VStack gap={4}>

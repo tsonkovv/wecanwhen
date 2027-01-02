@@ -2,18 +2,20 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Inter } from "next/font/google";
 import { ErrorCapture } from "@/components/ErrorCapture";
 import { ChannelArrival } from "@/components/growth/ChannelArrival";
+import { AnalyticsConsent } from "@/components/growth/AnalyticsConsent";
+import { consentWords, updateWords } from "@/components/rootWords";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
+import { BIP_BOOT } from "@/lib/installBoot";
 import { splashLinks } from "@/lib/splash";
 import "./globals.css";
 
 // Both fonts are SIL Open Font License; self-hosted at build by next/font.
 // Figtree stands in for Satoshi (board heading font): same geometric feel, clean punctuation.
 const display = Figtree({ variable: "--font-display-face", subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"] });
+// `subsets` only says what to load ahead. The Cyrillic letters are in the same font and are fetched once a page
+// shows one; a second Inter for them made every first visit download the font twice (WCW-252).
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
-// Ukrainian (WCW-099): Figtree and the preloaded Inter files have no Cyrillic. This copy
-// is never preloaded and is fetched only once a Cyrillic page asks for it (globals.css :lang(uk)).
-const interCyrillic = Inter({ variable: "--font-inter-cyrillic", subsets: ["latin", "latin-ext", "cyrillic"], preload: false });
 
 // Must match ThemeControl's storage key and src/lib/prefs.ts. Applies a saved theme,
 // accent colour, text size and motion choice before first paint (no flash).
@@ -50,16 +52,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${inter.variable} ${interCyrillic.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: canvasBoot }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        <script dangerouslySetInnerHTML={{ __html: BIP_BOOT }} />
       </head>
       <body>
         {children}
-        <ServiceWorker />
+        <ServiceWorker words={updateWords} />
         <ErrorCapture />
         <ChannelArrival />
+        <AnalyticsConsent words={consentWords} />
       </body>
     </html>
   );

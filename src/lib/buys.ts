@@ -62,3 +62,6 @@ export function useBuySuggestions(spaceId: string, onList: string[], max = 8): s
   return h ? suggest(h, onList, openedAt, max) : [];
 }
 const openedAt = typeof window === "undefined" ? 0 : Date.now();
+
+/** Everything this space has had on its list, as it was written: how Drop it in knows "tahini" is something to buy (WCW-259). */
+export const boughtBefore = (spaceId: string): string[] => Object.values(read()[spaceId] ?? {}).map((x) => x.title);

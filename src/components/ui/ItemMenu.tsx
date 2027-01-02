@@ -43,9 +43,10 @@ export type ItemAction = {
   confirms?: boolean;
 };
 
-const KEY = "data-hold-key";
+/** The attribute that marks an item's row; `holdKey` sets it. */
+export const HOLD_KEY = "data-hold-key";
 /** Spread on an item (a ListItem, a Card) inside a HoldMenu to make it holdable. */
-export const holdKey = (id: string) => ({ [KEY]: id });
+export const holdKey = (id: string) => ({ [HOLD_KEY]: id });
 
 function toOptions(actions: ItemAction[]): DropdownMenuOption[] {
   const calm = actions.filter((a) => !a.isDestructive);
@@ -136,7 +137,7 @@ const OPEN = "item-menu-open";
  * at once while the content springs home.
  */
 function openItemMenu(id: string) {
-  document.querySelector<HTMLElement>(`[${KEY}="${CSS.escape(id)}"]`)?.dispatchEvent(new CustomEvent(OPEN, { bubbles: true }));
+  document.querySelector<HTMLElement>(`[${HOLD_KEY}="${CSS.escape(id)}"]`)?.dispatchEvent(new CustomEvent(OPEN, { bubbles: true }));
 }
 
 const swipeIcon = (a: ItemAction) => (a.icon ? <Icon icon={glyph(a.icon)} /> : undefined);
@@ -167,7 +168,7 @@ export function swipeFor(id: string, actions: ItemAction[]): Swipe<string> | und
 }
 
 /** The item a three-dot button belongs to: its row, note or card. */
-const ownerOf = (el: Element | null) => el?.closest<HTMLElement>(`[${KEY}], li, .ic-paper`) ?? null;
+const ownerOf = (el: Element | null) => el?.closest<HTMLElement>(`[${HOLD_KEY}], li, .ic-paper`) ?? null;
 
 /** Inside a HoldMenu: opens the group's menu for an item, hung off that item. */
 const HoldContext = createContext<((el: HTMLElement, byPointer: boolean) => void) | null>(null);
@@ -190,7 +191,7 @@ export function MoreButton({ actions, label }: { actions: ItemAction[]; label: s
           variant="ghost"
           size="lg"
           icon={<Icon icon="moreHorizontal" color="secondary" />}
-          onClick={(e) => { const owner = at.current?.closest<HTMLElement>(`[${KEY}]`); if (owner) { haptic("select"); openInGroup(owner, e.detail > 0); } }}
+          onClick={(e) => { const owner = at.current?.closest<HTMLElement>(`[${HOLD_KEY}]`); if (owner) { haptic("select"); openInGroup(owner, e.detail > 0); } }}
         />
       </span>
     );
@@ -271,6 +272,8 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
   // From the moment a hold opens the menu until just after the finger lifts:
   // that lift belongs to the hold, it is not a press outside the menu.
   const holding = useRef(false);
+  // The finger that is holding, while it is down.
+  const finger = useRef<number | null>(null);
   const unquiet = useRef<(() => void) | null>(null);
   const actions = current ? actionsFor(current) : [];
 
@@ -282,7 +285,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
   useEffect(() => unsink, [unsink]);
 
   const openFor = (el: HTMLElement, byFinger: boolean, byPointer = byFinger) => {
-    const id = el.getAttribute(KEY);
+    const id = el.getAttribute(HOLD_KEY);
     const base = area.current?.getBoundingClientRect();
     if (!id || !base || actionsFor(id).length === 0) return;
     const r = restBox(el);
@@ -316,7 +319,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     setIsOpen(false);
   };
   const itemAt = (t: EventTarget | null) => {
-    const el = (t as Element | null)?.closest?.<HTMLElement>(`[${KEY}]`);
+    const el = (t as Element | null)?.closest?.<HTMLElement>(`[${HOLD_KEY}]`);
     return el && area.current?.contains(el) ? el : null;
   };
 
@@ -338,6 +341,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     const el = itemAt(e.target);
     if (!el) return;
     row.current = el;
+    finger.current = e.pointerId;
     start.current = { x: e.clientX, y: e.clientY };
     window.clearTimeout(sink.current);
     window.clearTimeout(hold.current);
@@ -349,13 +353,31 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     if (Math.abs(e.clientX - start.current.x) > SLOP_PX || Math.abs(e.clientY - start.current.y) > SLOP_PX) { start.current = null; unsink(); }
   };
   const lift = () => {
+    finger.current = null;
     if (start.current) { start.current = null; unsink(); }
     if (holding.current) window.setTimeout(() => { holding.current = false; }, 80);
   };
+  // The finger that opened the menu goes on inside it (WCW-219). Left with the item, its lift is
+  // a press outside the menu to the browser: it closed the menu and Astryx had to open it again,
+  // a blink on every hold. `holding` still catches that where a browser can't hand it over.
+  useEffect(() => {
+    if (!isOpen) return;
+    let frame = 0, tries = 0;
+    const handOver = () => {
+      if (finger.current === null) return;
+      try {
+        const menu = area.current?.querySelector<HTMLElement>(":popover-open");
+        if (menu) return menu.setPointerCapture(finger.current);
+      } catch { return; }
+      if (tries++ < 6) frame = requestAnimationFrame(handOver); // the very first menu is still being made
+    };
+    handOver();
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
   // Mouse right-click, and Android's own long press (it sends contextmenu).
   const onContextMenu = (e: React.MouseEvent) => {
     const el = itemAt(e.target);
-    if (!el || actionsFor(el.getAttribute(KEY) ?? "").length === 0) return;
+    if (!el || actionsFor(el.getAttribute(HOLD_KEY) ?? "").length === 0) return;
     e.preventDefault();
     if (isOpen && row.current === el) return;
     start.current = null;

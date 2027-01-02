@@ -22,6 +22,14 @@ describe("list replay", () => {
     ];
     expect(diffSeen(seen, now).map((c) => `${c.kind}:${c.title}`)).toEqual(["done:Sugar", "added:Limes", "undone:Eggs", "removed:Water"]);
   });
+  it("a row that rests off the list is no news, whether it comes, goes or turns up on its day (WCW-224)", () => {
+    const rests = { id: "r", done: false, title: "Car insurance", quiet: true };
+    expect(diffSeen(snapshot(before), [...before, rests])).toEqual([]);
+    const seen = snapshot([...before, rests]);
+    expect(diffSeen(seen, before)).toEqual([]);
+    expect(diffSeen(seen, [...before, { ...rests, quiet: false }])).toEqual([]);
+    expect(diffSeen(snapshot([...before, { ...rests, quiet: false }]), before).map((c) => c.kind)).toEqual(["removed"]);
+  });
   it("shows each row as it was until its turn", () => {
     const seen = snapshot(before);
     const now = [{ id: "a", done: true, title: "Sugar" }, { id: "e", done: false, title: "Limes" }, ...before.slice(1)];

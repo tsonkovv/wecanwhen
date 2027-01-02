@@ -8,14 +8,17 @@ No card data touches WeCanWhen. **Live billing, production deploys and spending 
 |---|---|---|
 | `billing-checkout` | `supabase/functions/` | Verifies the user's JWT, asks Postgres *as that user* whether they may upgrade the space (owner/admin, shared, not archived, not already Pro, not already sponsoring another space), maps plan+currency to an allowlisted Stripe lookup key, returns a hosted Checkout URL. |
 | `stripe-webhook` | `supabase/functions/` | Verifies `Stripe-Signature`, de-duplicates by event id, **re-reads the subscription from Stripe** and upserts it (so late/out-of-order events converge), revokes + cancels on a full refund. Non-2xx makes Stripe retry. |
-| `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). |
-| Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 7 days from the first failed renewal; never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
+| `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). Body `{"flow":"payment_method_update"}` opens it straight on the card form (Update card, WCW-D117). |
+| Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 14 days from the first failed renewal (WCW-D117: Stripe's default retry window; was 7); never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
 
 Pro today = **8 people per space** (WCW-D72, was 25), and the Pro space doesn't count toward the 2 Free spaces. Nothing else is paywalled because nothing else is built (WCW-D35).
 On expiry nobody is removed and nothing is deleted; only adding people beyond 8 stops. A space with a live subscription cannot be deleted.
 
 ## Client (`/app/pro`)
 `src/lib/cloud/billingSession.ts` reads the signed-in person's memberships and `space_billing_status` for each shared space (only what RLS already shows them), offers the spaces they own or admin that are not archived and not Pro yet, and shows *Manage billing* to sponsors. After Stripe returns to `/app/pro?checkout=success&space=…` the page re-reads status every 5 s for up to a minute and shows "Pro is on in …" once the webhook has applied the subscription. Signed out, the button links to sign-in on You.
+
+### In-page payment form (WCW-130, off by default)
+With `NEXT_PUBLIC_STRIPE_ELEMENTS=true` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_…` (GitHub → Settings → Secrets and variables → Actions → Variables; a publishable key is public by design) the Continue button opens Stripe's Contact details and Payment Elements on the Pro page instead of redirecting to checkout.stripe.com. `billing-checkout` gets `ui: "elements"` and creates the same Checkout Session with `ui_mode: "elements"` and a `return_url` of `/app/pro?checkout=success&space=…&session_id={CHECKOUT_SESSION_ID}`, so the webhook, prices, founding counts and the success banner are unchanged. Card data stays in Stripe's iframes. The CSP in `public/.htaccess` allows Stripe.js and Link (Stripe's list in docs.stripe.com/security/guide). Turn off by unsetting the variable and releasing again; hosted Checkout comes back. The server change must be deployed (`billing-checkout`) before the variable is set, or the form shows "Checkout could not be opened".
 
 ## Tests
 Browser: build with `NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e NEXT_PUBLIC_BILLING_ENABLED=true npm run build:release`, serve `out/`, then `BASE_URL=… node e2e/billing.cjs` (Supabase and Stripe intercepted). Server: `npm run test:db` (local Postgres, all migrations, real Stripe signature code, fake Stripe API). CI runs it on every PR plus `deno check` of the functions.
@@ -33,6 +36,23 @@ Test cards: `4242 4242 4242 4242` (succeeds), `4000 0000 0000 0341` (attaches, t
 
 ## Going live (founder only)
 Live keys are refused unless `BILLING_LIVE_MODE=true` is set on the functions. Before that: merchant/legal/tax review (VAT, terms, cancellation and refund policy, privacy), Stripe Tax decision, live product setup, real-device checkout.
+
+### One-time setup link (WCW-124, no terminal)
+`billing-setup` (Edge Function, `verify_jwt = false`) creates the WCW-D86 prices (monthly and yearly list `_v2`, founding yearly = the old `wcw_pro_annual_*` keys, in EUR, CZK and, since WCW-D89, USD; lifetime only with `WCW_LIFETIME_APPROVED=true`: early-bird `wcw_pro_lifetime_early_*` for the first 100 places and `wcw_pro_lifetime_*` after, checkout picks the step from the server count), the Customer Portal settings and the webhook in whichever Stripe account `STRIPE_SECRET_KEY` belongs to (live or test), and shows the webhook signing secret once. Idempotent; never deletes. Gate: `WCW_SETUP_TOKEN` secret (32+ characters, typed by the founder in Supabase, never in chat or GitHub); without it the function answers 404.
+1. Supabase → Edge Functions → Secrets: `STRIPE_SECRET_KEY` (sk_live_…), `APP_ORIGIN` = https://wecanwhen.app, `WCW_SETUP_TOKEN` = any long random text.
+2. Open `https://<project-ref>.supabase.co/functions/v1/billing-setup?token=<that text>` once. Copy the `whsec_…` it shows into the secret `STRIPE_WEBHOOK_SECRET`.
+3. Delete `WCW_SETUP_TOKEN` (the link then answers 404).
+
+A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
+4. When both founders approve live money: `BILLING_LIVE_MODE=true`, `WCW_PRICE_LADDER=on` (the client's `LADDER_ON` must match, or the page shows other prices than Stripe charges), then `NEXT_PUBLIC_BILLING_ENABLED=true` and the Release workflow.
+
+## Gift Pro (WCW-165, WCW-D100)
+- `billing-gift` (verify_jwt): POST `{kind: "year"|"lifetime", currency}` from a signed-in buyer → hosted Checkout in payment mode, metadata `wcw_gift`, `wcw_buyer_id`. 404 unless `WCW_GIFTS=on`.
+- Webhook: a paid payment-mode session with `wcw_gift` in Stripe's copy → `billing_apply_gift` (checks the customer is the buyer's, makes the code). `charge.refunded` (full) → `billing_revoke_gift_for_refund`. `charge.dispute.created` (a chargeback) → the same revoke for a gift or a lifetime pass (WCW-D117); a disputed subscription renewal is left alone.
+- Prices: gift year `wcw_gift_year_{eur,czk,usd}` (one-time, created by billing-setup only with `WCW_GIFTS_APPROVED=true`); lifetime gift reuses `wcw_pro_lifetime_*`.
+- App: `/app/gift` (buy, your gifts, redeem; `NEXT_PUBLIC_GIFTS=true`), RPCs `my_gifts`, `redeem_gift`. Status line kind `gift`.
+- Turn on (founder): apply `20261219162218_gift_pro`, deploy `billing-gift` + `stripe-webhook` + `billing-setup`, set `WCW_GIFTS_APPROVED=true` and open the setup link once, set `WCW_GIFTS=on`, release with `NEXT_PUBLIC_GIFTS=true`. Test first with a Stripe sandbox key on a preview, never the live site.
+- Refund a gift: full refund in Stripe. Unused: the code stops working. Used: Pro from it ends now.
 
 ## Operations
 - Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription; partial refunds change nothing.

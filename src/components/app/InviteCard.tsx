@@ -39,14 +39,16 @@ export function InviteCard({
   aside,
   isDecided = false,
   place = "page",
+  level = 2,
   children,
 }: {
   /** The poll or plan id. */
   seed: string;
-  /** The space it comes from. */
-  from: string;
+  /** The space, or whoever, it comes from. */
+  from?: string;
   hue: Hue;
-  stamp: Stamp | null;
+  /** "mark": our own mark, on an invitation that has no date (WCW-257). */
+  stamp: Stamp | "mark" | null;
   title: string;
   /** The time line, marked with the highlighter. */
   when?: string;
@@ -58,13 +60,15 @@ export function InviteCard({
   isDecided?: boolean;
   /** What the card lies on, so the tear line's notches show that colour. */
   place?: "page" | "sheet";
+  /** 1 where the card is what the page is about. */
+  level?: 1 | 2;
   /** The part you answer: below the tear line. */
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const animator = useAnimator(ref);
   const tilt = useMemo(() => (seeded(seed)() * 7 - 3.5).toFixed(2), [seed]);
-  const stroke = useMemo(() => strokePath(seed), [seed]);
+  const stroke = useMemo(() => strokePath(seed, when?.length), [seed, when?.length]);
   // Only a card you haven't opened yet on this visit comes out of its envelope.
   // Seen again (switching tabs, reopening the sheet) it is simply there: a list
   // you check ten times a day must not replay its entrance.
@@ -88,10 +92,12 @@ export function InviteCard({
         <div className="ic-face">
           <div className="ic-head">
             <VStack gap={1.5} className="ic-copy">
-              <Text type="supporting" color="secondary" className="ic-from">
-                <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> From {from}
-              </Text>
-              <Heading level={2} className="ic-title">{title}</Heading>
+              {from && (
+                <Text type="supporting" color="secondary" className="ic-from">
+                  <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> {tr("From {from}", { from })}
+                </Text>
+              )}
+              <Heading level={level} className="ic-title">{title}</Heading>
               {when && (
                 <Text weight="semibold" hasTabularNumbers className="ic-when">
                   <svg className="ic-mark" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden><path d={stroke} /></svg>
@@ -104,18 +110,25 @@ export function InviteCard({
                   <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>
                   {aside}
                 </HStack>
-              ) : note && <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>}
+              ) : note && stamp !== "mark" && <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>}
             </VStack>
             {stamp && (
               <div className="ic-side">
                 {stamp && (
                   <span className="ic-stamp-wrap" style={{ ["--ic-tilt" as string]: `${tilt}deg` }} aria-hidden>
                     <span className="ic-stamp">
-                      <span className={`ic-stamp-in hue-${hue}`}>
-                        <span className="ic-stamp-top">{stamp.top}</span>
-                        <span className="ic-stamp-big">{stamp.big}</span>
-                        <span className="ic-stamp-bottom">{stamp.bottom}</span>
-                      </span>
+                      {stamp === "mark" ? (
+                        <span className={`ic-stamp-in ic-stamp-mark hue-${hue}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- our own small SVG */}
+                          <img src="/brand/mark.svg" alt="" width={44} height={37} />
+                        </span>
+                      ) : (
+                        <span className={`ic-stamp-in hue-${hue}`}>
+                          <span className="ic-stamp-top">{stamp.top}</span>
+                          <span className="ic-stamp-big">{stamp.big}</span>
+                          <span className="ic-stamp-bottom">{stamp.bottom}</span>
+                        </span>
+                      )}
                     </span>
                     {isDecided && <span className="ic-postmark">{tr("Decided")}</span>}
                   </span>
@@ -123,6 +136,8 @@ export function InviteCard({
               </div>
             )}
           </div>
+          {/* A sentence, not a date: it takes the whole width, under the stamp too. */}
+          {stamp === "mark" && note && <Text type="supporting" color="secondary" display="block" textWrap="pretty" className="ic-line">{note}</Text>}
         </div>
         {children && (
           <>

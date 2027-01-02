@@ -36,6 +36,7 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
 const P_J = '00000000-0000-4000-8000-0000000000c1';
 const P_R = '00000000-0000-4000-8000-0000000000c2';
 const P_OLD = '00000000-0000-4000-8000-0000000000c3';
+const P_WEEK = '00000000-0000-4000-8000-0000000000c4';
 
 // Fictional photos made here: a big JPEG carrying EXIF with GPS, and three small prints.
 function makeImages(dir) {
@@ -65,6 +66,7 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   const today = new Date();
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yest = new Date(today.getTime() - 2 * 86400000);
+  const week = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7, 12);
   const stamp = (h) => new Date(Date.now() - h * 3600000).toISOString();
   const expires = new Date(Date.now() + 29 * 86400000).toISOString();
 
@@ -81,11 +83,13 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
     { id: P_J, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(today), caption: 'Window seat, again', width: 900, height: 900, created_at: stamp(3), expires_at: expires, hidden_at: null },
     { id: P_R, space_id: FLAT, member_id: M_R, posted_by: R, day: iso(today), caption: null, width: 900, height: 900, created_at: stamp(2), expires_at: expires, hidden_at: null },
     { id: P_OLD, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(yest), caption: 'Sunday walk', width: 900, height: 900, created_at: stamp(50), expires_at: expires, hidden_at: null },
+    { id: P_WEEK, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(week), caption: 'Pancakes', width: 900, height: 900, created_at: stamp(170), expires_at: expires, hidden_at: null },
   ];
   let hearts = [{ photo_id: P_J, member_id: M_R }];
   const reports = [];
-  const files = { [`${FLAT}/${P_J}.jpg`]: img('j'), [`${FLAT}/${P_R}.jpg`]: img('r'), [`${FLAT}/${P_OLD}.jpg`]: img('o') };
+  const files = { [`${FLAT}/${P_J}.jpg`]: img('j'), [`${FLAT}/${P_R}.jpg`]: img('r'), [`${FLAT}/${P_OLD}.jpg`]: img('o'), [`${FLAT}/${P_WEEK}.jpg`]: img('o') };
   const uploads = [];
+  let slow = 0;
   const removed = [];
   const rows = () => ({
     profiles: { id: U, display_name: 'Pat', currency: 'EUR' },
@@ -135,6 +139,7 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
         buf = Buffer.from(file.slice(file.indexOf('\r\n\r\n') + 4, file.lastIndexOf('\r\n')), 'latin1');
       }
       files[name] = buf;
+      if (slow) await new Promise((r) => setTimeout(r, slow));
       uploads.push({ name, buf, type });
       return json(route, { Key: `day-photos/${name}` });
     }
@@ -208,7 +213,26 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await until(async () => (await sheet.count()) === 1, 'share sheet opens with the picked photo');
   await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-share.png') });
+  // Sent with the phone sideways and less motion, then turned upright while it waits (WCW-255).
+  const upright = page.viewportSize();
+  await page.setViewportSize({ width: 760, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(400);
+  await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill!'); // drawn again at this width
+  await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill');
+  slow = 1500;
   await sheet.getByRole('button', { name: /Share with Flat/ }).click();
+  await page.setViewportSize(upright);
+  await page.waitForTimeout(400);
+  const waits = await sheet.locator('.done-mark[data-state=busy]').evaluate((e) => {
+    const b = e.closest('button').getBoundingClientRect(), room = e.closest('.done-wrap').parentElement.getBoundingClientRect();
+    return { moves: e.getAnimations({ subtree: true }).length, fits: b.left >= room.left - 1 && b.right <= room.right + 1 };
+  });
+  ok(waits.fits, 'turned upright while it waits, the button fits the sheet');
+  ok(waits.moves === 0, 'with less motion the waiting ring stands still');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await sheet.getByRole('button', { name: 'Shared', exact: true }).waitFor({ timeout: 8000 });
+  ok(true, 'the button itself says Shared before the sheet leaves');
   await until(async () => uploads.length === 1, 'photo uploaded');
   const up = uploads[0];
   ok(up.name === `${FLAT}/00000000-0000-4000-8000-0000000000d1.jpg` && /image\/jpeg/.test(up.type), 'file goes to <space>/<photo>.jpg as JPEG');
@@ -220,6 +244,13 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   ok(await section.getByRole('button', { name: /Add yours/ }).count() === 0, 'one photo a day: Add yours is gone after sharing');
 
   // 2. Open Jamie's photo full screen (Lightbox), then heart it with one tap on the print
+  // It grows out of its print and is drawn back into it (WCW-255): noted as it happens.
+  await page.evaluate(() => {
+    window.__photo = [];
+    const was = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) { if (o?.id === 'grow') window.__photo.push('grow'); return was.call(this, k, o); };
+    new MutationObserver((all) => all.forEach((m) => { for (const e of m.addedNodes) if (e.className === 'genie') window.__photo.push('away'); for (const e of m.removedNodes) if (e.className === 'genie') window.__photo.push('back'); })).observe(document.documentElement, { childList: true, subtree: true });
+  });
   await strip.getByRole('button', { name: /^Jamie/ }).click();
   const lb = page.getByRole('dialog').filter({ has: page.locator('img[alt^="Jamie"]') });
   await until(async () => (await lb.count()) === 1, 'photo opens full screen');
@@ -227,6 +258,16 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-view.png') });
   await page.keyboard.press('Escape');
   await until(async () => (await lb.count()) === 0, 'full screen view closes');
+  await until(async () => (await page.evaluate(() => window.__photo.join(' '))) === 'grow away back', 'the photo comes out of its print and goes back into it');
+  const small = strip.locator('img[alt^="Jamie"], img').first();
+  ok(await small.evaluate((e) => getComputedStyle(e).visibility) === 'visible', 'the photo comes out of its print, goes back into it, and the print is there again');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await strip.getByRole('button', { name: /^Jamie/ }).click();
+  await until(async () => (await lb.count()) === 1, 'photo opens with less motion');
+  await page.keyboard.press('Escape');
+  await until(async () => (await lb.count()) === 0, 'and closes');
+  ok((await page.evaluate(() => window.__photo.length)) === 3, 'with less motion it is simply there, and simply gone');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await strip.getByRole('button', { name: /Heart Jamie’s photo/ }).click();
   await until(async () => hearts.some((h) => h.photo_id === P_J && h.member_id === M_ME), 'heart saved as Pat');
   await until(async () => (await strip.getByRole('button', { name: /Take back your heart for Jamie’s photo/ }).count()) === 1, 'heart shows as given');
@@ -243,12 +284,36 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await until(async () => (await strip.getByRole('button', { name: /^Robin/ }).count()) === 0, 'reported photo hidden for Pat');
   ok(true, 'reporting hides the photo for the reporter');
 
-  // 4. Earlier days
+  // 4. This day last week (WCW-161), then earlier days
+  const wk = page.getByTestId('dp-week-ago');
+  await until(async () => (await wk.count()) === 1 && (await wk.locator('img').count()) === 1, 'last week\'s photo comes back on the same weekday');
+  ok(await wk.getByText('This day last week').isVisible(), 'titled This day last week');
   await section.getByRole('button', { name: /^Earlier$/ }).click();
   const roll = page.getByRole('dialog', { name: /Earlier photos/ });
   await until(async () => (await roll.locator('img').count()) >= 1, 'earlier days list yesterday-but-one');
   ok(true, 'earlier days show older photos');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-earlier.png') });
+  // Last week's photo is on the page and in this sheet: it goes back into the one that was tapped (WCW-255).
+  const again = await wk.locator('img').first().getAttribute('src');
+  await page.evaluate(() => {
+    window.__into = [];
+    new MutationObserver((all) => all.forEach((m) => { for (const e of m.addedNodes) if (e.className === 'genie') window.__into.push({ inSheet: [...document.images].filter((i) => i.style.visibility === 'hidden').map((i) => !!i.closest('dialog[open]')), size: [e.offsetWidth - innerWidth, e.offsetHeight - innerHeight] }); })).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  await roll.locator(`img[src="${again}"]`).first().click();
+  await page.locator('dialog.astryx-lightbox[open]').waitFor();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await until(async () => (await page.evaluate(() => window.__into.length)) === 1, 'closed, it is on its way back');
+  ok((await page.evaluate(() => JSON.stringify(window.__into[0]))) === '{"inSheet":[true],"size":[0,0]}', 'opened from Earlier it goes back into the small one in the sheet, drawn at the size of the window');
+  await until(async () => (await page.locator('.genie').count()) === 0, 'and is there');
+  // Safari 16 has no popovers: a picture on its way would pass behind the sheet, so there it just closes.
+  await page.evaluate(() => { window.__pop = HTMLElement.prototype.showPopover; delete HTMLElement.prototype.showPopover; });
+  await roll.locator(`img[src="${again}"]`).first().click();
+  await page.locator('dialog.astryx-lightbox[open]').waitFor();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await page.locator('dialog.astryx-lightbox[open]').waitFor({ state: 'detached' }).catch(() => undefined);
+  ok((await page.evaluate(() => { HTMLElement.prototype.showPopover = window.__pop; return window.__into.length; })) === 1 && await roll.locator(`img[src="${again}"]`).first().evaluate((e) => getComputedStyle(e).visibility) === 'visible', 'in an older Safari it simply closes over the sheet');
   await page.keyboard.press('Escape');
   await until(async () => (await roll.count()) === 0, 'earlier sheet closes');
 

@@ -40,8 +40,18 @@ export interface SpaceEntitlementInput {
   revoked?: boolean;
 }
 
-/** Grace after a failed renewal (WCW-D13 proposal) while Stripe retries the card. */
-export const PAST_DUE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Grace after a failed renewal while Stripe retries the card (WCW-D117, D112 D5):
+ * the same window as Stripe's default Smart Retries ("up to 8 tries within 2
+ * weeks"), so a card that goes through on day 10 never switched Pro off first.
+ * Was 7 days (WCW-D13). Mirrors private.subscription_entitles().
+ */
+export const PAST_DUE_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** When Pro stops if the card still hasn't gone through (epoch ms). */
+export function pastDueGraceEnds(pastDueSince: number): number {
+  return pastDueSince + PAST_DUE_GRACE_MS;
+}
 
 /**
  * Mirrors private.subscription_entitles() in supabase/migrations/*_billing.sql,
@@ -56,7 +66,7 @@ export function isProActive(e: SpaceEntitlementInput, now: number): boolean {
     case "active":
       return true;
     case "past_due":
-      return now < (e.pastDueSince ?? now) + PAST_DUE_GRACE_MS;
+      return now < pastDueGraceEnds(e.pastDueSince ?? now);
     default:
       return false;
   }

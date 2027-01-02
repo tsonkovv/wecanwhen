@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 export const DIR = "supabase/migrations";
 const NAME = /^(\d{14})_[a-z0-9_]+\.sql$/;
-const DESTRUCTIVE = [
+export const DESTRUCTIVE = [
   /\bdrop\s+(table|column|schema|type|function|view|materialized\s+view|policy|trigger|index|extension)\b/i,
   /\btruncate\b/i,
   /\balter\s+table\b[^;]*\brename\b/i,
@@ -36,7 +36,7 @@ const DESTRUCTIVE = [
 ];
 const SECRET = [/sb_secret_[A-Za-z0-9_-]{10,}/, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, /password\s*=\s*'[^']+'/i];
 
-const stripComments = (sql) => sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+export const stripComments = (sql) => sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** Checks one migration's SQL; decisions is the text of operations/DECISIONS.md. */
 export function checkSql(name, sql, decisions = "") {

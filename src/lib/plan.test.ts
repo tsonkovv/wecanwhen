@@ -46,8 +46,8 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     const ws = windows(s, 3);
     // Confirmed where both are free; the wider 21:00–05:00 stretch is "possible" (one side unknown).
     expect(ws.map((w) => [w.day, w.kind, isoFromMs(w.end), w.end - w.start])).toEqual([
-      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
       ["2027-05-11", "possible", "2027-05-12", 8 * H],
+      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
     ]);
   }));
 
@@ -73,6 +73,14 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     const ws = windows(s, 1, WEEK, now);
     expect(ws).toHaveLength(1);
     expect(ws[0]).toMatchObject({ day: "2027-05-12", start: now, end: atLocal("2027-05-13", "02:00") });
+  }));
+
+  it("a window under way keeps one start across renders a few minutes apart (the tick stays)", () => run(() => {
+    const s = state([["a", "2027-05-12", "07:00", "22:00"], ["b", "2027-05-12", "07:00", "22:00"]]);
+    const a = windows(s, 1, WEEK, atLocal("2027-05-12", "08:31"));
+    const b = windows(s, 1, WEEK, atLocal("2027-05-12", "08:38") + 17_000);
+    expect(a[0].start).toBe(atLocal("2027-05-12", "08:45"));
+    expect(b[0].start).toBe(a[0].start);
   }));
 
   it("same-day windows are unchanged", () => run(() => {
@@ -123,8 +131,8 @@ describe("timed to-dos in Find time", () => {
     } as unknown as State;
     const ws = windows(s, 1).filter((w) => w.kind === "confirmed");
     expect(ws.map((w) => [w.start, w.end])).toEqual([
-      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
       [atLocal("2027-05-12", "09:00"), atLocal("2027-05-12", "12:00")],
+      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
     ]);
     expect(taskBusy(s, space.id, "a")).toEqual([]);
     expect(taskBusy(s, space.id, "b")[0]).not.toHaveProperty("title");

@@ -14,3 +14,14 @@ export function setupPending(): boolean {
 export function clearSetupPending() {
   try { sessionStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
+
+/**
+ * Setup is on screen: no account yet, or a new account still picking its first
+ * shared space. The tab bar and the tour stay away until it is done (funnel
+ * brief 2026-12-19: they showed over the space step).
+ */
+export function inSetup(s: { profile: { onboarded: boolean }; cloud?: unknown; spaces: { kind: string }[] } | null | undefined): boolean {
+  if (!s) return false;
+  if (!s.profile.onboarded) return true;
+  return !!s.cloud && setupPending() && !s.spaces.some((x) => x.kind !== "personal");
+}

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -18,12 +17,21 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { Face } from "@/components/ui/Face";
+import { faceAt } from "@/lib/domain/faceHue";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { msg, useI18n } from "@/lib/i18n";
-import { ActionError, actions, memberAvatar, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, ownedSharedCount, spaceCapText, spaceMemberCap, useAppState } from "@/lib/store";
+import { countFunnelStep } from "@/lib/togetherCount";
+import { offerPro } from "@/lib/proTriggers";
+import { Banner } from "@astryxdesign/core/Banner";
 import { metaLine } from "@/components/ui/MetaLine";
+import { todayISO } from "@/lib/dates";
+import { spaceLabel } from "@/lib/spaceName";
+import { spaceNext } from "@/lib/spaceNext";
+import { resting } from "@/lib/domain/remind";
 
 const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
@@ -44,6 +52,16 @@ export default function SpacesPage() {
   const cap = spaceMemberCap(s, null);
   const overCap = names.length + 1 > cap;
   const gate = canCreateSharedSpace(owned);
+  const today = todayISO();
+  // At the Free cap "New" still works: it says why and what to do instead of sitting greyed out (WCW-201/202).
+  const [capHit, setCapHit] = useState(false);
+  const onNew = () => {
+    if (gate.allowed) { setOpen(true); return; }
+    countFunnelStep("limit_hit_space_cap");
+    setCapHit(true);
+    offerPro("space_cap", null, 300); // WCW-202: the registry decides whether the Pro way out may show
+
+  };
 
   const create = () => {
     try {
@@ -63,22 +81,32 @@ export default function SpacesPage() {
       <PageHeader
         title={tr("Spaces")}
         subtitle={tr("Each space is private. Nothing moves between spaces.")}
-        end={<Button variant="primary" label={tr("New")} icon={<Icon icon={glyph("plus")} />} isDisabled={!gate.allowed} onClick={() => setOpen(true)} />}
+        end={<Button variant="primary" label={tr("New")} icon={<Icon icon={glyph("plus")} />} onClick={onNew} />}
       />
+      {capHit && !gate.allowed && <div role="status"><Banner status="info" title={spaceCapText()} /></div>}
       <Card padding={0}>
         <List hasDividers>
           {s.spaces.map((sp) => {
-            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done && !resting(t, today)).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            const label = spaceLabel(sp);
+            const kind = kindName(sp.kind) === label ? "" : kindName(sp.kind);
+            const who = sp.kind !== "personal" ? peopleCount(sp.members.length) : kind ? tr("only you") : tr("Only you");
             return (
               <ListItem
                 key={sp.id}
                 href={`/app/space?id=${sp.id}`}
                 startContent={<SpaceBadge space={sp} />}
-                label={<Text weight="semibold">{sp.name}</Text>}
-                description={metaLine([kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · "))}
+                label={<Text weight="semibold">{label}</Text>}
+                // What comes next in it, then who and how much (WCW-226). "Home" isn't said twice.
+                description={
+                  <VStack gap={0.5}>
+                    {metaLine(spaceNext(s, sp.id, today), true)}
+                    {metaLine([kind, who, openItems > 0 && trn(openItems, "{n} open", "{n} open")].filter(Boolean).join(" · "))}
+                  </VStack>
+                }
                 endContent={
                   sp.kind !== "personal" ? (
-                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />)}</AvatarGroup>
+                    <AvatarGroup size="sm" className="few-faces">{sp.members.slice(0, 4).map((m) => <Face key={m.id} s={s} id={m.id} tooltip={false} />)}</AvatarGroup>
                   ) : undefined
                 }
               />
@@ -114,13 +142,13 @@ export default function SpacesPage() {
                 description={tr("Separate names with commas. You can add more later.")}
                 value={people}
                 onChange={(v) => { setPeople(v); setErr(""); }}
-                placeholder="Sam, Noor, Eli"
+                placeholder={tr("Sam, Noor, Eli")}
                 autoComplete="off"
                 status={overCap ? { type: "error", message: tr("Free spaces hold up to {cap} people, you included. Pro makes room for more.", { cap }) } : undefined}
               />
               {names.length > 0 && (
                 <HStack gap={2} vAlign="center" aria-live="polite">
-                  <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} tooltip={false} />)}</AvatarGroup>
+                  <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} data-face={faceAt(i)} tooltip={false} />)}</AvatarGroup>
                   <Text type="supporting" color="secondary">{names.length === 1 ? tr("You and {name}", { name: names[0] }) : trn(names.length, "You and {n} other", "You and {n} others")}</Text>
                 </HStack>
               )}

@@ -14,12 +14,12 @@ async function run(b, reduced) {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app');
   await p.getByLabel('What should we call you?').fill('Sam');
-  await p.getByRole('button', { name: '25–34' }).click();
   ok(await p.locator('.moment').count() === 0, `${tag}nothing plays before a step is finished`);
 
-  // Where the moment lands: on step 1's number.
+  // Where the moment lands: on step 1's number, where it is once the next step has
+  // scrolled back to the top (measuring before Continue read it while the form was
+  // scrolled down to the age buttons).
   const at = (i) => p.locator('ol[aria-label="Setup progress"] .astryx-step-indicator').nth(i).boundingBox();
-  const step1 = await at(0);
   await p.getByRole('button', { name: 'Continue' }).click();
   if (reduced) {
     await p.waitForTimeout(300);
@@ -29,12 +29,13 @@ async function run(b, reduced) {
     await m.waitFor({ state: 'attached', timeout: 1500 });
     const box = await m.boundingBox();
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    const step1 = await at(0);
     ok(Math.abs(cx - (step1.x + step1.width / 2)) < 4 && Math.abs(cy - (step1.y + step1.height / 2)) < 4, 'finishing "You" plays the done moment on its number');
     await m.waitFor({ state: 'detached', timeout: 2000 });
     ok(true, 'and it cleans itself up');
   }
 
-  await p.getByRole('button', { name: 'Skip this one' }).click();
+  await p.getByRole('button', { name: 'Skip, I’ll send a free-time link instead' }).click();
   if (!reduced) {
     await p.locator('.moment-done').waitFor({ state: 'attached', timeout: 1500 });
     ok(true, 'skipping "Work" still moves you on with a done moment');

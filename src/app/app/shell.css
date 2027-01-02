@@ -39,6 +39,19 @@
      item instead of landing on the bar (WCW-093). 0 on wide screens (side bar). */
   :root:has(.shell > .nav) { --astryx-layer-inset-block-end: 84px; }
   @media (min-width: 900px) { :root:has(.shell > .nav) { --astryx-layer-inset-block-end: 0px; } }
+  /* Focus not obscured (WCAG 2.4.11): a row reached with Tab scrolls clear of the floating tab
+     bar and its raised +, instead of landing under them. The bar is 72px, floats 10px up and +
+     rises 22px above it. None on wide screens (side bar). */
+  :root:has(.shell > .nav) { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  /* Skip link: off screen until a keyboard reaches it, then a clear pill at the top. */
+  .skip-link {
+    position: fixed; z-index: 100; top: calc(env(safe-area-inset-top) + 8px); left: 12px;
+    padding: 12px 16px; min-height: 44px; border-radius: 12px;
+    background: var(--ink); color: var(--canvas);
+    font-weight: 600; text-decoration: none; transform: translateY(-200%);
+  }
+  .skip-link:focus, .skip-link:focus-visible { transform: none; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  @media (min-width: 900px) { :root:has(.shell > .nav) { scroll-padding-bottom: 0; } }
 
   /* ---------- tab bar (phone): floating glass bar in the thumb zone ---------- */
   .shell .nav {
@@ -47,8 +60,9 @@
     padding: 6px;
     border: 1px solid var(--color-border);
     border-radius: 28px;
-    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. */
-    background: var(--glass-fill);
+    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. The thick fill
+       (funnel brief P2): page text sliding under the bar no longer shows through its icons. */
+    background: var(--glass-fill-thick, var(--glass-fill));
     backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow-med), var(--glass-edge);
@@ -57,51 +71,50 @@
      kept above the page and live, so its own transitions (the folding and opening pills)
      play through the change and no old bar ghosts behind it. */
   .shell .nav { view-transition-name: tab-bar; }
-  ::view-transition-group(tab-bar) { z-index: 1; animation: none; }
+  ::view-transition-group(tab-bar) { z-index: 2; animation: none; }
   ::view-transition-old(tab-bar) { display: none; }
   ::view-transition-new(tab-bar) { animation: none; }
   .shell .nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--glass-sheen); pointer-events: none; }
-  /* Expanding labels (WCW-104): tabs are icons; the one you are on opens into a pill
-     with its name and the others make room. Each label sits in a grid track that
-     goes 0fr -> 1fr, so the pill grows to the label's real width in any language. */
-  .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; gap: 2px; }
-  .shell .nav li { flex: 1 1 auto; min-width: 44px; display: flex; justify-content: center; }
+  /* Every tab says its name under its icon (WCW-250, Plamen's audit of 2026-12-26: a newcomer can't
+     read bare icons), the way a space's own tabs do; the pill slides to the one you are on. */
+  .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; }
+  .shell .nav li { flex: 1 1 0; min-width: 44px; display: flex; justify-content: center; }
   .shell .nav li.add-item { flex: none; padding-inline: 4px; }
   .shell .nav .tab {
     position: relative; isolation: isolate;
-    display: flex; flex-direction: row; align-items: center; justify-content: center;
-    width: 100%; min-width: 44px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
-    font-size: 13.5px; font-weight: 650; letter-spacing: .005em; white-space: nowrap; color: var(--color-text-secondary);
+    display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center;
+    width: 100%; min-width: 44px; height: 52px; padding-inline: 2px; border-radius: 20px; text-decoration: none;
+    font-size: .6875rem; line-height: 1.2; font-weight: 650; white-space: nowrap; color: var(--color-text-secondary);
   }
   .shell .nav .tab svg { flex: none; width: 22px; height: 22px; }
-  .shell .nav .tab-label { display: grid; grid-template-columns: 0fr; min-width: 0; }
-  .shell .nav .tab-label > span { overflow: hidden; min-width: 0; opacity: 0; }
   /* Name in body text (AA on the tint in every style), icon in the accent. */
   .shell .nav .tab[aria-current="page"] { color: var(--color-text-primary); background: transparent; }
   .shell .nav .tab[aria-current="page"] svg { color: var(--color-icon-accent); }
-  .shell .nav .tab[aria-current="page"] .tab-label { grid-template-columns: 1fr; }
-  .shell .nav .tab[aria-current="page"] .tab-label > span { opacity: 1; padding-inline-start: 7px; }
   /* The pill: every tab has one; it shows on the tab you are on. Tinted, not solid, so
      + stays the one solid key in the bar. A thin stitched line inside its edge is the
      handmade touch. */
-  .shell .nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); opacity: 0; transform: scale(.92); }
-  .shell .nav-pill::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); }
-  .shell .nav .tab[aria-current="page"] .nav-pill { opacity: 1; transform: none; }
+  .shell .nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); opacity: 0; }
+  .shell .nav-pill::after, .shell .nav > .slide-pill::after { content: ""; position: absolute; inset: 3px; border-radius: 17px; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); }
+  .shell .nav .tab[aria-current="page"] .nav-pill { opacity: 1; }
+  /* On its way from one tab to the next (SlidingPill.tsx) it is this one, behind the icons and +. */
+  .shell .nav > .slide-pill { inset-block: 6px; border-radius: 20px; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  .shell .nav[data-sliding] .tab[aria-current="page"] .nav-pill { opacity: 0; }
   .shell .nav .add {
     width: 56px; height: 56px; margin: -22px auto 0; border: 0; border-radius: 20px; cursor: pointer;
     display: grid; place-items: center; color: var(--color-on-accent); background: var(--color-accent);
     box-shadow: var(--shadow-accent);
   }
   .shell .nav .add svg { width: 26px; height: 26px; }
-  .shell .nav .add:active { box-shadow: var(--shadow-accent-pressed); }
+  /* The one solid key in the bar goes down further than the rest (press.css). */
+  .shell .nav .add { --press: .9; }
+  .shell .nav .add:is(:active, [data-astryx-press="on"]) { box-shadow: var(--shadow-accent-pressed); }
   .shell .nav .add .label { display: none; }
   .shell .nav .brand { display: none; }
-  /* Small phones (320-360 px): a little less air so the longest name (Polish "Przestrzenie") fits whole. */
+  /* Small phones (320-360 px): a little less air so the longest names fit whole. */
   @media (max-width: 360px) {
     .shell .nav { inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding: 4px 3px; }
-    .shell .nav ul { gap: 0; }
-    .shell .nav .tab { padding-inline: 8px; font-size: 12px; letter-spacing: -.01em; }
-    .shell .nav .tab[aria-current="page"] .tab-label > span { padding-inline-start: 4px; }
+    .shell .nav > .slide-pill { inset-block: 4px; }
+    .shell .nav .tab { padding-inline: 0; font-size: .65rem; letter-spacing: -.01em; }
     .shell .nav li.add-item { padding-inline: 0; }
     .shell .nav .add { width: 48px; height: 48px; margin-top: -18px; }
   }
@@ -116,7 +129,7 @@
     .shell > .nav { grid-column: 1; grid-row: 1 / span 2; }
     .shell > .main { grid-column: 2; grid-row: 1 / span 2; width: 100%; }
     .shell .nav {
-      position: sticky; top: 0; inset: auto; height: 100dvh; border-radius: 0; border: 0;
+      position: sticky; inset: 0 auto auto; height: 100dvh; border-radius: 0; border: 0;
       border-inline-end: 1px solid var(--color-border); padding: 24px 14px;
       background: var(--color-background-surface); backdrop-filter: none; box-shadow: none;
     }
@@ -124,13 +137,13 @@
     .shell .nav ul { grid-template-columns: 1fr; gap: 4px; }
     .shell .nav ul { display: grid; }
     .shell .nav li { display: block; }
-    .shell .nav .tab { justify-content: flex-start; gap: 12px; height: 48px; padding: 0 14px; font-size: 15px; border-radius: 14px; color: var(--color-text-secondary); }
+    .shell .nav .tab { flex-direction: row; justify-content: flex-start; gap: 12px; height: 48px; padding: 0 14px; font-size: 15px; border-radius: 14px; color: var(--color-text-secondary); }
     .shell .nav .tab svg { width: 24px; height: 24px; }
-    .shell .nav .tab-label { grid-template-columns: 1fr; }
-    .shell .nav .tab-label > span, .shell .nav .tab[aria-current="page"] .tab-label > span { opacity: 1; padding: 0; }
     .shell .nav .tab[aria-current="page"] { color: var(--color-text-accent); }
-    .shell .nav-pill { transform: none; }
     .shell .nav-pill::after { content: none; }
+    /* Nothing slides here: a tablet just turned from upright drew it as tall as the whole bar (WCW-253). */
+    .shell .nav > .slide-pill { display: none; }
+    .shell .nav[data-sliding] .tab[aria-current="page"] .nav-pill { opacity: 1; }
     .shell .nav li.add-item { order: -1; margin-bottom: 14px; }
     .shell .nav .add { width: 100%; height: 48px; margin: 0; border-radius: 14px; display: flex; gap: 8px; justify-content: center; font: inherit; font-weight: 700; }
     .shell .nav .add .label { display: inline; }
@@ -139,19 +152,13 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .shell .nav .tab, .shell .nav .add { transition: transform var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
-    /* Opening and folding share one length and curve, so the pill you leave and the one
-       you open trade width evenly; the name fades in behind the growing edge. */
-    @media (max-width: 899px) {
-      .shell .nav .tab-label { transition: grid-template-columns var(--duration-medium-min) var(--ease-move); }
-      .shell .nav .tab-label > span { transition: opacity var(--duration-fast) var(--ease-standard), padding var(--duration-medium-min) var(--ease-move); }
-      .shell .nav .tab[aria-current="page"] .tab-label > span { transition-delay: 60ms, 0ms; }
-      .shell .nav-pill { transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-medium-min) var(--ease-move); }
+    .shell .nav .tab, .shell .nav .add { transition: var(--press-back), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast-max) var(--ease-standard); }
+    /* A mouse resting on + turns it. Not on a phone, where a tap leaves "hover" behind: the plus
+       stayed turned long after the sheet had closed (WCW-219). */
+    @media (hover: hover) and (pointer: fine) {
+      .shell .nav .add svg { transition: transform var(--duration-medium) var(--ease-entrance); }
+      .shell .nav .add:hover svg { transform: rotate(90deg); }
     }
-    .shell .nav .tab:active { transform: scale(.94); transition-duration: 90ms; }
-    .shell .nav .add:active { transform: scale(.9); box-shadow: var(--shadow-accent-pressed); transition-duration: 90ms; }
-    .shell .nav .add svg { transition: transform var(--duration-medium) var(--ease-entrance); }
-    .shell .nav .add:hover svg { transform: rotate(90deg); }
   }
 }
 
@@ -182,6 +189,40 @@
 }
 
 @layer app {
+  .fold { display: grid; grid-template-rows: 1fr; }
+  .fold-in { min-height: 0; min-width: 0; }
+  .fold[data-state="leaving"] { grid-template-rows: 0fr; margin-block-end: calc(-1 * var(--fold-gap, 0px)); pointer-events: none; }
+  .fold[data-state="leaving"] > .fold-in { opacity: 0; transform: scale(.97); overflow: hidden; }
+  /* A ticked row (kit.tsx RowTitle): the line is drawn through the words, across every line they
+     run to, and they dim with it. Unticked, it draws back. The row waits for it (ticking.ts). */
+  .strike { background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.5px no-repeat; }
+  .strike[data-on] { background-size: 100% 1.5px; }
+  @media (forced-colors: active) { .strike[data-on] { text-decoration: line-through; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .strike { transition: background-size var(--dur-screen) var(--ease-out); }
+    .row-title { transition: color var(--dur-screen) var(--ease-out); }
+    /* A card that comes and goes on a page (Fold.tsx): its height and the gap under it fold together. */
+    .fold { transition: grid-template-rows var(--dur-move) var(--ease-out), margin-block-end var(--dur-move) var(--ease-out); }
+    .fold-in { transition: opacity var(--dur-quick) var(--ease-out), transform var(--dur-move) var(--ease-out); }
+    .fold[data-state="back"] { animation: unfold var(--dur-move) var(--ease-out); }
+    .fold[data-state="back"] > .fold-in { animation: rise var(--dur-move) var(--ease-out); }
+    /* A bar that floats over the page while there is something to do with what you picked. */
+    .shell .floating { animation: rise var(--dur-screen) var(--ease-out); transition: opacity var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out); }
+    .shell .floating[data-leaving] { opacity: 0; transform: translateY(8px); }
+    /* One thing standing in for another on the same spot (Swap.tsx). */
+    .swap-in { animation: swap-in var(--dur-quick) var(--ease-out); }
+    /* A space's next tab comes in from the side of the tab that was tapped, as its pill opens there. */
+    .tab-content[data-from="end"] { animation: swap-in var(--dur-quick) var(--ease-out), tab-from-end var(--dur-screen) var(--ease-out); }
+    .tab-content[data-from="start"] { animation: swap-in var(--dur-quick) var(--ease-out), tab-from-start var(--dur-screen) var(--ease-out); }
+  }
+}
+@keyframes unfold { from { grid-template-rows: 0fr; margin-block-end: calc(-1 * var(--fold-gap, 0px)); } }
+/* Not from nothing: a blank first frame reads as a blink. */
+@keyframes swap-in { from { opacity: .2; } }
+@keyframes tab-from-end { from { transform: translateX(12px); } }
+@keyframes tab-from-start { from { transform: translateX(-12px); } }
+
+@layer app {
   .money-pos { color: var(--color-text-green); }
   .money-neg { color: var(--color-text-orange); }
   .pre-wrap { white-space: pre-wrap; }
@@ -189,14 +230,18 @@
 
 @layer app {
   /* Week strip: seven big day targets; swipe sideways to change week. */
-  .weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; touch-action: pan-y; }
-  .weekday { border: 0; background: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; border-radius: 16px; min-height: 68px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .weekstrip { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .weekday { position: relative; border: 0; background: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; border-radius: 16px; min-height: 68px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .weekday-name { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
   .weekday-num { font-family: var(--font-family-heading); font-size: 18px; font-weight: 800; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
   .weekday-num.is-today { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   .weekday[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
   .weekday[aria-pressed="true"] .weekday-name { color: inherit; opacity: .85; }
   .weekday[aria-pressed="true"] .weekday-num.is-today { outline-color: var(--color-on-accent); }
+  /* The chosen day's fill slides to the next one (SlidingPill.tsx); it stands in for the button's own only on the way. */
+  .slide-pill { display: none; position: absolute; inset: 0 auto 0 0; border-radius: 16px; background: var(--color-accent); pointer-events: none; }
+  [data-sliding] > .slide-pill { display: block; }
+  [data-sliding] > .weekday { background: transparent; }
   .weekday-pips { display: flex; gap: 3px; height: 6px; }
   /* Your painted shift under the date (WCW-056): a tiny ink label, name always written. */
   .weekday-shift { max-width: 44px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: clip; }
@@ -207,15 +252,18 @@
   .event-bar.hue-orange { background: var(--color-border-orange); }
   .event-bar.hue-blue { background: var(--color-border-blue); }
   @media (prefers-reduced-motion: no-preference) {
-    .weekday { transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
-    .weekday:active { transform: scale(.92); transition-duration: 90ms; }
-    /* Origin-aware: the new week slides in from the side you swiped toward. */
-    .weekstrip.slide-next { animation: week-in-next var(--duration-medium-min) var(--ease-entrance); }
-    .weekstrip.slide-prev { animation: week-in-prev var(--duration-medium-min) var(--ease-entrance); }
+    .weekday { transition: var(--press-back), color var(--duration-fast) var(--ease-standard); }
   }
+
+  /* Pages you turn sideways (Pager.tsx). The card around them is the window: they come and go at its
+     edges. Clipped sideways only, so nothing that sticks out above or below is cut. */
+  .pager { overflow-x: clip; margin-inline: -12px; padding-inline: 12px; }
+  .pager[data-swipe] { touch-action: pan-y; }
+  .pager-strip { position: relative; }
+  .pager-beside { position: absolute; inset: 0; pointer-events: none; }
+  .pager-beside[data-side="before"] { transform: translateX(calc(-100% - 24px)); }
+  .pager-beside[data-side="after"] { transform: translateX(calc(100% + 24px)); }
 }
-@keyframes week-in-next { from { opacity: 0; transform: translateX(24px); } }
-@keyframes week-in-prev { from { opacity: 0; transform: translateX(-24px); } }
 
 @layer app {
   .shell .onboard { margin: 0 auto; padding-top: 3vh; width: 100%; max-width: 480px; }
@@ -242,11 +290,13 @@
   .avail-cell.is-confirmed, .avail-legend .is-confirmed { background: var(--color-border-green); color: var(--color-text-green); }
   .avail-cell.is-free, .avail-legend .is-free { background: var(--color-background-purple); box-shadow: inset 0 0 0 2px var(--color-border-purple); }
   .avail-cell.is-busy, .avail-legend .is-busy { background: var(--color-background-orange); box-shadow: inset 0 0 0 2px var(--color-border-orange); }
-  .avail-cell.is-mixed { background: linear-gradient(135deg, var(--color-background-purple) 50%, var(--color-background-orange) 50%); }
-  .avail-cell.is-unknown, .avail-legend .is-unknown { background: var(--color-background-muted); color: var(--color-text-secondary); }
+  .avail-cell.is-mixed, .avail-legend .is-mixed { background: linear-gradient(135deg, var(--color-background-purple) 50%, var(--color-background-orange) 50%); }
+  /* Not known yet: an outline to fill in, not a pale fill that disappears on the glass (WCW-220). */
+  .avail-cell.is-unknown, .avail-legend .is-unknown { background: transparent; color: var(--color-text-secondary); border: 1.5px dashed var(--color-border-control, var(--color-border-emphasized)); }
   .avail-legend { font-size: 12px; color: var(--color-text-secondary); }
   .avail-legend span { display: inline-flex; gap: 6px; align-items: center; }
-  .avail-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .avail-legend i { flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; font: 800 10px/1 var(--font-family-body); }
+  .avail-legend svg { width: 11px; height: 11px; }
   .preset-tile { border: 0; border-radius: var(--radius-container); padding: 14px; text-align: start; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; min-height: 68px; color: var(--color-text-primary); }
   .preset-tile span { font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
   .preset-tile.is-free { background: var(--color-background-purple); }
@@ -257,20 +307,96 @@
   .rota-day.is-day, .rota-day.is-night, .rota-day.is-long { background: var(--color-background-orange, var(--color-background-muted)); }
   .preset-tile.is-busy { background: var(--color-background-orange); }
   @media (prefers-reduced-motion: no-preference) {
-    .avail-cell, .preset-tile { transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
-    .avail-cell:active { transform: scale(.88); transition-duration: 90ms; }
-    .preset-tile:active { transform: scale(.96); transition-duration: 90ms; }
+    .avail-cell, .preset-tile { transition: var(--press-back), background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
   }
 }
 
 @layer app {
   /* Actions that share a row with a growing field or title keep their full label. */
   .no-shrink { flex: none; display: inline-flex; }
+  /* Golden hour (roadmap B1): the best shared window wears its badge above the time. */
+  .golden-tag { display: flex; margin-block-end: var(--spacing-2, 0.5rem); }
+  /* Simplify item 6 (WCW-185): why it is the best bet, and the what-if, under the time on the best card. */
+  .golden-why { margin-block-start: var(--spacing-2, 0.5rem); padding-inline-start: 2.25rem; }
+  .golden-why .astryx-button { margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
+  /* A page title takes the room beside its button or picture and wraps inside it;
+     the row breaks only when less than 10rem is left (320 px phones keep the avatar up top). */
+  .page-head-main { flex: 1 1 10rem; min-width: 0; }
+  .page-head-main.is-own-width { max-width: max-content; } /* "Бюджет" asks for no more than its own words, so "Редактирай" stays beside it (WCW-227) */
+  /* The same for a section's title: a long day ("Wednesday 23 December") wraps beside its button
+     instead of sending the button to a line of its own (WCW-220). A short one asks for no more than
+     its own words, so "Costs" keeps its link beside it on the narrowest phone (WCW-223). */
+  .section-head-main { flex: 1 1 9rem; min-width: 0; max-width: max-content; }
+
+  /* A row's second line (MetaLine.tsx): a part that doesn't fit takes a line of its own, and breaks inside only when
+     that is still too short for it (large text). The box starts one dot's width early and that strip is cut away, so
+     the dot of a part that starts a line is out of sight, and every line of a part starts where its first word does. */
+  .meta-line { display: flex; flex-wrap: wrap; margin-inline-start: -.85em; clip-path: inset(-4px -4px -4px .85em); }
+  .meta-part { position: relative; min-width: 0; }
+  .meta-part:first-child { margin-inline-start: .85em; }
+  .meta-part:not(:first-child) { padding-inline-start: .85em; }
+  .meta-dot { position: absolute; inset-inline-start: 0; width: .85em; text-align: center; white-space: pre-wrap; } /* beside the words: no line breaks after it */
+  /* The way back (BackLink.tsx), over a screen's title. Its words start where the title does; the
+     44 px of thumb room reach up into the page's own top padding. */
+  .back-link { display: flex; margin-block: -12px -4px; }
+
+  /* People in colour (Face.tsx, WCW-220): you in the accent, everyone else in a pastel of their own. */
+  /* --face behind initials, --face-bold where the colour stands alone (a bar on the clock). */
+  [data-face="you"] { --face: color-mix(in oklch, var(--color-accent) 20%, var(--color-background-popover)); --face-bold: color-mix(in oklch, var(--color-accent) 52%, var(--color-background-popover)); --face-ink: var(--color-text-accent); }
+  [data-face="orange"] { --face: var(--color-background-orange); --face-bold: var(--color-border-orange); --face-ink: var(--color-text-orange); }
+  [data-face="blue"] { --face: var(--color-background-blue); --face-bold: var(--color-border-blue); --face-ink: var(--color-text-blue); }
+  /* Mint, not the lime of "free": on a card that says you are free, a lime person would disappear. */
+  [data-face="green"] { --face: light-dark(#CDEFE0, #17473A); --face-bold: light-dark(#7CCFB0, #3F8C73); --face-ink: light-dark(#0E4A37, #BDEBD8); }
+  [data-face="pink"] { --face: var(--color-background-pink); --face-bold: var(--color-border-pink); --face-ink: var(--color-text-pink); }
+  [data-face="yellow"] { --face: var(--color-background-yellow); --face-bold: var(--color-border-yellow); --face-ink: var(--color-text-yellow); }
 }
 
 /* The few places the app adjusts an Astryx component, above Astryx's own layers.
    Keep this list short; anything general belongs in the theme. */
 @layer app-overrides {
+  /* Long button labels wrap instead of ending in "…" (setup demo link, Bulgarian age chips at 320 px; design QA 2026-12-16). */
+  .btn-wrap :is(button, a) { height: auto; min-height: 44px; max-width: 100%; }
+  .btn-wrap :is(button, a) * { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; text-wrap: balance; }
+
+  .back-link .astryx-button { min-height: 44px; padding-inline: 0 12px; margin-inline-start: -5px; gap: 2px; color: var(--color-text-accent); }
+  .astryx-avatar[data-face] .astryx-avatar-fallback { background: var(--face); color: var(--face-ink); font-weight: 700; }
+  /* A quiet button at the end of a heading, or alone on its line, keeps its words on the page's edge;
+     only its press reaches past it (WCW-220). */
+  .section-action { margin-inline-start: auto; } /* on a line of its own (a long heading, a small phone) it keeps to the same edge */
+  .section-action > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-end: calc(-1 * var(--spacing-3, 0.75rem)); }
+  .edge-start > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
+  /* Languages (Settings): rows you can hit without looking, with the same hairline as every list. */
+  .lang-list { gap: 0; }
+  .lang-list > .astryx-radio-list-item { min-height: 52px; padding: 4px var(--spacing-4); border-radius: 0; }
+  .lang-list > .astryx-radio-list-item + .astryx-radio-list-item { border-block-start: 1px solid var(--color-border); }
+  .lang-list > [data-selected] { font-weight: var(--font-weight-semibold); }
+  /* A last row that folds open what is behind the others (everyone's balance, space page). */
+  .fold-row { border-block-start: 1px solid var(--color-border); }
+  .fold-row button { min-height: 48px; }
+  .fold-row [role="listitem"] > :last-child { text-align: end; }
+  /* Brought into view for you ("Settle up", space page): lit for a moment, so the eye lands on it, then
+     it eases back. A colour, not an animation: with less motion it stays lit just as long (WCW-220). */
+  .shell .astryx-card[id^="settle-"] { transition: background-color 500ms ease; }
+  .shell .astryx-card[data-found] { background-color: var(--color-background-green); transition-duration: 150ms; }
+  /* A switch's knob is solid: cards are see-through here, and it took the card's fill with it, so a
+     switch that was on looked half off (WCW-220). */
+  .shell .astryx-switch-thumb { background-color: light-dark(var(--color-on-accent), var(--color-text-secondary)); }
+  .shell .astryx-switch-thumb[data-checked] { background-color: var(--color-on-accent); }
+
+  .btn-wrap .nobr { white-space: nowrap; }
+  .row-title.is-long { min-width: 0; overflow-wrap: anywhere; } /* a link as a title goes on below, not under the menu */
+  /* As high as its neighbours while the words fit on one line. */
+  .astryx-button.wrap-label { height: auto; min-height: var(--size-element-lg); }
+  .astryx-button.wrap-label[data-size="md"] { min-height: var(--size-element-md); }
+  .astryx-button.wrap-label * { white-space: normal; text-overflow: clip; overflow: visible; text-wrap: balance; }
+  /* Three answers on one line of a small phone; where the words are longer the third goes below, whole (WCW-252). */
+  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; min-inline-size: 44px; } }
+
+  /* The kinds in Add: a word longer than its tile ("Запланувати") steps down a size and keeps whole (WCW-220). */
+  .kind-word { white-space: nowrap; }
+  .kind-word[data-long] { margin-inline: -6px; font-size: .75rem; letter-spacing: -.01em; }
+  @media (max-width: 360px) { .kind-word { font-size: .75rem; letter-spacing: -.02em; } .kind-word[data-long] { font-size: .6875rem; } }
+
   /* Native date and time fields (they open the phone's own picker): let the input
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
@@ -282,29 +408,44 @@
      body paints an opaque fill that no theme key reaches, so let the glass show. */
   .astryx-bottom-sheet > :not(.astryx-bottom-sheet-handle) { background-color: transparent; }
 
-  /* Space page tabs (WCW-109), the tab bar's move: each tab is its icon (and count);
-     the open one becomes the stitched pill with its name. The name sits in Astryx's
-     label grid (3rd child: hover layer, icon, label, count, indicator), which goes
-     0fr -> 1fr so it opens to its real width in any language. No :has() here: it is
-     re-checked whenever a sheet toggles aria-hidden across the page. */
-  .space-tabs .astryx-tab { gap: 0; border-radius: var(--radius-full); color: var(--color-text-secondary); }
-  .space-tabs .astryx-tab > :nth-child(3) { grid-template-columns: 0fr; overflow: hidden; }
-  .space-tabs .astryx-tab > :nth-child(3) > span { min-width: 0; opacity: 0; }
-  .space-tabs .astryx-tab[data-selected] { color: var(--color-text-primary); background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  /* Faces beside words that say how many people there are: on the smallest phones the words need the room. */
+  @media (max-width: 360px) { .few-faces > :nth-child(n+3 of .astryx-avatar) { display: none; } }
+
+  /* The way to a time together keeps the green of time you share, edged like a day everyone is free (WCW-226). */
+  .space-findtime { --button-glass: var(--color-background-green); --shadow-button: inset 0 0 0 1.5px var(--color-border-green), var(--shadow-low); }
+
+  /* Space page tabs (WCW-109, WCW-226): all of them on one screen, the icon over its name like a tab
+     bar, with the count at the icon's corner; the open one is the stitched pill. Astryx's tab has
+     five children: hover layer, icon, label, count, indicator (the label is the 3rd, the count the
+     4th; no :has() here, it is re-checked whenever a sheet toggles aria-hidden across the page).
+     With large text the row scrolls sideways, as Astryx does it. */
+  .space-tabs { position: relative; }
+  .space-tabs .astryx-tab-strip { justify-content: space-between; }
+  .space-tabs .astryx-tab { flex: 1 0 auto; flex-direction: column; gap: 3px; min-width: 44px; min-height: 52px; padding: 7px 4px 6px; border-radius: 16px; font-size: .6875rem; line-height: 1.2; color: var(--color-text-secondary); }
+  .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { position: absolute; inset-block-start: 3px; inset-inline-start: calc(50% + 4px); }
+  .space-tabs .astryx-badge { min-width: 16px; height: 16px; padding: 0 4px; font-size: .625rem; line-height: 1; }
+  .space-tabs .astryx-tab[data-selected] { color: var(--color-text-primary); }
   .space-tabs .astryx-tab[data-selected] svg { color: var(--color-icon-accent); }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) { grid-template-columns: 1fr; }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { opacity: 1; padding-inline-start: 7px; }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span[aria-hidden] { padding-inline-start: 7px; }
-  .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { margin-inline-start: 6px; }
-  .space-tabs .astryx-tab::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); opacity: 0; pointer-events: none; }
-  .space-tabs .astryx-tab[data-selected]::after { opacity: 1; }
   .space-tabs .astryx-tab-indicator { display: none; }
+  .space-tabs .astryx-tab[data-selected], .space-tabs > .slide-pill { background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  .space-tabs > .slide-pill { height: 100%; }
+  .space-tabs .astryx-tab[data-selected]::after, .space-tabs > .slide-pill::after { content: ""; position: absolute; inset: 3px; border-radius: 13px; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); pointer-events: none; }
+  .space-tabs[data-sliding] .astryx-tab[data-selected] { background: transparent; box-shadow: none; }
+  .space-tabs[data-sliding] .astryx-tab[data-selected]::after { opacity: 0; }
+  /* On a phone the names need the whole width in the longest languages (Ukrainian): no gaps between the tabs, on
+     smaller phones a little of the page's edge too, and on the smallest the size of the phone's own tab bars. */
+  @media (max-width: 767px) { .space-tabs .astryx-tab-strip { gap: 0; } }
+  @media (max-width: 380px) { .space-tabs { margin-inline: -8px; } }
+  @media (max-width: 360px) { .space-tabs .astryx-tab { padding-inline: 2px; font-size: .625rem; letter-spacing: -.01em; } }
+  @media (max-width: 340px) { .space-tabs { margin-inline: -16px; } }
+  /* Room to spare: the name beside its icon. */
+  @media (min-width: 768px) {
+    .space-tabs .astryx-tab { flex: 0 0 auto; flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; font-size: .875rem; }
+    .space-tabs .astryx-tab-strip { justify-content: flex-start; }
+    .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { position: static; }
+  }
   @media (prefers-reduced-motion: no-preference) {
-    .space-tabs .astryx-tab { transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
-    .space-tabs .astryx-tab::after { transition: opacity var(--duration-fast) var(--ease-standard); }
-    .space-tabs .astryx-tab > :nth-child(3) { transition: grid-template-columns var(--duration-medium-min) var(--ease-move); }
-    .space-tabs .astryx-tab > :nth-child(3) > span { transition: opacity var(--duration-fast) var(--ease-standard), padding var(--duration-medium-min) var(--ease-move); }
-    .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { transition-delay: 60ms, 0ms; }
+    .space-tabs .astryx-tab { transition: var(--press-back), color var(--duration-fast) var(--ease-standard); }
   }
 }
 
@@ -314,15 +455,30 @@
 /* Settings (WCW-035): accent swatches, 48 px targets, a ring on the chosen one. */
 @layer app {
   .shell .grow { flex: 1 1 auto; }
-  /* Picture picker (WCW-107): a grid of drawn portraits, the chosen one ringed in the accent. */
-  .shell .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 8px; }
+  /* Picture picker (WCW-107): drawn portraits, the chosen one ringed in the accent. On a phone they
+     are two rows you swipe through: 27 of them in a grid pushed the settings themselves a whole
+     screen down (WCW-220). The next column shows at the edge, so you can see there are more. */
+  .shell .avatar-grid {
+    display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 66px; gap: 12px 4px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-gutter, 20px);
+    margin-inline: calc(var(--page-gutter, 20px) * -1); padding: 6px var(--page-gutter, 20px);
+  }
+  .shell .avatar-grid::-webkit-scrollbar { display: none; }
+  .shell .avatar-grid > * { scroll-snap-align: start; }
+  @media (min-width: 700px) {
+    .shell .avatar-grid { grid-auto-flow: row; grid-template: none / repeat(auto-fill, minmax(64px, 1fr)); overflow: visible; margin-inline: 0; padding: 0; }
+  }
   .shell .avatar-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .shell .avatar-option small { font-size: 0.75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-  .shell .avatar-option-face { display: inline-flex; border-radius: 50%; transition: transform 160ms cubic-bezier(.2, .8, .2, 1), box-shadow 160ms ease; }
-  .shell .avatar-option:active .avatar-option-face { transform: scale(.92); }
+  .shell .avatar-option small { margin-inline: -4px; font-size: 0.75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+  .shell .avatar-option { transition: var(--press-back); }
+  .shell .avatar-option-face { display: inline-flex; border-radius: 50%; transition: box-shadow var(--dur-quick) var(--ease-out); }
   .shell .avatar-option[aria-checked="true"] { color: var(--color-text-primary); font-weight: 650; }
   .shell .avatar-option[aria-checked="true"] .avatar-option-face { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--color-accent); }
   .shell .avatar-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 12px; }
+  /* Night prints (WCW-218): a small lock on the ones Pro opens; the one being tried on gets a dashed ring. */
+  .shell .avatar-option-face { position: relative; }
+  .shell .avatar-lock { position: absolute; inset-inline-end: -4px; inset-block-end: -4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-background-body); color: var(--color-text-primary); box-shadow: 0 0 0 1px var(--color-border); }
+  .shell .avatar-option[data-trying] .avatar-option-face { outline: 2px dashed var(--color-accent); outline-offset: 3px; }
   .shell .avatar-preview { display: inline-flex; border-radius: 50%; flex-shrink: 0; }
   @media (prefers-reduced-motion: no-preference) {
     .shell .avatar-preview.is-picked { animation: avatar-settle 420ms cubic-bezier(.3, 1.4, .5, 1) both; }
@@ -333,13 +489,13 @@
     display: grid; justify-items: center; gap: 6px; min-height: 48px; padding: 4px 0; border: 0; background: none;
     color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
-  .shell .accent-swatch small { font-size: 0.75rem; }
+  .shell .accent-swatch small { margin-inline: -4px; font-size: 0.75rem; letter-spacing: -.01em; }
   .shell .accent-swatch span {
     width: 40px; height: 40px; border-radius: 999px; background: var(--sw);
     box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 12%, transparent);
-    transition: transform var(--dur-quick, 200ms) var(--ease-standard), box-shadow var(--dur-quick, 200ms) var(--ease-standard);
+    transition: box-shadow var(--dur-quick, 200ms) var(--ease-standard);
   }
-  .shell .accent-swatch:active span { transform: scale(.9); }
+  .shell .accent-swatch { transition: var(--press-back); }
   .shell .accent-swatch[aria-checked="true"] { color: var(--color-text-primary); font-weight: 650; }
   .shell .accent-swatch[aria-checked="true"] span { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--sw); }
   .shell .accent-swatch:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 12px; }
@@ -349,7 +505,9 @@
     border-radius: 14px; background-color: var(--color-background-body); background-image: var(--look-pattern, none); background-size: var(--look-size, auto);
     box-shadow: var(--shadow-bevel), inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 14%, transparent);
   }
-  /* The style's own accent, as a dot: a style is a palette, not just a page. */
+  /* The style's pair, as two overlapping dots: its free-time tint and its accent (WCW-152).
+     A style is a palette, not just a page. */
+  .shell .look-row .accent-swatch span::before { content: ""; position: absolute; inset-inline-end: 16px; inset-block-end: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--look-free, transparent); box-shadow: 0 0 0 2px var(--color-background-surface, #fff); }
   .shell .look-row .accent-swatch span { position: relative; }
   .shell .look-row .accent-swatch span::after { content: ""; position: absolute; inset-inline-end: 6px; inset-block-end: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--look-accent); box-shadow: 0 0 0 2px var(--color-background-surface, #fff); }
   /* With a style chosen, the first accent swatch follows it. */
@@ -364,8 +522,21 @@
 }
 
 @layer app {
-  /* Who's in (WCW-052): the chosen answer is ticked and bold (ToggleButton's pressed look). */
-  .whosin-name { min-inline-size: 64px; }
+  /* A sheet named after somebody: a long name breaks, and the X stays on the screen (WCW-257). */
+  .sheet-title { min-inline-size: 0; overflow-wrap: anywhere; }
+
+  /* Who's in (WCW-052): "Invite" beside somebody who hasn't joined keeps its word whole, and so does what stands beside it:
+     where both don't fit on a small phone, the button goes below (WCW-256). */
+  .whosin-row .astryx-button { flex-shrink: 0; margin-inline-start: auto; }
+  .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
+}
+@layer app-overrides {
+  /* The same in a space's list of people (WCW-257): the name and "Invite sent" whole, the button below them if it must. */
+  .people-list .astryx-list-item { flex-wrap: wrap; }
+  /* Its longest word wide, and no wider than the row: an email address typed as a name breaks. */
+  .people-list .astryx-list-item > span:nth-child(2), .whosin-row .whosin-who { flex: 1 1 auto; inline-size: min-content; min-inline-size: 0; max-inline-size: calc(100% - 44px); }
+  .people-list .astryx-list-item > span:nth-child(2) * { overflow-wrap: break-word; word-break: normal; }
+  .people-list .astryx-list-item > span:nth-child(3) { margin-inline-start: auto; }
 }
 
 @layer app {
@@ -373,14 +544,28 @@
      poll is decided. Short, transform/opacity only; the app's reduced-motion setting
      and the OS setting both switch them off. */
   @media (prefers-reduced-motion: no-preference) {
-    .whosin-tally, .vote-count, .budget-tick, .qty-tick { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
-    .vote-count, .budget-tick, .qty-tick { display: inline-block; }
+    .budget-tick { display: inline-block; animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
     .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
     /* WCW-069: a chip read from what you typed settles in beside the field. */
     .quick-chip { animation: chip-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
   }
 }
 .quick-chip { display: inline-flex; }
+/* What a typed line is (WCW-259): the kinds side by side, all in view, the icon over its word as on the tiles. */
+.drop-kinds .astryx-button { flex: 1 1 auto; min-inline-size: 44px; block-size: auto; padding: 7px 5px 6px; border-radius: 16px; font-size: .75rem; line-height: 1.2; }
+.drop-kinds .kind-word { font-size: inherit; }
+.drop-kinds .kind-word[data-long] { margin: 0; }
+@media (max-width: 360px) { .drop-kinds { gap: 2px; } .drop-kinds .astryx-button { padding-inline: 2px; font-size: .6875rem; letter-spacing: -.02em; } .drop-kinds .kind-word[data-long] { font-size: .625rem; letter-spacing: -.03em; } }
+/* The name on the card of a typed line (WCW-259): tap it to change it, so it is as tall as a button and starts where the line under it does. */
+.drop-name { position: relative; display: flex; align-items: center; gap: var(--spacing-1-5, 6px); min-block-size: 32px; inline-size: 100%; margin-block-start: -4px; padding: 0; border: 0; border-radius: var(--radius-element, 8px); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+/* 32 px to look at, 44 px to hit: up into the gap under the kinds, and down to the line below. */
+.drop-name::after { content: ""; position: absolute; inset: -8px 0 -4px; }
+.drop-name:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
+/* The button that saves stays in view, over an open keyboard too; the fields go under it. */
+.form-pinned { position: sticky; inset-block-end: 0; z-index: 1; margin: -8px calc(var(--spacing-4, 16px) * -1); padding: 8px var(--spacing-4, 16px); }
+.form-pinned::before { content: ""; position: absolute; inset: -12px 0 0; z-index: -1; opacity: 0; pointer-events: none; background: color-mix(in srgb, var(--color-background-surface) 72%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(transparent, #000 16px); mask-image: linear-gradient(transparent, #000 16px); }
+.form-pinned[data-over]::before { opacity: 1; }
+.form-end { display: block; block-size: 1px; margin-block-start: -1px; }
 /* A poll option row that appears as you type keeps the full width of the ones above it. */
 /* The stepper's number keeps its width from 1 to 99, so − and + never shift. */
 .qty-count { min-width: 2ch; text-align: center; }
@@ -401,12 +586,17 @@
   scrollbar-width: none;
   margin: -6px -6px;
   padding: 6px 6px;
-  scroll-padding-inline: 6px;
+  scroll-padding-inline: 26px 6px;
   scroll-snap-type: x proximity;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
 .chip-strip::-webkit-scrollbar { display: none; }
+/* Slid along: the start fades too, so a chip half out of view doesn't read as a cut word. */
+.chip-strip[data-past] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 20px calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 20px calc(100% - 20px), transparent);
+}
 /* Suggestions: whole chips on at most a couple of rows (IdeaRows in add/Chips.tsx). */
 .idea-rows { display: flex; flex-wrap: wrap; gap: var(--spacing-2, 8px); }
 .idea-rows > [hidden] { display: none !important; }
@@ -420,7 +610,6 @@
   border: 1px solid var(--color-border-emphasized);
   background-color: var(--color-background-surface);
   border-radius: 999px;
-  transition: background-color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), box-shadow var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1);
 }
 .astryx-button[data-variant="ghost"][aria-pressed="true"] {
   border-color: transparent;
@@ -438,3 +627,180 @@
 }
 @media (prefers-reduced-motion: reduce) { .main.setup-grow { animation: none; } }
 html[data-motion="reduced"] .main.setup-grow { animation: none; }
+
+/* Toasts (Plamen 2026-12-16): a slim bar, not a slab. The message gets the room;
+   Undo/View stay as compact text actions; on touch the × goes, since a toast
+   swipes away and hides by itself (a mouse or keyboard still gets the ×). */
+.astryx-toast.astryx-toast { padding: 8px 6px 8px 14px; border-radius: 18px; font-size: 15px; line-height: 1.3; }
+.astryx-toast .astryx-button { min-height: 36px; padding-inline: 10px; }
+.astryx-toast .astryx-stack { gap: 0; }
+.astryx-toast .moment-mark svg { width: 30px; height: 30px; }
+.astryx-toast .toast-with-mark { display: flex; gap: 8px; }
+/* The words, the mark and Undo/View share one middle line, on one line of text or three. Where two
+   long buttons ("Скасувати", "Поділитися") would leave the words a letter a line, the buttons go
+   under them instead (WCW-228). */
+.astryx-toast > * > * > div { align-items: center; flex-wrap: wrap; row-gap: 0; }
+.astryx-toast > * > * > div > :first-child { flex-basis: 150px; }
+.astryx-toast > * > * > div > :last-child { margin-inline-start: auto; }
+@media (pointer: coarse) {
+  .astryx-toast .astryx-toast-close { display: none; }
+}
+
+/* "Pick one more time for a poll" is something to read, not a button yet: solid, so the times
+   under the bar don't show through its words. The second time fills it with colour. */
+.floating .astryx-button[aria-disabled="true"] { opacity: 1; background-color: var(--color-background-popover); color: var(--color-text-primary); box-shadow: var(--shadow-med), var(--glass-edge); }
+
+@layer app {
+  /* WCW-146: the poll result card's preview in its share sheet. The picture keeps its own shape
+     (square for a short poll, up to 4:5) and its own round corners, because it is often narrower
+     than its place; the place only shows while there is nothing in it yet. */
+  .poll-card-preview {
+    display: grid; place-items: center;
+    min-block-size: 200px; max-block-size: 46vh;
+    border-radius: var(--radius-container);
+  }
+  /* A line above the picture takes its room from the picture on a small phone, so that Share stays on the screen (WCW-262). */
+  @media (max-height: 700px) { .card-note ~ .poll-card-preview, .card-note ~ .poll-card-preview img { max-block-size: 36vh; } }
+  .poll-card-preview:empty { background: var(--color-background-muted, rgba(0,0,0,.04)); }
+  .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; border-radius: var(--radius-container); }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-card-preview img { animation: chip-in var(--dur-move, 240ms) cubic-bezier(.23, 1, .32, 1); }
+  }
+}
+
+@layer app {
+  /* WCW-146: a decided poll's result as a mini card, the same paper slip as the share card,
+     put down a little crooked with a rubber stamp. The whole slip is the share button. */
+  .poll-mini {
+    position: relative;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    inline-size: min(100%, 340px);
+    padding: 16px 18px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background-color: light-dark(#FFFDF9, var(--color-background-surface));
+    background-image: radial-gradient(light-dark(rgba(46, 22, 73, 0.035), rgba(255, 255, 255, 0.03)) 0.6px, transparent 0.8px);
+    background-size: 5px 5px;
+    box-shadow: 0 10px 24px -14px light-dark(rgba(46, 22, 73, 0.35), rgba(0, 0, 0, 0.6));
+    color: var(--color-text-primary);
+    font: inherit; text-align: start; cursor: pointer;
+    transform: rotate(-1.2deg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poll-mini:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 3px; }
+  .poll-mini-stamp {
+    position: absolute; inset-block-start: 12px; inset-inline-end: 12px;
+    padding: 2px 7px;
+    border: 2px solid light-dark(#C2421C, #FF8A63);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px light-dark(#FFFDF9, var(--color-background-surface)), inset 0 0 0 3px light-dark(#C2421C, #FF8A63);
+    color: light-dark(#C2421C, #FF8A63);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+    transform: rotate(8deg);
+  }
+  .poll-mini-q { max-inline-size: calc(100% - 96px); color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .poll-mini-win { margin-block-start: 2px; font-family: var(--font-family-heading); font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .poll-mini-mark { padding: 0 4px; margin-inline-start: -4px; border-radius: 3px 8px 4px 9px; background: #E6F29A; color: #2E1649; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .poll-mini-verdict { color: light-dark(#5B3FC4, #C9A7F2); font-size: 13px; font-weight: 700; }
+  .poll-mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; margin-block-start: 6px; }
+  .poll-mini-faces { display: flex; }
+  .poll-mini-faces > * {
+    inline-size: 28px; block-size: 28px; border-radius: 50%;
+    border: 2px solid light-dark(#FFFDF9, var(--color-background-surface));
+    margin-inline-end: -8px;
+  }
+  .poll-mini-initials { display: grid; place-items: center; color: #2E1649; font-size: 11px; font-weight: 800; }
+  .poll-mini-share { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding: 0 12px; border-radius: 999px; background: var(--color-background-inverted); color: var(--color-background-body); font-size: 13px; font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-mini { transition: var(--press-back); }
+  }
+}
+
+@layer app {
+  /* WCW-228: a split bill as a small paper receipt on top of its form, cut off at the bottom like
+     a till's. The whole slip is the button to the picture. The paper is a layer inside it, so its
+     cut edge doesn't cut the focus ring or the shadow too. */
+  .bill-mini {
+    display: block;
+    inline-size: min(100%, 340px);
+    margin-inline: auto; padding: 0;
+    border: 0; background: none;
+    color: var(--color-text-primary);
+    font: inherit; text-align: start; cursor: pointer;
+    filter: drop-shadow(0 0 0.5px light-dark(rgba(46, 22, 73, 0.4), rgba(255, 255, 255, 0.25))) drop-shadow(0 8px 10px light-dark(rgba(46, 22, 73, 0.16), rgba(0, 0, 0, 0.45)));
+    transform: rotate(-1deg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bill-mini:disabled { cursor: default; }
+  .bill-mini:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 4px; border-radius: 16px; }
+  .bill-mini-paper {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+    padding: 14px 16px 20px;
+    border-radius: 16px 16px 0 0;
+    background: light-dark(#FFFDF9, #34264A);
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle at 50% 0, #000 7.6px, transparent 8.1px) bottom left / 16px 8px round no-repeat;
+  }
+  .bill-mini-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block-end: 11px; border-block-end: 2px dashed light-dark(#D5C9DD, #5C4A79); }
+  .bill-mini-what { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+  .bill-mini-total { font-family: var(--font-family-heading); font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bill-mini-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-block-size: 32px; }
+  .bill-mini-faces { display: flex; }
+  .bill-mini-faces > * + * { margin-inline-start: -8px; }
+  .bill-mini-faces > * { border-radius: 50%; box-shadow: 0 0 0 2px light-dark(#FFFDF9, #34264A); }
+  .bill-mini-more { display: grid; place-items: center; min-inline-size: 28px; block-size: 28px; background: light-dark(#ECE3EE, #4A3A66); font-size: 11px; font-weight: 800; }
+  .bill-mini-sum { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bill-mini-share { margin-inline-start: auto; }
+  .bill-mini-share[data-off] { visibility: hidden; }
+}
+
+@layer app {
+  /* WCW-153: the poll's vote link in the Invite to vote sheet; the whole row copies it. */
+  .vote-link {
+    display: flex; align-items: center; gap: 8px;
+    inline-size: 100%; min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit; text-align: start;
+    cursor: pointer;
+  }
+  .vote-link-url { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vote-link:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
+}
+
+/* Setup's next 7 days (WCW-167): seven day tiles in one row, painted with a shift
+   or a free evening. Same hues as Paint, so the first week already looks like the app. */
+@layer app {
+  .setup-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .setup-day {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 8px 2px;
+    border: 1.5px dashed var(--color-border-control, var(--color-border)); border-radius: 14px;
+    background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .setup-day strong { font-size: 18px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .setup-day small { font-size: 11px; font-weight: 600; color: var(--color-text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-day.is-set { border-style: solid; }
+  .setup-day:focus-visible { outline: 2px solid var(--color-border-emphasized); outline-offset: 2px; }
+  .setup-day.hue-yellow, .setup-swatch.hue-yellow { border-color: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .setup-day.hue-orange, .setup-swatch.hue-orange { border-color: var(--color-border-orange); background: var(--color-background-orange); }
+  .setup-day.hue-blue, .setup-swatch.hue-blue { border-color: var(--color-border-blue); background: var(--color-background-blue); }
+  .setup-day.hue-green, .setup-swatch.hue-green { border-color: var(--color-border-green); background: var(--color-background-green); }
+  .setup-swatch { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border: 1.5px solid; border-radius: 50%; vertical-align: -1px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .setup-day { transition: var(--press-back), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+  }
+}
+
+/* What-if sheet actions: side by side, stacked (primary on top) under 360 px so neither label is cut. */
+.whatif-actions { display: flex; gap: var(--spacing-2, 8px); }
+@media (max-width: 359px) { .whatif-actions { flex-direction: column-reverse; } }
+
+@layer app {
+  /* The row you just added, tinted once when you land on its list (WCW-216). */
+  .is-just-added { animation: just-added 2.4s ease-out; }
+  @keyframes just-added { 0%, 45% { background: var(--color-background-green); } }
+}
+@media (prefers-reduced-motion: reduce) { .is-just-added { animation-timing-function: step-end !important; } }

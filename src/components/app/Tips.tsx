@@ -1,4 +1,6 @@
 "use client";
+import { useAppState } from "@/lib/store";
+import { isShowing } from "@/lib/onScreen";
 import "./tips.css";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -9,6 +11,7 @@ import { TIPS } from "@/lib/tipContent";
 import { getTips, onTipDone, tipShown, touchScreen } from "@/lib/tips";
 import { activeLang, useI18n } from "@/lib/i18n";
 import { momentFeel } from "@/lib/moments";
+import { consentHeld } from "@/lib/posthog";
 import { MomentMark } from "@/components/ui/MomentMark";
 import { TipDemo } from "./TipDemo";
 
@@ -37,8 +40,8 @@ function firstOnScreen(selector: string): HTMLElement | null {
   return null;
 }
 
-/** Something else is talking to the person right now: the tour, a menu, the hold spotlight. */
-const busy = () => [...document.querySelectorAll<HTMLElement>(".guide, [role=menu], .item-spotlight, .notify-ask")].some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+/** Something else is talking to the person right now: the tour, a menu, the hold spotlight, the analytics question (WCW-243). */
+const busy = () => isShowing(".guide, [role=menu], .item-spotlight, .notify-ask, .consent-card");
 
 /**
  * Shows each hidden feature's tip once, the first time the feature is on screen
@@ -51,9 +54,14 @@ export function Tips() {
   const path = usePathname() ?? "";
   const [tip, setTip] = useState<{ def: TipDef; el: HTMLElement } | null>(null);
   const lastInput = useRef(0);
+  // One tap or scroll of their own first: a tip over a screen nobody has touched yet is one more thing setup
+  // asks (WCW-252). Taps that set the app up, or answer the tour, are not that yet.
+  const isSetUp = !!useAppState()?.profile.onboarded;
+  const theirs = useRef(false);
+  useEffect(() => { theirs.current = false; }, [isSetUp]);
 
   useEffect(() => {
-    const mark = () => { lastInput.current = Date.now(); };
+    const mark = () => { lastInput.current = Date.now(); theirs.current ||= !busy(); };
     const opts = { capture: true, passive: true } as const;
     for (const t of ["pointerdown", "keydown", "wheel", "touchmove"]) addEventListener(t, mark, opts);
     return () => { for (const t of ["pointerdown", "keydown", "wheel", "touchmove"]) removeEventListener(t, mark, opts); };
@@ -62,7 +70,11 @@ export function Tips() {
   useEffect(() => {
     if (tip || path.startsWith("/app/tips")) return;
     const id = setInterval(() => {
-      if (document.hidden || Date.now() - lastInput.current < IDLE_MS || busy()) return;
+      // Where a screen holds the analytics question back, somebody is in the middle of something: a tip waits too.
+      // On the People tab it lay over "Sign in with email", the step to an invite (WCW-243).
+      if (document.hidden || !theirs.current || Date.now() - lastInput.current < IDLE_MS || consentHeld() || busy()) return;
+      // Paint opens on the month you're about to paint: no tip covers it until something is painted in this visit.
+      if (path.startsWith("/app/paint") && !document.querySelector(".paint-grid[data-painted]")) return;
       const found = new Map<string, HTMLElement>();
       const def = pickTip(TIPS, getTips(), {
         path,

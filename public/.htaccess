@@ -7,12 +7,42 @@ DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # One address for everyone: www goes to wecanwhen.app (WCW-213). On www the app would be a second,
+  # separate install with its own storage. Certificate checks stay where they are asked.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
   # Force HTTPS (Hostinger also redirects; harmless if duplicated)
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # Never serve dot-directories or dotfiles (.git if a Git deploy ever leaves one, .htaccess, …)
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  # Legal pages exist in English only (WCW-D83/D88): /cs/terms etc. go to the English page, not a 404.
+  # 302, so a translated page can take the address later without browsers remembering the redirect.
+  RewriteRule ^(cs|pl|uk|bg)/(terms|privacy)/?$ /$2 [L,R=302]
+  # MCP (WCW-264): the server for AI agents is one PHP file.
+  RewriteRule ^mcp/?$ mcp.php [L]
+  # Markdown copies of the pages for AI agents (WCW-264, scripts/agent-markdown.mjs writes them to md/):
+  # /about.md -> md/about.markdown, /index.md is the home page. Every other .md stays closed.
+  RewriteCond %{DOCUMENT_ROOT}/md/$1.markdown -f
+  RewriteRule ^(.+)\.md$ md/$1.markdown [L]
+  RewriteRule \.md$ - [F,L,NC]
+  # The page's own address gives the same Markdown to whoever asks for text/markdown; browsers never do.
+  # Not when it is refused (q=0), when text/html comes first with full weight, or when text/html has
+  # full weight and text/markdown less. The four conditions twice: once for the home page, once for the rest.
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0(\.0*)?\s*(,|$) [NC]
+  RewriteCond %{HTTP:Accept} !text/html\s*(;\s*q=1[^,]*)?,.*text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0.*,\s*text/html\s*(;\s*q=1[^,]*)?(,|$) [NC]
+  RewriteCond %{DOCUMENT_ROOT}/md/index.markdown -f
+  RewriteRule ^$ md/index.markdown [L]
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0(\.0*)?\s*(,|$) [NC]
+  RewriteCond %{HTTP:Accept} !text/html\s*(;\s*q=1[^,]*)?,.*text/markdown [NC]
+  RewriteCond %{HTTP:Accept} !text/markdown\s*;\s*q=0.*,\s*text/html\s*(;\s*q=1[^,]*)?(,|$) [NC]
+  RewriteCond %{DOCUMENT_ROOT}/md/$1.markdown -f
+  RewriteRule ^(.+?)/?$ md/$1.markdown [L]
   # Clean URLs: /app/calendar -> app/calendar.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME}.html -f
@@ -24,6 +54,7 @@ DirectoryIndex index.html
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType application/javascript .js .mjs
+  AddType text/markdown .markdown
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -34,15 +65,46 @@ DirectoryIndex index.html
   Header always set Strict-Transport-Security "max-age=31536000"
   # Static export inlines its bootstrap scripts (no nonces possible), hence 'unsafe-inline'.
   # Everything else is same-origin, plus the wecanwhen Supabase project (EU) for sign-in and data. Change it if the project changes.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://edfmfuavmqmrdsjeqjsu.supabase.co; font-src 'self' data:; connect-src 'self' https://edfmfuavmqmrdsjeqjsu.supabase.co wss://edfmfuavmqmrdsjeqjsu.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  # Stripe.js and Link (WCW-130, in-page payment): the directives Stripe lists in docs.stripe.com/security/guide (Content Security Policy).
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com https://*.js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://edfmfuavmqmrdsjeqjsu.supabase.co https://*.stripe.com https://*.link.com; font-src 'self' data:; connect-src 'self' https://eu.i.posthog.com https://edfmfuavmqmrdsjeqjsu.supabase.co wss://edfmfuavmqmrdsjeqjsu.supabase.co https://api.stripe.com https://link.com https://*.link.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
-  # Service worker and HTML must revalidate so updates reach users.
+  # Service worker and HTML must revalidate so updates reach users, and so do the .txt copies of the pages
+  # that a tap on a link inside the site loads (WCW-252): they had no rule, so a cache could keep an old one.
   <FilesMatch "^sw\.js$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set Service-Worker-Allowed "/"
   </FilesMatch>
-  <FilesMatch "(\.(html|webmanifest)|^version\.json|^RELEASE\.txt)$">
+  <FilesMatch "(\.(html|txt|webmanifest)|^version\.json)$">
     Header set Cache-Control "no-cache"
+  </FilesMatch>
+
+  # Markdown for AI agents (WCW-264): the same address can answer with the page or with Markdown, so no
+  # cache may keep the Markdown (a browser could get it), and both say that the answer follows Accept.
+  <FilesMatch "\.markdown$">
+    Header set Content-Type "text/markdown; charset=utf-8"
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+  # Privacy and terms stay out of search engines until a lawyer has read them (lawyerReviewed in src/lib/legal.ts).
+  <FilesMatch "^(privacy|terms)\.markdown$">
+    Header set X-Robots-Tag "noindex, follow"
+  </FilesMatch>
+  <FilesMatch "\.(html|markdown)$">
+    Header append Vary "Accept"
+  </FilesMatch>
+  # Where an agent finds the rest: llms.txt from every page, and the home page's Markdown.
+  <FilesMatch "^index\.html$">
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
+  </FilesMatch>
+  <FilesMatch "^(?!index\.html$).+\.html$">
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+  </FilesMatch>
+
+  # MCP (WCW-264): the public facts and the server's card can be read from any site.
+  <FilesMatch "^(server-card|facts)\.json$">
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET"
+    Header set Access-Control-Allow-Headers "Content-Type"
+    Header set Cache-Control "public, max-age=3600"
   </FilesMatch>
 </IfModule>
 
@@ -56,4 +118,10 @@ DirectoryIndex index.html
 # Never serve anything that looks like source, docs or dotfiles.
 <FilesMatch "(^\.(?!htaccess$)|\.(md|map|ts|tsx|log|env|lock|yml|yaml)$)">
   Require all denied
+</FilesMatch>
+# The one exception (WCW-264): a page's Markdown copy, /about.md. Apache asks this before it rewrites the
+# address, so the name has to be let through here; the rewrite above then gives md/about.markdown or 403,
+# never a real .md file.
+<FilesMatch "^[a-z0-9-]+\.md$">
+  Require all granted
 </FilesMatch>

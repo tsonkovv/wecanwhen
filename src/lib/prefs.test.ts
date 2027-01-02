@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, hour12, localeWeekStart, parsePrefs, weekStartDay } from "./prefs";
+import { DEFAULT_PREFS, hour12, localeWeekStart, parsePrefs, settingsChanged, weekStartDay } from "./prefs";
 import { startOfWeek } from "./dates";
 
 describe("parsePrefs", () => {
@@ -22,10 +22,10 @@ describe("parsePrefs", () => {
     expect(parsePrefs(JSON.stringify({ look: "neon" })).look).toBe("paper");
   });
   it("keeps setup answers only when they are known values (WCW-061)", () => {
-    expect(parsePrefs(JSON.stringify({ work: "nights", ageRange: "35-44" }))).toMatchObject({ work: "nights", ageRange: "35-44" });
-    expect(parsePrefs(JSON.stringify({ work: "astronaut", ageRange: 41 }))).toMatchObject({ work: null, ageRange: null });
-    // "Under 18" was removed (2026-12-15): an older stored value reads as not set.
-    expect(parsePrefs(JSON.stringify({ work: "days", ageRange: "u18" }))).toMatchObject({ work: "days", ageRange: null });
+    expect(parsePrefs(JSON.stringify({ work: "nights" }))).toMatchObject({ work: "nights" });
+    expect(parsePrefs(JSON.stringify({ work: "astronaut" }))).toMatchObject({ work: null });
+    // No age is kept (WCW-D102): an older stored age range is not read back.
+    expect(parsePrefs(JSON.stringify({ work: "days", ageRange: "35-44" }))).not.toHaveProperty("ageRange");
     expect(parsePrefs(JSON.stringify({ area: "  Old   Town  " })).area).toBe("Old Town");
     expect(parsePrefs(JSON.stringify({ area: "x".repeat(200) })).area).toHaveLength(60);
     expect(parsePrefs(JSON.stringify({ area: "   " })).area).toBeNull();
@@ -62,5 +62,21 @@ describe("clock", () => {
     expect(hour12({ ...DEFAULT_PREFS, clock: "auto" })).toBeUndefined();
     expect(hour12({ ...DEFAULT_PREFS, clock: "12" })).toBe(true);
     expect(hour12({ ...DEFAULT_PREFS, clock: "24" })).toBe(false);
+  });
+});
+
+describe("settingsChanged (WCW-223)", () => {
+  it("is quiet on a new phone, and about answers and the language, which a reset keeps", () => {
+    expect(settingsChanged(DEFAULT_PREFS)).toBe(false);
+    expect(settingsChanged({ ...DEFAULT_PREFS, work: "days", area: "Letná", language: "cs" })).toBe(false);
+  });
+  it("sees a setting that differs", () => {
+    expect(settingsChanged({ ...DEFAULT_PREFS, clock: "24" })).toBe(true);
+    expect(settingsChanged({ ...DEFAULT_PREFS, logStreak: false })).toBe(true);
+  });
+  it("is quiet about the month view, which is where you left the calendar and not a setting (WCW-226)", () => {
+    expect(parsePrefs(JSON.stringify({ calendarMonth: true })).calendarMonth).toBe(true);
+    expect(parsePrefs(JSON.stringify({ calendarMonth: "yes" })).calendarMonth).toBe(false);
+    expect(settingsChanged({ ...DEFAULT_PREFS, calendarMonth: true })).toBe(false);
   });
 });
