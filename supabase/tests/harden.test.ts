@@ -1,7 +1,8 @@
 /**
  * WCW-036 hardening, the concurrent cases (harden_test.sql covers the rest):
  * two requests at once cannot both pass the seat count, and deleting an
- * account cannot remove a space that someone is joining at that moment.
+ * account cannot remove a space that someone is joining at that moment. An
+ * invite link lets one person in, however many open it at once (WCW-274).
  * Runs against a real Postgres with every migration applied
  * (scripts/pg-local.sh). Fictional users only.
  */
@@ -100,5 +101,50 @@ describe.skipIf(!DB)("hardening under concurrency (Postgres)", () => {
     await refused;
     expect((await pool.query("select count(*)::int n from public.spaces where id = $1", [space])).rows[0].n).toBe(1);
     expect((await pool.query("select user_id from public.space_members where id = $1", [dee_m])).rows[0].user_id).toBe(dee);
+  });
+
+  const claim = "select public.claim_invitation($1) as id";
+  const seatOf = async (space: string, name: string): Promise<string> =>
+    (await pool.query("select id from public.space_members where space_id = $1 and display_name = $2", [space, name])).rows[0].id;
+
+  it("lets one of two people in when both open a link at once, and that person's second phone too (WCW-274)", async () => {
+    const eva = await newUser("Eva"), finn = await newUser("Finn"), gus = await newUser("Gus");
+    const space = await createSpace(eva, "One link", ["Uncle F"]);
+    const seat = await seatOf(space, "Uncle F");
+    const tok = await invite(eva, space, seat);
+
+    const joining = await begin(finn);
+    await joining.query(claim, [tok]); // not committed yet
+    const others = Promise.all([
+      expect(as(gus, claim, [tok])).rejects.toThrow("This invite link is invalid or has expired"),
+      expect(as(finn, claim, [tok])).resolves.toEqual([{ id: space }]),
+      expect(as(eva, claim, [tok])).resolves.toEqual([{ id: space }]),
+    ]);
+    await sleep(300);
+    await joining.query("commit");
+    joining.release();
+
+    await others;
+    expect((await pool.query("select count(*)::int n from public.space_members where space_id = $1", [space])).rows[0].n).toBe(2);
+    expect((await pool.query("select user_id from public.space_members where id = $1", [seat])).rows[0].user_id).toBe(finn);
+    expect((await pool.query("select claimed_by from public.invitations where space_id = $1", [space])).rows).toEqual([{ claimed_by: finn }]);
+  });
+
+  it("leaves a second link alone when somebody comes in with another one at that moment (WCW-274)", async () => {
+    const hana = await newUser("Hana"), ivo = await newUser("Ivo");
+    const space = await createSpace(hana, "Two links", ["Ivo", "Uncle J"]);
+    const [his, uncles] = [await invite(hana, space, await seatOf(space, "Ivo")), await invite(hana, space, await seatOf(space, "Uncle J"))];
+
+    const joining = await begin(ivo);
+    await joining.query(claim, [his]); // not committed yet
+    const other = expect(as(ivo, claim, [uncles])).resolves.toEqual([{ id: space }]);
+    await sleep(300);
+    await joining.query("commit");
+    joining.release();
+
+    await other;
+    expect((await pool.query("select count(*)::int n from public.space_members where space_id = $1 and user_id = $2", [space, ivo])).rows[0].n).toBe(1);
+    const jan = await newUser("Jan"); // whom the second link is for
+    expect(await as(jan, claim, [uncles])).toEqual([{ id: space }]);
   });
 });
