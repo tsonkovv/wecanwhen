@@ -82,6 +82,8 @@ async function narrow(b, lang) {
   await card.waitFor();
   ok(await card.getByText('A Sunday minute?').isVisible(), 'offered on a Sunday, opt-in');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/sunday-offer.png` });
+  const high = await card.getByRole('button').evaluateAll((all) => all.filter((x) => /^(Yes, every Sunday|No thanks|Next)$/.test(x.textContent.trim())).map((x) => Math.round(x.getBoundingClientRect().height)));
+  ok(high.length >= 2 && high.every((h) => h === 48), `buttons whose words may wrap are as high as the others: ${high.join(', ')}`);
   await card.getByRole('button', { name: 'Yes, every Sunday' }).click();
   await card.getByText('Your Sunday minute').waitFor();
   ok(await card.getByText('Step 1 of 3').isVisible() && await card.getByText(/A quiet week|plans? kept/).isVisible(), 'guided: step 1 looks back at the week, no guilt');
