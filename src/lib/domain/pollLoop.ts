@@ -45,14 +45,3 @@ export function pollState(p: LoopPoll, memberIds: string[], today: string): Poll
 /** True when the poll needs someone to pick: closing date passed, not confirmed yet. */
 export const needsDecision = (p: LoopPoll, today: string) => !p.confirmedOptionId && !!p.deadline && p.deadline < today;
 
-/**
- * The nudge message. Names are joined naturally ("Mia, Sam and Alex"); with no
- * names it still reads well. `closes` is an already formatted day ("Thu 18
- * Dec") or undefined; `closedPast` says the date has gone by.
- */
-export function nudgeText(question: string, names: string[], closes?: string, closedPast = false): string {
-  const who = names.length === 0 ? "" : names.length === 1 ? `${names[0]}, ` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}, `;
-  const q = question.trim().replace(/\s+/g, " ");
-  const when = closes ? (closedPast ? ` Voting was meant to close ${closes}: last chance.` : ` Voting closes ${closes}.`) : "";
-  return `${who ? `${who}still` : "Still"} need your vote on “${q}”.${when} Open WeCanWhen to vote.`;
-}

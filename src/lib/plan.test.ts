@@ -1,7 +1,7 @@
 // QA-04 (WCW-007): shared windows that cross local midnight must survive Find time.
 import { afterEach, describe, expect, it } from "vitest";
 import { addDays, atLocal, intervalFrom, isoFromMs } from "./dates";
-import { weekPlan } from "./plan";
+import { taskBusy, weekPlan } from "./plan";
 import type { AvailabilityEntry, Space, State } from "./store";
 
 const H = 3_600_000;
@@ -46,8 +46,8 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     const ws = windows(s, 3);
     // Confirmed where both are free; the wider 21:00–05:00 stretch is "possible" (one side unknown).
     expect(ws.map((w) => [w.day, w.kind, isoFromMs(w.end), w.end - w.start])).toEqual([
-      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
       ["2027-05-11", "possible", "2027-05-12", 8 * H],
+      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
     ]);
   }));
 
@@ -73,6 +73,14 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     const ws = windows(s, 1, WEEK, now);
     expect(ws).toHaveLength(1);
     expect(ws[0]).toMatchObject({ day: "2027-05-12", start: now, end: atLocal("2027-05-13", "02:00") });
+  }));
+
+  it("a window under way keeps one start across renders a few minutes apart (the tick stays)", () => run(() => {
+    const s = state([["a", "2027-05-12", "07:00", "22:00"], ["b", "2027-05-12", "07:00", "22:00"]]);
+    const a = windows(s, 1, WEEK, atLocal("2027-05-12", "08:31"));
+    const b = windows(s, 1, WEEK, atLocal("2027-05-12", "08:38") + 17_000);
+    expect(a[0].start).toBe(atLocal("2027-05-12", "08:45"));
+    expect(b[0].start).toBe(a[0].start);
   }));
 
   it("same-day windows are unchanged", () => run(() => {
@@ -108,4 +116,25 @@ describe.each([
     const ws = windows(s, 1, week, now);
     expect(ws.map((w) => [w.day, (w.end - w.start) / H])).toEqual([[night, 2], [addDays(night, 1), realHours - 3]]);
   }));
+});
+
+// WCW-058: a timed to-do makes the person on it busy in Find time, without its title.
+describe("timed to-dos in Find time", () => {
+  it("blocks the assignee for its length, and nobody else", () => {
+    const s = {
+      ...state([["a", "2027-05-12", "09:00", "18:00"], ["b", "2027-05-12", "09:00", "18:00"]]),
+      tasks: [
+        { id: "t1", spaceId: space.id, title: "Vet", due: "2027-05-12", time: "12:00", mins: 90, assignee: "b", done: false, createdAt: 0 },
+        { id: "t2", spaceId: space.id, title: "No one", due: "2027-05-12", time: "10:00", done: false, createdAt: 0 },
+        { id: "t3", spaceId: space.id, title: "Done", due: "2027-05-12", time: "15:00", assignee: "a", done: true, createdAt: 0 },
+      ],
+    } as unknown as State;
+    const ws = windows(s, 1).filter((w) => w.kind === "confirmed");
+    expect(ws.map((w) => [w.start, w.end])).toEqual([
+      [atLocal("2027-05-12", "09:00"), atLocal("2027-05-12", "12:00")],
+      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
+    ]);
+    expect(taskBusy(s, space.id, "a")).toEqual([]);
+    expect(taskBusy(s, space.id, "b")[0]).not.toHaveProperty("title");
+  });
 });

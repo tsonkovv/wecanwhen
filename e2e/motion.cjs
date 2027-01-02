@@ -19,17 +19,18 @@ async function demo(p) {
   p.on('pageerror', (e) => errors.push(e.message));
 
   await p.goto(B + '/app');
-  const prog = p.getByRole('progressbar', { name: 'Setup progress' });
-  ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 50, 'onboarding progress shows step 1 of 2');
+  const steps = p.locator('ol[aria-label="Setup progress"] > li');
+  await steps.first().waitFor();
+  ok(await steps.count() === 3 && (await steps.first().getAttribute('aria-current')) === 'step', 'setup stepper shows step 1 of 3');
   await demo(p);
 
-  const pillOn = () => p.locator('.nav .tab:has(.nav-pill)').innerText();
-  ok((await pillOn()).includes('Today') && await p.locator('.nav-pill').count() === 1, 'one tab pill, on Today');
+  const pillOn = () => p.locator('.nav .tab[aria-current="page"]').innerText();
+  ok((await pillOn()).includes('Today') && await p.locator('.nav .tab[aria-current="page"]').count() === 1, 'one tab open, on Today');
 
   await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' }).click();
   await p.waitForURL(/\/app\/spaces/);
   await p.waitForTimeout(400);
-  ok((await pillOn()).includes('Spaces'), 'tab pill moved to Spaces');
+  ok((await pillOn()).includes('Spaces'), 'Spaces tab opened');
 
   // Record which elements animate while opening a space.
   await p.evaluate(() => {
@@ -42,7 +43,7 @@ async function demo(p) {
   await p.waitForTimeout(1300);
   const animated = await p.evaluate(() => [...window.__vt].join(' '));
   if (await p.evaluate(() => typeof document.startViewTransition === 'function')) {
-    ok(/view-transition-group\(page\)/.test(animated), 'page content transitions');
+    ok(/view-transition-old\(page-/.test(animated) && /view-transition-new\(page-/.test(animated), 'page content transitions');
     ok(/view-transition-group\(space-badge-/.test(animated), 'space badge travels from the list to the space page');
   }
 
@@ -56,15 +57,16 @@ async function demo(p) {
   await p.getByLabel('Question').fill('Where should we eat?');
   await p.getByLabel('Option 1').fill('Pizza');
   await p.getByLabel('Option 2').fill('Ramen');
-  await p.getByRole('button', { name: 'Create poll' }).click();
+  await p.getByRole('button', { name: /^Add poll/ }).click();
   await p.waitForURL(/\/app\/space/);
   const box = p.getByRole('tabpanel').getByRole('checkbox').first();
   await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await box.check();
-  await p.getByRole('button', { name: /^Confirm/ }).first().click();
+  await p.getByRole('button', { name: 'Close poll', exact: true }).first().click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Close poll' }).click(); // votes are missing: it asks first (WCW-248)
   await p.waitForTimeout(120);
   ok(await p.locator('.burst i').count() > 0, 'confirming a poll starts the celebration');
-  await p.waitForTimeout(1000);
+  await p.waitForTimeout(1500); // the payoff plays its full 1.2 s (WCW-072)
   ok(await p.locator('.burst').count() === 0, 'celebration removes itself');
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
 

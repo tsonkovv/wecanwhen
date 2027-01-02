@@ -16,6 +16,8 @@ export interface IcsPlan {
   end: number;
   allDay: boolean;
   note?: string;
+  /** Where (WCW-058 to-dos). */
+  location?: string;
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
@@ -89,6 +91,7 @@ export function planToIcs(plan: IcsPlan, now: number = Date.now()): string {
     ...when,
     `SUMMARY:${icsEscape(plan.title.trim() || "Plan")}`,
     ...(plan.note?.trim() ? [`DESCRIPTION:${icsEscape(plan.note.trim())}`] : []),
+    ...(plan.location?.trim() ? [`LOCATION:${icsEscape(plan.location.trim())}`] : []),
     // Free reminder baseline (WCW-047, WCW-D60): the phone's own calendar
     // reminds, so it works with no account, no server and no push permission.
     // Timed plans: 1 hour before. All-day plans: 09:00 the day before
@@ -103,6 +106,57 @@ export function planToIcs(plan: IcsPlan, now: number = Date.now()): string {
     "END:VCALENDAR",
   ];
   return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+
+export interface IcsReminder {
+  id: string;
+  title: string;
+  /** Its date, "YYYY-MM-DD". */
+  due: string;
+  /** Speaks up this many days before. */
+  days: number;
+  /** Comes round every how many months, on the same date; 0 = once (or it counts from the day it's done). */
+  months: number;
+  /** The date it counts from, when that is another one: 31 August for a 28 February. */
+  start?: string;
+}
+/**
+ * A long-term reminder (WCW-224) as an all-day entry that comes round on its own, with the
+ * phone's own reminder at 9:00 its days before. One that counts from the day it's done
+ * goes in once: only the app knows when that will be.
+ */
+export function reminderToIcs(r: IcsReminder, now: number = Date.now()): string {
+  const day = r.due.replaceAll("-", "");
+  const name = icsEscape(r.title.trim() || "Reminder");
+  // On the last day of its month because the month is shorter: it stands for the later day it counts from.
+  const from = r.start ? +r.start.slice(8) : 0, isLast = nextDate(day).endsWith("01");
+  const d = isLast ? Math.max(+day.slice(6), from) : +day.slice(6), yearly = r.months % 12 === 0;
+  // A day some of its months don't have (the 31st, 29 February): their last day instead, like the app does.
+  const last = d > 28 && (!yearly || day.slice(4, 6) === "02") ? `;BYMONTHDAY=${Array.from({ length: d - 27 }, (_, i) => 28 + i).join(",")};BYSETPOS=-1` : "";
+  const rule = r.months > 0 ? [yearly && !last ? `RRULE:FREQ=YEARLY;INTERVAL=${r.months / 12}` : `RRULE:FREQ=MONTHLY;INTERVAL=${r.months}${last}`] : [];
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//WeCanWhen//Planner//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${r.id}@wecanwhen.app`,
+    `DTSTAMP:${icsUtc(now)}`,
+    `DTSTART;VALUE=DATE:${day}`,
+    `DTEND;VALUE=DATE:${nextDate(day)}`,
+    ...rule,
+    `SUMMARY:${name}`,
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${name}`,
+    // 9:00 that many days before; on the day itself it is 9 hours after its midnight.
+    `TRIGGER:${r.days > 0 ? `-P${r.days - 1}DT15H` : "PT9H"}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].map(icsFold).join("\r\n") + "\r\n";
 }
 
 /** A safe file name from the plan title: "Dinner at Mia's" → "dinner-at-mia-s.ics". */

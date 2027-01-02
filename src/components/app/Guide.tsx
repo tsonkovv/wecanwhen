@@ -1,12 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { afterGuide, planGuide, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
+import { afterGuide, planGuide, shortTour, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
 import { loadGuideState, onGuideRequest, saveGuideState } from "@/lib/guide";
 import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
+import { INSTALL_AFTER_AHA } from "@/lib/domain/install";
 import { APP_VERSION } from "@/lib/diagnostics";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { hasSomebody } from "@/lib/domain/people";
+import { getPrefs, isOn, type Feature } from "@/lib/prefs";
 import { getState, useAppState } from "@/lib/store";
+import { firstPlanMade } from "@/lib/funnel";
+import { inSetup } from "./setupFlag";
+import { tr, trn } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
 type Run = { kind: "tour" | "whatsNew"; steps: GuideStep[]; notes: ReleaseNote[]; label: string };
@@ -17,28 +24,34 @@ let sawSetup = false;
 let autoDone = false;
 
 const tourRun = (): Run => {
-  const name = getState().profile.name || "there";
-  const steps = TOUR.map((s) => ({ ...s, title: s.title.replace("{name}", name) }));
-  // Last card: put it on the Home Screen (WCW-048), unless it's already there.
-  const all = withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() });
-  return { kind: "tour", label: "Tour of WeCanWhen", notes: RELEASE_NOTES, steps: all };
+  const name = getState().profile.name;
+  const steps = TOUR.map((s) => ({ ...s, title: s.title.includes("{name}") && !name ? tr("Welcome") : tr(s.title, { name }) }));
+  // Put it on the Home Screen (WCW-048), unless it's already there; at most 3 cards in all
+  // (funnel brief 2026-12-19), and only after a first plan, so never before any value.
+  // WCW-205 (Muse item 14): the Home Screen is offered on Today after the first overlap or kept
+  // plan instead, so the tour is about the app only. INSTALL_AFTER_AHA off restores the WCW-131 card.
+  const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
+  return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
-const newsRun = (notes: ReleaseNote[]): Run => ({
+const uses = (f: string) => (f === "company" ? hasSomebody(getState().spaces, cloudEnabled) : isOn(getPrefs(), f as Feature));
+const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses });
+// The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
+const newsRun = (notes: ReleaseNote[], steps = changes(notes), count = steps.length): Run => ({
   kind: "whatsNew",
-  label: "What’s new",
+  label: tr("What’s new"),
   notes,
   steps: [
     {
-      title: /^\d/.test(APP_VERSION) ? `What’s new in ${APP_VERSION}` : "What’s new",
-      body: `WeCanWhen just updated. Here ${notes.flatMap((n) => n.highlights).length === 1 ? "is the change" : "are the changes"} worth knowing about.`,
+      title: /^\d/.test(APP_VERSION) ? tr("What’s new in {version}", { version: APP_VERSION }) : tr("What’s new"),
+      body: trn(count, "WeCanWhen just updated. Here is the change worth knowing about.", "WeCanWhen just updated. Here are the changes worth knowing about."),
     },
-    ...whatsNewSteps(notes),
+    ...steps,
   ],
 });
 
 /**
  * Shows the first-run tour after setup and, after an update, the new release's
- * highlights once (WCW-034). Both can be replayed from You. The spotlight UI is
+ * highlights once (WCW-034). Both can be replayed from Settings. The spotlight UI is
  * loaded only when a guide actually opens, so it costs nothing on a normal start.
  */
 export function Guide() {
@@ -47,7 +60,10 @@ export function Guide() {
   const [run, setRun] = useState<Run | null>(null);
   const [Spot, setSpot] = useState<SpotlightType | null>(null);
   const live = useRef(true);
-  const onboarded = !!s?.profile.onboarded;
+  // Not while setup is on screen (it showed over the space step after sign-up), and a new
+  // person's tour waits for their first plan: value first, then where things live.
+  const onboarded = !!s && !inSetup(s);
+  const acted = !!s && (s.events.length > 0 || firstPlanMade());
 
   useEffect(() => () => { live.current = false; }, []);
 
@@ -60,7 +76,7 @@ export function Guide() {
   }, []);
 
   useEffect(() => {
-    if (s && !onboarded) sawSetup = true;
+    if (s && inSetup(s)) sawSetup = true;
   }, [s, onboarded]);
 
   // Automatic: once the planner is on screen, after setup or an update.
@@ -68,20 +84,25 @@ export function Guide() {
     if (!onboarded || run || autoDone || path?.startsWith("/app/join")) return;
     const t = setTimeout(() => {
       autoDone = true;
-      const plan = planGuide({ state: loadGuideState(), freshUser: sawSetup, notes: RELEASE_NOTES });
-      if (plan?.kind === "tour") open(tourRun());
+      const state = loadGuideState();
+      const plan = planGuide({ state, freshUser: sawSetup, notes: RELEASE_NOTES, uses });
+      if (plan?.kind === "tour" && !acted) { autoDone = false; return; }
+      if (plan?.kind === "tour") {
+        if (!state || !state.tourDone) saveGuideState(tourStarted(state, RELEASE_NOTES));
+        open(tourRun());
+      }
       else if (plan) open(newsRun(plan.notes));
     }, sawSetup ? 700 : 1200);
     return () => clearTimeout(t);
-  }, [onboarded, run, path, open]);
+  }, [onboarded, acted, run, path, open]);
 
-  // Replay from You.
+  // Replay from Settings.
   useEffect(
     () => onGuideRequest((kind) => {
       autoDone = true;
       if (kind === "tour") open(tourRun());
       else {
-        const newest = unseenNotes(RELEASE_NOTES, null)[0];
+        const newest = unseenNotes(RELEASE_NOTES, null, uses)[0];
         if (newest) open(newsRun([newest]));
       }
     }),

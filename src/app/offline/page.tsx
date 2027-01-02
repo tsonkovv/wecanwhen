@@ -1,14 +1,14 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import { OfflineText } from "@/components/OfflineText";
+import { offlineWords } from "@/components/rootWords";
+import "../site.css";
 export const metadata: Metadata = { title: "Offline" };
 export default function Offline() {
   return (
-    <main className="main">
-      <div className="card stack">
-        <h1>You’re offline</h1>
-        <p>This page isn’t available offline. Your planner is: everything you’ve added is saved on this device.</p>
-        <Link href="/app" className="btn">Open my planner</Link>
-      </div>
-    </main>
+    <div className="site">
+      <main className="main">
+        <OfflineText words={offlineWords} />
+      </main>
+    </div>
   );
 }

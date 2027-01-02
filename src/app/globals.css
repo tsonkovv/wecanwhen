@@ -134,7 +134,7 @@ p { margin: 0; }
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 240px 1fr; }
   .nav {
-    position: sticky; top: 0; height: 100dvh; inset: auto; border-top: 0; border-right: 1px solid var(--border);
+    position: sticky; inset: 0 auto auto; height: 100dvh; border-top: 0; border-right: 1px solid var(--border);
     padding: 24px 16px; background: var(--surface); backdrop-filter: none;
   }
   .nav .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 24px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--ink); letter-spacing: -0.03em; }
@@ -239,6 +239,7 @@ a.card { text-decoration: none; color: inherit; }
 .empty a { color: var(--ink); font-weight: 700; }
 .error { color: #b3261e; font-weight: 600; font-size: 14px; }
 :root[data-theme="dark"] .error { color: #ffb4ab; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .error { color: #ffb4ab; } }
 .pos { color: #3f7a00; } .neg { color: #b3401e; }
 :root[data-theme="dark"] .pos { color: var(--shared); } :root[data-theme="dark"] .neg { color: var(--social); }
 .back { font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: none; }
@@ -350,6 +351,11 @@ button.chip { cursor: pointer; font-family: inherit; }
 .kind-card { border: 2px solid var(--border); background: var(--surface); border-radius: 18px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; color: var(--text); min-height: 110px; }
 .kind-card[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--periwinkle) 30%, var(--surface)); }
 .kind-emoji { font-size: 26px; margin-bottom: 4px; }
+.skeleton-screen { display: grid; gap: 0.75rem; }
+.skeleton-screen .skeleton { display: block; }
+.skeleton-screen .skeleton-title { height: 2rem; width: 55%; }
+.skeleton-screen .skeleton-line { height: 0.875rem; width: 80%; }
+.skeleton-screen .skeleton-card { height: 7.5rem; }
 .skeleton { height: 60vh; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface), var(--unknown), var(--surface)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
@@ -381,17 +387,27 @@ h1 { letter-spacing: -0.03em; }
 .icon-btn svg { display: block; }
 .check svg { display: block; }
 
-/* ---------- motion & UX system (WCW-025) ----------
-   Timing: everything a tap causes answers within 100-320 ms (Doherty threshold).
-   Easing: ease-out for arrivals (slow out), spring for things that settle (follow-through).
-   State changes use transitions, not keyframes, so a second tap can interrupt them. */
+/* ---------- motion & UX system (WCW-025, retuned WCW-072) ----------
+   Cut where it helps, not everywhere (founder 2026-12-15): a press answers at once
+   (--dur-tap), things that arrive or move take their full time on the theme's
+   tokens, and only a payoff (a plan confirmed, a poll won, a tick) overshoots.
+   Everyday motion decelerates without bounce, like iOS (critically damped).
+   State changes use transitions, not keyframes, so a second tap can interrupt them.
+
+   Who moves what (WCW-219): every press is press.ts and press.css (spread `pressable` on a new
+   control). Screens: PageTransition. In components/ui: Sheet (keeps its content until it has
+   left), Glide (lists and folds close the gap), Fold (a card that comes and goes), Reflow (rows
+   in a form), MakeRoom (a row of buttons), Swap (one thing for another on the same spot), Pager
+   (weeks). A row you tick waits a beat in lib/ticking.ts. */
 :root {
   --dur-tap: 110ms;
-  --dur-quick: 180ms;
-  --dur-move: 280ms;
-  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-leave: 80ms; /* the screen you leave: gone before the next one is there to read */
+  --dur-screen: var(--duration-medium-min, 310ms); /* a screen, a week, a badge moving into place */
+  --dur-quick: var(--duration-fast-max, 200ms);
+  --dur-move: var(--duration-medium, 410ms);
+  --ease-out: var(--ease-standard, cubic-bezier(.24, 1, .4, 1));
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
-  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* small overshoot, then settles */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* payoff only: small overshoot, then settles */
 }
 
 /* Typography: numbers line up, headings don't leave widows, prose keeps a readable measure. */
@@ -426,27 +442,26 @@ p, .caption, .lead { text-wrap: pretty; }
 /* Page wrapper used for transitions keeps the same vertical rhythm as .main. */
 .page-flow { display: flex; flex-direction: column; gap: 20px; }
 
-/* Active tab highlight is its own element so it can travel between tabs (shared element). */
+/* Active tab highlight: every tab has one, shown on the tab you are on (shell.css, WCW-104). */
 .nav a { position: relative; isolation: isolate; }
 .nav a[aria-current="page"]:not(.add) { background: transparent; }
-.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); view-transition-name: nav-pill; }
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Press feedback: squash on press, spring back on release (exaggerated, interruptible). */
+  /* Press feedback: dips at once on press, eases back on release without a bounce (interruptible). */
   .btn, .chip, .card, .check, .icon-btn, .day, .preset, .kind-card, .add-tab, .poll-vote, .nav a, .week button.cell, .hero-link {
-    transition: transform var(--dur-quick) var(--ease-spring), background-color var(--dur-quick) var(--ease-out),
+    transition: transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out),
       border-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
   }
   .btn:active, .chip:active, .add-tab:active, .preset:active, .kind-card:active, .poll-vote:active:not(:disabled) { transform: scale(.96); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
   a.card:active, .hero-link:active, .day:active { transform: scale(.98); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
   .check:active, .icon-btn:active, .week button.cell:active { transform: scale(.88); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
-  /* Anticipation: the Add button winds up (dips) before it springs. */
-  .nav a.add:active { transform: scale(.86) rotate(-8deg); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
-  .nav a.add svg { transition: transform var(--dur-move) var(--ease-spring); }
+  .nav a.add:active { transform: scale(.9); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  .nav a.add svg { transition: transform var(--dur-move) var(--ease-out); }
   .nav a.add:hover svg, .nav a.add[aria-current="page"] svg { transform: rotate(90deg); }
 
   /* Secondary action: the arrow nudges toward where you're going. */
-  .trail svg, .cta svg { transition: transform var(--dur-quick) var(--ease-spring); }
+  .trail svg, .cta svg { transition: transform var(--dur-quick) var(--ease-out); }
   a.card:hover .trail svg, a.card:active .trail svg, .hero-link:hover .cta svg { transform: translateX(3px); }
 
   /* Depth on pointer devices: cards lift toward you (solid drawing). */
@@ -460,46 +475,70 @@ p, .caption, .lead { text-wrap: pretty; }
   /* Each onboarding step arrives from below, like the next card in a deck. */
   .onboard > .stack { animation: rise var(--dur-move) var(--ease-out) both; }
 
-  /* Stagger: list items arrive one after another, never more than ~240 ms in total. */
-  .list > li, .stack > .card, .section > .card { animation: rise var(--dur-move) var(--ease-out) both; }
-  .list > li:nth-child(2), .stack > .card:nth-child(2), .section > .card:nth-child(2) { animation-delay: 30ms; }
-  .list > li:nth-child(3), .stack > .card:nth-child(3), .section > .card:nth-child(3) { animation-delay: 60ms; }
-  .list > li:nth-child(4), .stack > .card:nth-child(4), .section > .card:nth-child(4) { animation-delay: 90ms; }
-  .list > li:nth-child(5), .stack > .card:nth-child(5), .section > .card:nth-child(5) { animation-delay: 120ms; }
-  .list > li:nth-child(6), .stack > .card:nth-child(6), .section > .card:nth-child(6) { animation-delay: 150ms; }
-  .list > li:nth-child(n+7), .stack > .card:nth-child(n+7), .section > .card:nth-child(n+7) { animation-delay: 180ms; }
+  /* No cascade of cards on every visit: content you return to is already there (WCW-072). */
 
   /* Origin-aware sheets: on phones they rise from the bottom edge (where the thumb is);
      centred dialogs on wider screens grow from their centre. The backdrop dims to stage the focus. */
   .sheet[open] .sheet-inner { animation: sheet-up var(--dur-move) var(--ease-out); transform-origin: 50% 100%; }
   .sheet[open]::backdrop { animation: fade-in var(--dur-quick) var(--ease-out); }
-  @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-spring); transform-origin: 50% 50%; } }
+  @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-out); transform-origin: 50% 50%; } }
 
-  /* Page changes: content crossfades and rises slightly; the tab pill and shared items morph. */
-  ::view-transition-old(.page) { animation: var(--dur-quick) var(--ease-out) both fade-out; }
-  ::view-transition-new(.page) { animation: var(--dur-move) var(--ease-out) var(--dur-tap) both rise; }
-  ::view-transition-group(nav-pill) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-spring); }
-  ::view-transition-group(.morph) { animation-duration: 360ms; animation-timing-function: var(--ease-in-out); }
-  ::view-transition-image-pair(.morph) { animation-name: via-blur; }
+  /* Page changes (PageTransition). The screen you leave goes at once, standing still wherever
+     it was scrolled to; the next one is already coming in over it (no wait). A tab changes in
+     place, like iOS; something you open comes in from the side; going back up returns it.
+
+     Two classes, not one, for Safari. It also makes the animations of the side that isn't there
+     (the "old" picture of a screen just opened), and never starts one of the same name again on
+     that side: with one class, a screen you came to earlier stayed solid under the next one. */
+  ::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both; }
+  ::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both; }
+  html[data-move="push"]::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both, page-to-left var(--dur-leave) linear both; }
+  html[data-move="push"]::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both, page-from-right var(--dur-screen) var(--ease-out) both; }
+  html[data-move="pop"]::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both, page-to-right var(--dur-leave) linear both; }
+  html[data-move="pop"]::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both, page-from-left var(--dur-screen) var(--ease-out) both; }
+  /* A space's badge travels with the screen it belongs to: same length, same curve. */
+  ::view-transition-group(.morph) { animation-duration: var(--dur-screen); animation-timing-function: var(--ease-out); }
+  ::view-transition-old(.morph), ::view-transition-new(.morph) { animation-duration: var(--dur-quick); }
 }
+/* A page change draws the screens above everything that has no layer of its own there. What
+   floats over them keeps its place: the badge, then the bar (shell.css), then messages. */
+::view-transition-group(.morph) { z-index: 1; }
+[popover="manual"]:has(.astryx-toast) { view-transition-name: toasts; }
+::view-transition-group(toasts) { z-index: 3; animation: none; }
+::view-transition-old(toasts):not(:only-child) { display: none; }
+::view-transition-new(toasts) { animation: none; }
+/* A sheet or dialog still on its way out is the thing that moves: the screen behind it just
+   changes, with nothing drawn over the sheet. By class, not by "anything with a name": the
+   browser looks at these again every time a sheet comes or goes, so they have to be few. */
+html:has(dialog[open]) .page-flow, html:has(dialog[open]) .nav, html:has(dialog[open]) .space-badge { view-transition-name: none !important; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes pop-in { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes via-blur { 30% { filter: blur(2px); } }
+@keyframes page-from-right { from { transform: translateX(28px); } }
+@keyframes page-from-left { from { transform: translateX(-28px); } }
+@keyframes page-to-left { to { transform: translateX(-10px); } }
+@keyframes page-to-right { to { transform: translateX(10px); } }
+
+/* A new theme, accent or style: the whole screen, bar and messages included, fades over as one
+   picture (easeColours in lib/prefs.ts). Opacity only, so reduced motion keeps it. */
+html[data-recolour] .nav, html[data-recolour] [popover] { view-transition-name: none !important; }
+html[data-recolour]::view-transition-old(root) { animation: fade-out 260ms ease both !important; }
+html[data-recolour]::view-transition-new(root) { animation: fade-in 260ms ease both !important; }
 
 /* Peak-end: a short celebration when a plan is confirmed. Pieces fly out from the
    button that was tapped (origin-aware) along arcs: x eases out, y eases in (gravity). */
 /* Taps during a page transition reach the live page instead of being swallowed. */
 ::view-transition { pointer-events: none; }
 
-.burst { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
-.burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burst-x 700ms var(--ease-out) forwards; }
-.burst i b { display: block; width: 100%; height: 100%; border-radius: inherit; background: inherit; animation: burst-y 700ms cubic-bezier(.5, 0, .9, .5) forwards; }
-@keyframes burst-x { to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
-@keyframes burst-y { 0% { transform: translateY(0); } 35% { transform: translateY(var(--up)); } 100% { transform: translateY(calc(var(--up) * -1.2)); } }
+/* In the top layer (celebrate.ts), so it plays over a sheet, a toast or a dialog; the resets undo a popover's own box. */
+.burst { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; z-index: 100; }
+.burst i { position: absolute; width: 8px; height: 8px; animation: burst-x 1200ms cubic-bezier(.2, .8, .2, 1) forwards; }
+.burst i b { display: block; width: 100%; height: 100%; border-radius: 2px; animation: burst-y 1200ms cubic-bezier(.33, 0, .67, 1) forwards; }
+@keyframes burst-x { 70% { opacity: 1; } to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
+@keyframes burst-y { 0% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 30% { transform: translateY(var(--up)); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 100% { transform: translateY(calc(var(--up) * -2)); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
@@ -507,6 +546,230 @@ p, .caption, .lead { text-wrap: pretty; }
   .burst { display: none; }
 }
 } /* @layer app */
+
+/* Styles (WCW-086, redrawn in WCW-152; src/lib/prefs.ts LOOKS): each is a whole palette,
+   the page, cards, sheets, glass, lines, text and accent, plus a quiet pattern behind the
+   page, in light and dark. Each style pairs two colours that belong together rather than
+   one hue in lighter and darker shades: the accent (buttons, selected) and the "free
+   time" tint on Today sit on opposite sides of the wheel. Every text pair keeps 4.5:1
+   (e2e/contrast.cjs checks each style). These come before the accent rules below on
+   purpose: an accent picked in Settings wins over the style's own; the first swatch
+   ("plum") follows the style. The pattern is a fixed layer under the app
+   (.shell::before), never a background-image on a text container. */
+html[data-look="dusk"] body:has(.shell) { background: light-dark(#F2F0F9, #121428); }
+html[data-look="meadow"] body:has(.shell) { background: light-dark(#EFF2E9, #101712); }
+html[data-look="sky"] body:has(.shell) { background: light-dark(#EBF2F9, #0D1520); }
+html[data-look="sand"] body:has(.shell) { background: light-dark(#F6F0E6, #1B1712); }
+/* Free time on Today: the hero "Next shared time" card, the week strip and the hours
+   strip take each style's own "free" tint. Paper keeps the brand lime. At night a yellow
+   or orange fill turns olive or brown, so dark mode sets the free colour's text and
+   edge on a deep jewel tone (Paper: lime on pine) instead. Space colour dots don't change. */
+html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
+  --color-background-green: light-dark(#F2F8C9, #12372A); --color-border-green: light-dark(#C9D86A, #6D853F);
+  --color-text-green: light-dark(#3B5000, #EEF6B8); --color-icon-green: light-dark(#4A6400, #DDEB8A);
+}
+/* Dusk: indigo ink with an apricot free-time glow (a sunset). */
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(#FFE6D2, #4E211A); --color-border-green: light-dark(#F5B98C, #A7693C);
+  --color-text-green: light-dark(#5C2C0C, #FFE2CC); --color-icon-green: light-dark(#8A4515, #F7BC8E);
+}
+/* Meadow: deep forest green with blossom-pink free time. */
+html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
+  --color-background-green: light-dark(#FCE3EA, #481A37); --color-border-green: light-dark(#EFAFC2, #A8607D);
+  --color-text-green: light-dark(#6B1D3B, #FCDCE7); --color-icon-green: light-dark(#962B55, #F4B2C9);
+}
+/* Sky: cobalt blue with lemon free time (a clear morning). */
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(#FFF3BF, #0E334F); --color-border-green: light-dark(#E8CF62, #8D792A);
+  --color-text-green: light-dark(#4F3F00, #FFF0B0); --color-icon-green: light-dark(#6E5800, #F0D768);
+}
+/* Sand: sea teal on sand with lilac free time. */
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(#EEE5FB, #372552); --color-border-green: light-dark(#C9B3EE, #846CAD);
+  --color-text-green: light-dark(#3B2160, #EDE3FC); --color-icon-green: light-dark(#5B3A92, #CDB5F3);
+}
+html[data-look] .shell .today-widget .swatch-dot.hue-green { background: light-dark(#C9D86A, #6B7A2E); }
+/* The brand-purple icon tiles (bell, preview date, Pro star) follow the style's accent. */
+html[data-look] .shell .tile.hue-purple { background: color-mix(in oklch, var(--color-accent) 14%, var(--color-background-surface)); color: var(--color-text-accent); }
+/* The page edge, safe areas and overscroll take the style's page colour too. */
+html[data-look="dusk"]:has(.shell) { background: light-dark(#F2F0F9, #121428); }
+html[data-look="meadow"]:has(.shell) { background: light-dark(#EFF2E9, #101712); }
+html[data-look="sky"]:has(.shell) { background: light-dark(#EBF2F9, #0D1520); }
+html[data-look="sand"]:has(.shell) { background: light-dark(#F6F0E6, #1B1712); }
+
+[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-accent: light-dark(#3F2766, #C9A7F2); --look-free: light-dark(#E6F29A, #C9D86A); }
+
+html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
+  --color-background-body: light-dark(#F2F0F9, #121428);
+  --color-background-surface: light-dark(#FCFBFF, #1C1F3B); --color-background-card: light-dark(#FCFBFF, #1C1F3B); --color-background-popover: light-dark(#FFFFFF, #23274A);
+  --color-background-muted: light-dark(#E9E6F5, #262A4C); --color-skeleton: light-dark(#E9E6F5, #262A4C); --color-track: light-dark(#E1DDF0, #31365C);
+  --color-border: light-dark(#E1DDF0, #31365C); --color-border-emphasized: light-dark(#CCC6E6, #434A78); --color-border-control: light-dark(#9E98C2, #6A70A0);
+  --color-text-primary: light-dark(#1B1D45, #F3F3FF); --color-icon-primary: light-dark(#1B1D45, #F3F3FF);
+  --color-text-secondary: light-dark(#555879, #B9BCDB); --color-icon-secondary: light-dark(#555879, #B9BCDB); --color-text-disabled: light-dark(#A9A9C6, #63668E);
+  --look-accent: light-dark(#2F3A8F, #AEBBFF); --look-free: light-dark(#F5B98C, #F7BC8E);
+  --color-accent: light-dark(#2F3A8F, #AEBBFF); --color-on-accent: light-dark(#FFFFFF, #161B47);
+  --color-text-accent: light-dark(#313C96, #C0CAFF); --color-icon-accent: light-dark(#313C96, #C0CAFF);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+}
+
+html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
+  --color-background-body: light-dark(#EFF2E9, #101712);
+  --color-background-surface: light-dark(#FBFDF8, #18221B); --color-background-card: light-dark(#FBFDF8, #18221B); --color-background-popover: light-dark(#FFFFFF, #1F2B22);
+  --color-background-muted: light-dark(#E5EBDC, #222E25); --color-skeleton: light-dark(#E5EBDC, #222E25); --color-track: light-dark(#DCE3D2, #2C3A2F);
+  --color-border: light-dark(#DCE3D2, #2C3A2F); --color-border-emphasized: light-dark(#C6D2B8, #3B4E3F); --color-border-control: light-dark(#9FAE91, #5B735F);
+  --color-text-primary: light-dark(#1A2A1E, #EDF5EE); --color-icon-primary: light-dark(#1A2A1E, #EDF5EE);
+  --color-text-secondary: light-dark(#4F5F51, #B1C3B3); --color-icon-secondary: light-dark(#4F5F51, #B1C3B3); --color-text-disabled: light-dark(#A5B1A2, #5D6C5F);
+  --look-accent: light-dark(#24513A, #9ED6B0); --look-free: light-dark(#EFAFC2, #F4B2C9);
+  --color-accent: light-dark(#24513A, #9ED6B0); --color-on-accent: light-dark(#FFFFFF, #0C2416);
+  --color-text-accent: light-dark(#255B40, #AEE0BE); --color-icon-accent: light-dark(#255B40, #AEE0BE);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+}
+
+html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
+  --color-background-body: light-dark(#EBF2F9, #0D1520);
+  --color-background-surface: light-dark(#FAFCFF, #15202E); --color-background-card: light-dark(#FAFCFF, #15202E); --color-background-popover: light-dark(#FFFFFF, #1B2838);
+  --color-background-muted: light-dark(#DFE9F4, #1E2B3B); --color-skeleton: light-dark(#DFE9F4, #1E2B3B); --color-track: light-dark(#D5E2EF, #273748);
+  --color-border: light-dark(#D5E2EF, #273748); --color-border-emphasized: light-dark(#BED1E5, #34475C); --color-border-control: light-dark(#97AEC6, #556A83);
+  --color-text-primary: light-dark(#13263C, #EDF3FA); --color-icon-primary: light-dark(#13263C, #EDF3FA);
+  --color-text-secondary: light-dark(#4D5E75, #AEBED0); --color-icon-secondary: light-dark(#4D5E75, #AEBED0); --color-text-disabled: light-dark(#A2B1C3, #5D6C7F);
+  --look-accent: light-dark(#1D4F86, #93C3F5); --look-free: light-dark(#E8CF62, #F0D768);
+  --color-accent: light-dark(#1D4F86, #93C3F5); --color-on-accent: light-dark(#FFFFFF, #0A1F38);
+  --color-text-accent: light-dark(#1D5592, #A8CFF7); --color-icon-accent: light-dark(#1D5592, #A8CFF7);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+}
+
+html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
+  --color-background-body: light-dark(#F6F0E6, #1B1712);
+  --color-background-surface: light-dark(#FFFCF7, #26211B); --color-background-card: light-dark(#FFFCF7, #26211B); --color-background-popover: light-dark(#FFFFFF, #2D2720);
+  --color-background-muted: light-dark(#EFE6D6, #312A22); --color-skeleton: light-dark(#EFE6D6, #312A22); --color-track: light-dark(#E8DECB, #3D352B);
+  --color-border: light-dark(#E8DECB, #3D352B); --color-border-emphasized: light-dark(#DACBB0, #51473A); --color-border-control: light-dark(#BAA98D, #796A57);
+  --color-text-primary: light-dark(#2C2218, #F7F1E8); --color-icon-primary: light-dark(#2C2218, #F7F1E8);
+  --color-text-secondary: light-dark(#66584A, #C6B8A7); --color-icon-secondary: light-dark(#66584A, #C6B8A7); --color-text-disabled: light-dark(#B8AC9D, #72675B);
+  --look-accent: light-dark(#17595A, #8ED3CC); --look-free: light-dark(#C9B3EE, #CDB5F3);
+  --color-accent: light-dark(#17595A, #8ED3CC); --color-on-accent: light-dark(#FFFFFF, #0B2A29);
+  --color-text-accent: light-dark(#176263, #A0DCD6); --color-icon-accent: light-dark(#176263, #A0DCD6);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+}
+
+
+
+
+
+/* Liquid Glass (WCW-152, Plamen 2026-12-18: "come close to Apple Liquid Glass with
+   different tones", then "do it better"). Every style, Paper included, is a wallpaper
+   of four colour glows on a fixed layer under the app (.shell::before, never an image
+   behind text) and the app's surfaces are glass over it:
+   - cards: a see-through fill, the backdrop saturated so the glow's colour comes through
+     (vibrancy), a light-catching edge (bright top-left, soft bottom-right) and a lift;
+   - chips and fields: thinner glass (the surface token);
+   - secondary buttons: clear glass with an edge all round (--button-glass, WCW-220);
+   - menus: nearly solid (--glass-fill-menu): words over words don't read;
+   - tab bar, sheets, popovers: their own blurred glass, a little thicker;
+   - accent buttons: tinted glass with a gloss line and an inner shade.
+   Grey and accent text are a step stronger per style so 4.5:1 holds on the brightest
+   spot where two glows overlap, under a card or straight on the page. contrast.cjs
+   measures against the base colour, so the glows were checked by hand (WCW-152 PR).
+   Under prefers-reduced-transparency everything goes solid again (below). */
+html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell), body:has(.site), html:has(.site) { background: light-dark(#F8F3F8, #140E1D); }
+html:not([data-look]) .shell, [data-look-swatch="paper"], .site {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#B99BFFCC, #6A35C09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FFA987CC, #A0405F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#FF9ED8CC, #3B3FA89E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#A9C8FFCC, #8A35909E), transparent 70%);
+  --look-size: auto;
+}
+html:not([data-look]) .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #261B36 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #261B36 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #261B36 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #261B36 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #261B36 84%, transparent));
+  --color-text-secondary: light-dark(#433A57, #D6CCE6); --color-icon-secondary: light-dark(#433A57, #D6CCE6);
+  --color-text-accent: light-dark(#3A2270, #E2D0FA); --color-icon-accent: light-dark(#3A2270, #E2D0FA);
+}
+html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #F2F8C9 70%, transparent), color-mix(in oklch, #12372A 76%, transparent));
+}
+html[data-look="dusk"] .shell, [data-look-swatch="dusk"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8C9BFFCC, #3D4CD09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9C86CC, #A3404F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#C59BFFCC, #6A3ACB9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFC37ACC, #8A53209E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="dusk"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #1C1F3B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #1C1F3B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #1C1F3B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #1C1F3B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #1C1F3B 84%, transparent));
+  --color-text-secondary: light-dark(#353858, #CDD0EA); --color-icon-secondary: light-dark(#353858, #CDD0EA);
+  --color-text-accent: light-dark(#212970, #CDD5FF); --color-icon-accent: light-dark(#212970, #CDD5FF);
+}
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFE6D2 70%, transparent), color-mix(in oklch, #4E211A 76%, transparent));
+}
+html[data-look="meadow"] .shell, [data-look-swatch="meadow"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8EE0A8CC, #1B6B449E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#D4F06ACC, #4A6A169E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#7FD9D0CC, #10685F9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#BFE8FFCC, #20507F9E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="meadow"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #18221B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #18221B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #18221B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #18221B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #18221B 84%, transparent));
+  --color-text-secondary: light-dark(#3B4A40, #D2E0D3); --color-icon-secondary: light-dark(#3B4A40, #D2E0D3);
+  --color-text-accent: light-dark(#1A4730, #C6EED3); --color-icon-accent: light-dark(#1A4730, #C6EED3);
+}
+html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FCE3EA 70%, transparent), color-mix(in oklch, #481A37 76%, transparent));
+}
+html[data-look="sky"] .shell, [data-look-swatch="sky"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#7CC2FFCC, #2458B09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#84E6D8CC, #0E6A6A9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#AFA6FFCC, #4C3FC09E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFD7A8CC, #7A4F809E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="sky"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #15202E 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #15202E 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #15202E 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #15202E 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #15202E 84%, transparent));
+  --color-text-secondary: light-dark(#36465C, #D3DEEA); --color-icon-secondary: light-dark(#36465C, #D3DEEA);
+  --color-text-accent: light-dark(#143F70, #CCE4FB); --color-icon-accent: light-dark(#143F70, #CCE4FB);
+}
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFF3BF 70%, transparent), color-mix(in oklch, #0E334F 76%, transparent));
+}
+html[data-look="sand"] .shell, [data-look-swatch="sand"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#FFC36BCC, #84501A9E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9F8ECC, #8A34309E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#F7D27FCC, #7A5A189E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#E7B6FFCC, #6A3A8A9E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="sand"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #26211B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #26211B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #26211B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #26211B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #26211B 84%, transparent));
+  --color-text-secondary: light-dark(#4C4036, #E2D7CA); --color-icon-secondary: light-dark(#4C4036, #E2D7CA);
+  --color-text-accent: light-dark(#104849, #BEEAE5); --color-icon-accent: light-dark(#104849, #BEEAE5);
+}
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 70%, transparent), color-mix(in oklch, #372552 76%, transparent));
+}
+/* The glass itself. Four layers each, like the theme's depth tokens, so presses still
+   interpolate: contact, lift, light-catching top-left edge, soft bottom-right edge.
+   The website (.site, site.css) is made of the same sky and the same glass (WCW-D135). */
+.shell, .site {
+  --shadow-low: 0 1px 2px light-dark(rgba(46, 22, 73, .06), rgba(8, 4, 14, .45)),
+    0 12px 30px -12px light-dark(rgba(46, 22, 73, .26), rgba(8, 4, 14, .75)),
+    inset 1.5px 1.5px 0 -.5px light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .26)),
+    inset -1px -1px 0 light-dark(rgba(255, 255, 255, .45), rgba(255, 255, 255, .07));
+  --shadow-accent: 0 1px 1px light-dark(rgba(46, 22, 73, .18), rgba(8, 4, 14, .5)),
+    0 8px 20px -8px color-mix(in oklch, var(--color-accent) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 0 -3px 6px -2px light-dark(rgba(8, 4, 14, .22), rgba(46, 22, 73, .22));
+}
+.shell .astryx-card { -webkit-backdrop-filter: blur(14px) saturate(1.7); backdrop-filter: blur(14px) saturate(1.7); }
+@media (prefers-reduced-transparency: reduce) {
+  .shell { --color-background-card: light-dark(#FFFFFF, #261B36); --color-background-surface: light-dark(#FFFFFF, #261B36); --color-background-muted: light-dark(#F1ECF6, #2E2442); --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); }
+  .shell .astryx-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .shell .today-widget, .shell .week-strip { --color-background-green: light-dark(#F2F8C9, #12372A); }
+}
 
 /* ---------- Personalisation (WCW-035, src/lib/prefs.ts) ----------
    Unlayered on purpose: beats the theme's layered tokens. Attributes are set on
@@ -536,6 +799,15 @@ html[data-accent="graphite"] [data-astryx-theme] {
   --color-text-accent: light-dark(#3F3F46, #E4E4E7); --color-icon-accent: light-dark(#3F3F46, #E4E4E7);
 }
 
+/* Liquid glass fallbacks (WCW-076): solid surfaces when the phone asks for less
+   transparency, or where backdrop-filter isn't supported. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-fill-menu: var(--color-background-popover); --button-glass: var(--color-background-popover); --glass-filter: none; --glass-sheen: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-fill-menu: var(--color-background-popover); --glass-filter: none; }
+}
+
 /* Text size: the theme's type scale is in rem, so the root size scales every screen. */
 html[data-text="s"] { font-size: 93.75%; }
 html[data-text="l"] { font-size: 112.5%; }
@@ -549,3 +821,31 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 html[data-motion="reduced"]::view-transition-group(*),
 html[data-motion="reduced"]::view-transition-old(*),
 html[data-motion="reduced"]::view-transition-new(*) { animation: none !important; }
+
+/* Ukrainian and Bulgarian (WCW-099): headings in Inter too, because Figtree has no Cyrillic. */
+:root:lang(uk), :root:lang(bg) { --font-display-face: var(--font-inter); }
+
+/* Analytics consent card (WCW-193): a quiet card above the tab bar, equal Yes/No, never blocks the page. */
+.consent-card {
+  position: fixed; z-index: 60; left: 12px; right: 12px; margin: 0 auto; max-width: 420px;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-low), 0 12px 32px -12px rgba(46, 22, 73, .35);
+  padding: 14px 16px 12px;
+}
+body:has(.shell) .consent-card { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); }
+.consent-card h2 { font: 700 15px/1.3 var(--font-display-face, inherit); margin: 0 0 4px; }
+.consent-card p { font-size: 13px; line-height: 1.45; margin: 0; opacity: .85; }
+.consent-card a { color: inherit; text-decoration: underline; }
+.consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.consent-actions .btn { width: 100%; white-space: nowrap; }
+/* Small phones: "Yes, that’s fine" / "Не, благодаря" don’t fit side by side at 320 px; stack them, same size. */
+@media (max-width: 374px) { .consent-actions { grid-template-columns: 1fr; } }
+/* While the question waits, the page scrolls far enough to bring its last buttons clear of the card
+   ("Keep it" on /t was covered at 1280 x 900 with no way to scroll past it). */
+body:has(.consent-card) { padding-bottom: calc(env(safe-area-inset-bottom) + 224px); }
+@media (max-width: 374px) { body:has(.consent-card) { padding-bottom: calc(env(safe-area-inset-bottom) + 304px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .consent-card { animation: consent-in 240ms var(--ease-out, ease-out) both; }
+}
+@keyframes consent-in { from { opacity: 0; transform: translateY(12px); } }

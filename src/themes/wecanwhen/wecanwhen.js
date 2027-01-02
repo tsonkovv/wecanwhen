@@ -33,10 +33,10 @@ export const wecanwhenTheme = {
     "--font-size-5xl": "2.625rem",
     "--text-heading-1-size": "var(--font-size-2xl)",
     "--text-heading-1-weight": "var(--font-weight-semibold)",
-    "--text-heading-1-leading": "1.3333",
+    "--text-heading-1-leading": "1.2",
     "--text-heading-2-size": "var(--font-size-xl)",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
-    "--text-heading-2-leading": "1.4",
+    "--text-heading-2-leading": "1.28",
     "--text-heading-3-size": "var(--font-size-lg)",
     "--text-heading-3-weight": "var(--font-weight-bold)",
     "--text-heading-3-leading": "1.4118",
@@ -66,32 +66,32 @@ export const wecanwhenTheme = {
     "--text-supporting-leading": "1.6667",
     "--text-display-1-size": "var(--font-size-5xl)",
     "--text-display-1-weight": "var(--font-weight-normal)",
-    "--text-display-1-leading": "1.2381",
+    "--text-display-1-leading": "1.12",
     "--text-display-2-size": "var(--font-size-4xl)",
     "--text-display-2-weight": "var(--font-weight-normal)",
-    "--text-display-2-leading": "1.2571",
+    "--text-display-2-leading": "1.15",
     "--text-display-3-size": "var(--font-size-3xl)",
     "--text-display-3-weight": "var(--font-weight-normal)",
-    "--text-display-3-leading": "1.3793",
-    "--duration-fast-min": "95ms",
-    "--duration-fast": "125ms",
-    "--duration-fast-max": "165ms",
-    "--duration-medium-min": "225ms",
-    "--duration-medium": "300ms",
-    "--duration-medium-max": "400ms",
-    "--duration-slow-min": "525ms",
-    "--duration-slow": "700ms",
-    "--duration-slow-max": "935ms",
-    "--_astryx-pre-tempo-duration-fast-min": "95ms",
-    "--_astryx-pre-tempo-duration-fast": "125ms",
-    "--_astryx-pre-tempo-duration-fast-max": "165ms",
-    "--_astryx-pre-tempo-duration-medium-min": "225ms",
-    "--_astryx-pre-tempo-duration-medium": "300ms",
-    "--_astryx-pre-tempo-duration-medium-max": "400ms",
-    "--_astryx-pre-tempo-duration-slow-min": "525ms",
-    "--_astryx-pre-tempo-duration-slow": "700ms",
-    "--_astryx-pre-tempo-duration-slow-max": "935ms",
-    "--_astryx-motion-tempo": "0.9",
+    "--text-display-3-leading": "1.2",
+    "--duration-fast-min": "115ms",
+    "--duration-fast": "150ms",
+    "--duration-fast-max": "200ms",
+    "--duration-medium-min": "310ms",
+    "--duration-medium": "410ms",
+    "--duration-medium-max": "545ms",
+    "--duration-slow-min": "730ms",
+    "--duration-slow": "975ms",
+    "--duration-slow-max": "1300ms",
+    "--_astryx-pre-tempo-duration-fast-min": "115ms",
+    "--_astryx-pre-tempo-duration-fast": "150ms",
+    "--_astryx-pre-tempo-duration-fast-max": "200ms",
+    "--_astryx-pre-tempo-duration-medium-min": "310ms",
+    "--_astryx-pre-tempo-duration-medium": "410ms",
+    "--_astryx-pre-tempo-duration-medium-max": "545ms",
+    "--_astryx-pre-tempo-duration-slow-min": "730ms",
+    "--_astryx-pre-tempo-duration-slow": "975ms",
+    "--_astryx-pre-tempo-duration-slow-max": "1300ms",
+    "--_astryx-motion-tempo": "1",
     "--font-family-body": "var(--font-inter), Inter, system-ui, -apple-system, sans-serif",
     "--font-family-heading": "var(--font-display-face), Figtree, system-ui, sans-serif",
     "--font-family-code": "ui-monospace, \"SF Mono\", Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
@@ -174,9 +174,9 @@ export const wecanwhenTheme = {
     "--color-border-yellow": "light-dark(#F0CF7A, #8C7337)",
     "--color-icon-yellow": "light-dark(#7A5A00, #FBE3A6)",
     "--color-text-yellow": "light-dark(#664A00, #FDEDC5)",
-    "--color-background-green": "light-dark(#F2F8C9, #343C1C)",
-    "--color-border-green": "light-dark(#C9D86A, #6B7A2E)",
-    "--color-icon-green": "light-dark(#4A6400, #E6F29A)",
+    "--color-background-green": "light-dark(#F2F8C9, #12372A)",
+    "--color-border-green": "light-dark(#C9D86A, #6D853F)",
+    "--color-icon-green": "light-dark(#4A6400, #DDEB8A)",
     "--color-text-green": "light-dark(#3B5000, #EEF6B8)",
     "--color-background-teal": "light-dark(#a9e2d6, #28413c)",
     "--color-border-teal": "light-dark(#90d7c8, #4fb1a0)",
@@ -209,16 +209,16 @@ export const wecanwhenTheme = {
     "--radius-page": "67px",
     "--radius-chat": "28px",
     "--radius-full": "9999px",
-    "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
-    "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
-    "--shadow-high": "0 4px 6px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), 0 12px 24px light-dark(oklch(0 0 0 / 15%), oklch(0 0 0 / 70%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 15%))",
+    "--shadow-low": "0 1px 1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.5)), 0 3px 8px -2px light-dark(rgba(46, 22, 73, 0.09), rgba(8, 4, 14, 0.45)), 0 16px 32px -14px light-dark(rgba(46, 22, 73, 0.3), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.09))",
+    "--shadow-med": "0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.5)), 0 8px 18px -6px light-dark(rgba(46, 22, 73, 0.12), rgba(8, 4, 14, 0.5)), 0 24px 48px -18px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.8)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.11))",
+    "--shadow-high": "0 2px 4px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.4)), 0 12px 28px -8px light-dark(rgba(46, 22, 73, 0.14), rgba(8, 4, 14, 0.5)), 0 36px 72px -20px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.1))",
     "--shadow-inset-hover": "inset 0px 0px 0px 2px #0074e24D",
     "--shadow-inset-selected": "inset 0px 0px 0px 2px #0074e280",
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
-    "--ease-entrance": "cubic-bezier(0.3, 1.2, 0.5, 1)",
-    "--ease-move": "cubic-bezier(0.3, 1.2, 0.5, 1)",
+    "--ease-entrance": "cubic-bezier(0.24, 1, 0.4, 1)",
+    "--ease-move": "cubic-bezier(0.24, 1, 0.4, 1)",
     "--size-element-sm": "36px",
     "--size-element-md": "44px",
     "--size-element-lg": "48px",
@@ -227,10 +227,36 @@ export const wecanwhenTheme = {
     "--focus-outline-color": "light-dark(#7C5CEB, #C9A7F2)"
   },
   localTokens: {
-    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"
+    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
+    "--shadow-pressed": "0 0 1px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.45)), 0 1px 2px -1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.3)), 0 2px 4px -4px light-dark(rgba(46, 22, 73, 0), rgba(8, 4, 14, 0)), inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.35))",
+    "--shadow-accent": "0 1px 1px light-dark(rgba(46, 22, 73, 0.18), rgba(8, 4, 14, 0.5)), 0 6px 14px -6px light-dark(color-mix(in oklch, var(--color-accent) 70%, transparent), rgba(8, 4, 14, 0.6)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.5)), inset 0 -2px 0 light-dark(rgba(8, 4, 14, 0.18), rgba(46, 22, 73, 0.16))",
+    "--shadow-accent-pressed": "0 0 1px light-dark(rgba(46, 22, 73, 0.2), rgba(8, 4, 14, 0.5)), 0 2px 4px -3px light-dark(color-mix(in oklch, var(--color-accent) 50%, transparent), rgba(8, 4, 14, 0.4)), inset 0 1px 2px light-dark(rgba(8, 4, 14, 0.2), rgba(46, 22, 73, 0.2)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.2))",
+    "--shadow-bevel": "inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08)), inset 0 -1px 0 light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.3))",
+    "--shadow-recessed": "inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.35)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04))",
+    "--shadow-button": "0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.45)), 0 6px 14px -8px light-dark(rgba(46, 22, 73, 0.3), rgba(8, 4, 14, 0.7)), inset 0 0 0 1px light-dark(rgba(46, 22, 73, 0.14), rgba(255, 255, 255, 0.16)), inset 0 1px 0 1px light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.08))",
+    "--button-glass": "light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.1))",
+    "--glass-fill": "color-mix(in oklch, var(--color-background-surface) 74%, transparent)",
+    "--glass-fill-thick": "color-mix(in oklch, var(--color-background-surface) 86%, transparent)",
+    "--glass-fill-menu": "color-mix(in oklch, var(--color-background-popover) 97%, transparent)",
+    "--glass-filter": "blur(24px) saturate(1.8)",
+    "--glass-edge": "inset 0 0 0 1px light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.18))",
+    "--glass-sheen": "linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.07)), light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0)) 55%)"
   },
   __localTokenOwners: {
-    "--astryx-theme-neutral-color-status-fill-accent": "neutral"
+    "--astryx-theme-neutral-color-status-fill-accent": "neutral",
+    "--shadow-pressed": "wecanwhen",
+    "--shadow-accent": "wecanwhen",
+    "--shadow-accent-pressed": "wecanwhen",
+    "--shadow-bevel": "wecanwhen",
+    "--shadow-recessed": "wecanwhen",
+    "--shadow-button": "wecanwhen",
+    "--button-glass": "wecanwhen",
+    "--glass-fill": "wecanwhen",
+    "--glass-fill-thick": "wecanwhen",
+    "--glass-fill-menu": "wecanwhen",
+    "--glass-filter": "wecanwhen",
+    "--glass-edge": "wecanwhen",
+    "--glass-sheen": "wecanwhen"
   },
   __localTokenLineage: ["neutral","wecanwhen"],
   components: {
@@ -353,6 +379,31 @@ export const wecanwhenTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:primary": {
+        "boxShadow": "var(--shadow-accent)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
+        ":active": {
+          "boxShadow": "var(--shadow-accent-pressed)",
+          "transform": "scale(0.97)"
+        },
+        ":disabled": {
+          "boxShadow": "none",
+          "transform": "none"
+        }
+      },
+      "variant:secondary": {
+        "backgroundColor": "var(--button-glass)",
+        "boxShadow": "var(--shadow-button)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
+        ":active": {
+          "boxShadow": "var(--shadow-pressed)",
+          "transform": "scale(0.97)"
+        },
+        ":disabled": {
+          "boxShadow": "none",
+          "transform": "none"
+        }
       }
     },
     "badge": {
@@ -403,7 +454,8 @@ export const wecanwhenTheme = {
     },
     "segmented-control": {
       "base": {
-        "padding": "var(--spacing-1)"
+        "padding": "var(--spacing-1)",
+        "boxShadow": "var(--shadow-recessed)"
       }
     },
     "segmented-control-item": {
@@ -420,7 +472,7 @@ export const wecanwhenTheme = {
         "height": "max(calc(var(--size-element-lg) - 8px), 1lh)"
       },
       "selected": {
-        "boxShadow": "none"
+        "boxShadow": "var(--shadow-low)"
       }
     },
     "switch": {
@@ -443,7 +495,8 @@ export const wecanwhenTheme = {
     },
     "card": {
       "base": {
-        "padding": "var(--spacing-3)"
+        "padding": "var(--spacing-3)",
+        "boxShadow": "var(--shadow-low)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
@@ -471,11 +524,60 @@ export const wecanwhenTheme = {
       },
       "variant:yellow": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
+      },
+      "elevation:med": {
+        "boxShadow": "var(--shadow-med)"
+      },
+      "elevation:high": {
+        "boxShadow": "var(--shadow-high)"
+      },
+      "variant:muted": {
+        "boxShadow": "var(--shadow-recessed)"
+      },
+      "variant:transparent": {
+        "boxShadow": "none"
       }
     },
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "clickable-card": {
+      "base": {
+        "boxShadow": "var(--shadow-low)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
+        ":active": {
+          "boxShadow": "var(--shadow-pressed)",
+          "transform": "scale(0.98)"
+        }
+      },
+      "variant:muted": {
+        "boxShadow": "var(--shadow-recessed)"
+      },
+      "variant:transparent": {
+        "boxShadow": "none"
+      }
+    },
+    "bottom-sheet": {
+      "base": {
+        "boxShadow": "var(--shadow-high)",
+        "backgroundColor": "var(--glass-fill-thick)",
+        "backdropFilter": "var(--glass-filter)"
+      }
+    },
+    "dialog": {
+      "base": {
+        "boxShadow": "var(--shadow-high)",
+        "backgroundColor": "var(--glass-fill-menu)",
+        "backdropFilter": "var(--glass-filter)"
+      }
+    },
+    "popover": {
+      "base": {
+        "boxShadow": "var(--shadow-med)",
+        "backgroundColor": "var(--glass-fill-menu)",
+        "backdropFilter": "var(--glass-filter)"
       }
     },
     "toggle-button": {
@@ -533,6 +635,23 @@ export const wecanwhenTheme = {
             }
           }
         }
+      },
+      {
+        "when": {
+          "width": {
+            "below": "lg"
+          },
+          "pointer": "coarse"
+        },
+        "value": {
+          "tokens": {
+            "--text-display-1-leading": "1.12",
+            "--text-display-2-leading": "1.15",
+            "--text-display-3-leading": "1.2",
+            "--text-heading-1-leading": "1.2",
+            "--text-heading-2-leading": "1.28"
+          }
+        }
       }
     ]
   },
@@ -564,12 +683,12 @@ export const wecanwhenTheme = {
       "multiplier": 1.6
     },
     "motion": {
-      "fast": 125,
-      "medium": 300,
-      "slow": 700,
+      "fast": 150,
+      "medium": 410,
+      "slow": 975,
       "ratio": 0.75,
-      "tempo": 0.9,
-      "character": "expressive"
+      "tempo": 1,
+      "character": "standard"
     }
   },
   icons: themeIcons,

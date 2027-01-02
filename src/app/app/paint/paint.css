@@ -1,0 +1,125 @@
+/* Paint shifts (WCW-056). A month of paper squares; a shift button is a pot of ink.
+   The name is always written on the day, so colour never carries meaning alone. */
+@layer app {
+  .paint-week, .paint-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .paint-week span { text-align: center; font-size: 11px; font-weight: 700; color: var(--color-text-secondary); }
+  /* No page scroll while a finger paints across the month. */
+  .paint-grid { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .paint-day {
+    position: relative; aspect-ratio: 1 / 1.5; min-height: 64px; padding: 4px 3px 4px; gap: 2px;
+    border: 0; border-radius: 10px; cursor: pointer; font: inherit; color: var(--color-text-primary);
+    background: var(--color-background-muted);
+    display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+    overflow: hidden;
+  }
+  .paint-num { font-size: 12px; font-weight: 700; line-height: 1; text-align: start; padding-inline-start: 2px; font-variant-numeric: tabular-nums; }
+  .paint-name { font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -.01em; }
+  .paint-day.is-today .paint-num { color: var(--color-accent); text-decoration: underline 2px; text-underline-offset: 3px; }
+  /* What a day holds, by time: the track runs 06:00 (top) to 06:00 next morning (bottom).
+     Each thing tints its own hours with a hand-drawn ink line where it starts. */
+  .paint-names { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .paint-names .paint-name { font-size: 10px; line-height: 1.15; }
+  /* Text above and below, bands only inside the track: no word ever sits on an ink line. */
+  .paint-track { position: relative; flex: 1; min-height: 16px; border-radius: 5px; overflow: hidden; pointer-events: none; }
+  .paint-day.is-painted .paint-track, .paint-day.is-other .paint-track { background: var(--color-background-surface); }
+  .paint-band { position: absolute; inset-inline: 0; min-height: 4px; box-shadow: inset 0 2px 0 var(--ink-line, var(--color-border)); }
+  .paint-band.hue-orange, .paint-cycle-day.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
+  .paint-band.hue-blue, .paint-cycle-day.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
+  .paint-band.hue-purple, .paint-cycle-day.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
+  .paint-band.hue-green, .paint-cycle-day.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
+  .paint-band.hue-yellow, .paint-cycle-day.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .paint-band.hue-pink, .paint-cycle-day.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
+  /* The tint comes from the ink itself, so each band reads at a glance in light and dark. */
+  .paint-band[class*="hue-"] { background: color-mix(in srgb, var(--ink-line) 80%, var(--color-background-surface)); }
+  /* Entered another way (Find time, a calendar import): plain grey for busy, an outline for free. */
+  .paint-band.is-plain.is-busy { background: var(--color-border); opacity: .55; box-shadow: none; }
+  .paint-band.is-plain.is-free { box-shadow: inset 0 0 0 1.5px var(--color-border); }
+
+  /* The dock with the shift buttons sits in the thumb zone, just above the tab bar. */
+  .paint-dock {
+    position: sticky; z-index: 5;
+    bottom: calc(var(--nav-h, 72px) + 18px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border-radius: 22px; border: 1px solid var(--color-border);
+    /* The month slides under it: nearly solid, like a menu, so its words don't mix with the days (WCW-220). */
+    background: var(--glass-fill-menu); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-med), var(--glass-edge);
+  }
+  /* Each shift button's holdable box: shaped like the button so the hold spotlight matches it. */
+  .paint-pot { display: grid; border-radius: 16px; }
+  /* Eraser, add, edit and Undo stay in view however many shifts there are. */
+  /* Wraps on a 320 px phone (and in longer languages) instead of pushing the page sideways. */
+  .paint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-inline: 2px; }
+  .paint-actions > * { flex: none; }
+  /* Four shifts side by side: colour, name, hours. Two by two where a phone is too narrow for their words (WCW-249). */
+  .paint-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 2px; }
+  /* More of them: the fifth peeks in, and none is narrower than its hours (WCW-251). */
+  .paint-tools[data-more] { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .paint-tools::-webkit-scrollbar { display: none; }
+  .paint-tools > * { min-width: 0; scroll-snap-align: start; }
+  .paint-tools[data-more] > * { flex: 0 0 calc((100% - 16px) / 4.4); min-width: max-content; }
+  .paint-pot-text { display: grid; justify-items: center; min-width: 0; line-height: 1.25; }
+  .paint-pot-text .paint-drop { margin-block-end: 4px; }
+  .paint-pot-text strong { max-width: min(100%, 9em); overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; }
+  .paint-pot-text span { font-size: 11px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* "10:15 pm-6:45 am" side by side with three others goes on two lines, it isn't cut (WCW-253). */
+  .paint-tools:not([data-more]) .paint-pot-text span { white-space: normal; text-wrap: balance; }
+  @media (max-width: 384px) {
+    .paint-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .paint-tools[data-more] { display: grid; gap: 6px; grid-template: auto auto / none; grid-auto-flow: column; grid-auto-columns: max-content; }
+    /* The third column peeks in; 74px is what stands beside the row: the page, the dock and two gaps. */
+    .paint-tools[data-more] > * { min-width: calc((100vw - 74px) / 2.2); }
+    .paint-pot-text { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; justify-items: start; }
+    .paint-tools[data-more] .paint-pot-text { padding-inline: 3px; column-gap: 5px; }
+    .paint-pot-text .paint-drop { grid-row: span 2; margin: 0; }
+  }
+
+  /* The ink drop on each shift button: its colour on the calendar. */
+  .paint-drop { display: inline-block; width: 11px; height: 11px; border-radius: 50% 50% 50% 12%; transform: rotate(-45deg); background: var(--ink-line, currentColor); }
+  .paint-drop.hue-orange { --ink-line: var(--color-border-orange); }
+  .paint-drop.hue-blue { --ink-line: var(--color-border-blue); }
+  .paint-drop.hue-purple { --ink-line: var(--color-border-purple); }
+  .paint-drop.hue-green { --ink-line: var(--color-border-green); }
+  .paint-drop.hue-yellow { --ink-line: var(--color-border-yellow); }
+  .paint-drop.hue-pink { --ink-line: var(--color-border-pink); }
+  .paint-drop[class*="hue-"] { background: var(--ink-line); }
+  .paint-drop.is-eraser { border-radius: 2px; width: 12px; height: 8px; transform: rotate(-20deg); background: currentColor; opacity: .6; }
+
+  /* Repeat a rota: the cycle being copied, in order. */
+  .paint-cycle { display: flex; flex-wrap: wrap; gap: 4px; }
+  .paint-cycle-day { min-width: 40px; padding: 6px 4px; border-radius: 10px; text-align: center; font-size: 11px; font-weight: 800; background: var(--color-background-muted); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; }
+  .paint-cycle-day[class*="hue-"] { color: var(--color-text-primary); box-shadow: inset 0 -3px 0 var(--ink-line, var(--color-border)); }
+  .paint-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .paint-swatch { transition: var(--press-back); width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: inset 0 -5px 0 var(--ink-line, var(--color-border)); }
+  .paint-swatch.hue-orange { --ink-line: var(--color-border-orange); }
+  .paint-swatch.hue-blue { --ink-line: var(--color-border-blue); }
+  .paint-swatch.hue-purple { --ink-line: var(--color-border-purple); }
+  .paint-swatch.hue-green { --ink-line: var(--color-border-green); }
+  .paint-swatch.hue-yellow { --ink-line: var(--color-border-yellow); }
+  .paint-swatch.hue-pink { --ink-line: var(--color-border-pink); }
+  .paint-swatch[aria-checked="true"] { outline: 2.5px solid var(--color-text-primary); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* A day takes the ink with a small press, like a rubber stamp. */
+    .paint-day { transition: background-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard); }
+    /* The next month comes in from the side of the arrow that turned it. */
+    .paint-grid[data-from] { animation: swap-in var(--dur-quick) var(--ease-out), tab-from-end var(--dur-screen) var(--ease-out); }
+    .paint-grid[data-from="start"] { animation-name: swap-in, tab-from-start; }
+    .paint-band { animation: paint-stamp 180ms var(--ease-entrance) both; transform-origin: center top; }
+  }
+  @keyframes paint-stamp { from { transform: scaleY(.6); opacity: .4; } to { transform: none; opacity: 1; } }
+}
+
+/* Outside the app layer so it wins over Astryx's own button padding: tighter sides on the
+   worded tools keep all four, Undo included, on one row at 390 px in every language
+   (QA gate on PR 216: uk dropped Undo to a row of its own). */
+.paint-actions { gap: 4px; }
+.paint-actions > button:not(:last-child) { padding-inline: 8px; }
+/* On a narrow phone the worded tools go by their words alone: with Undo in the same row the days keep the room (WCW-249). */
+@media (max-width: 384px) { .paint-actions > button:not(:last-child) span:has(> :is(svg, .paint-drop)) { display: none; } }
+/* A shift button is a tile here: the control's own pill has no room for a name over its hours (WCW-249). */
+@layer app-overrides {
+  .paint-pot > .astryx-button { width: 100%; min-width: 0; height: auto; min-height: 58px; padding: 6px 1px; }
+  @media (max-width: 384px) { .paint-pot > .astryx-button { min-height: 44px; } }
+}
+.paint-pot > .astryx-button[data-variant="ghost"][aria-pressed] { border-radius: 16px; }

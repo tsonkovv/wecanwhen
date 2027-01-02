@@ -1,8 +1,8 @@
 // WCW-032 Free Together: link encoding, overlap and the card's verdict.
 import { describe, expect, it } from "vitest";
 import {
-  BLOCKS, MAX_PEOPLE, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, windows, withPerson,
-  type Person, type Together,
+  BLOCKS, MAX_IDEAS, MAX_PEOPLE, cleanIdea, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, joinTogether, rankIdeas, sharedBlocks, spanDays, verdict, votesWith, windows, withIdeas, withPerson, type Together,
+  type Person,
 } from "./together";
 
 const M = 0, A = 1, E = 2, N = 3; // morning, afternoon, evening, late night
@@ -44,6 +44,13 @@ describe("link encoding", () => {
     expect(decodeTogether(code)).toBeNull();
   });
 
+  it("drops invisible and text-reversing characters, keeps joined emoji", () => {
+    expect(cleanName("A\u202Egnp.exe\u200B")).toBe("Agnp.exe");
+    expect(cleanIdea("Din\u2066ner\uFEFF")).toBe("Dinner");
+    expect(cleanName("Ann 👨‍👩‍👧")).toBe("Ann 👨‍👩‍👧");
+    const blank = `1${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(["2026-12-16", [["\u200B", "zz"]]])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+    expect(decodeTogether(blank)).toBeNull();
+  });
   it("trims names, drops control characters and caps length", () => {
     const t = decodeTogether(encodeTogether(link(person("  Al\u0007ex   the   Great and some more letters  ", [0]))));
     expect(t?.people[0].name).toBe("Alex the Great and some");
@@ -87,7 +94,7 @@ describe("verdict", () => {
   });
   it("calls out zero overlap", () => {
     const v = verdict([person("A", [b(0, E)]), person("B", [b(1, E)])]);
-    expect(v).toMatchObject({ kind: "none", headline: "Zero overlap. Send help." });
+    expect(v).toMatchObject({ kind: "none", headline: "No time together" });
   });
   it("counts evenings", () => {
     const v = verdict([person("A", [b(1, E), b(3, E), b(3, N), b(4, M)]), person("B", [b(1, E), b(3, E), b(3, N), b(5, M)])]);
@@ -115,5 +122,86 @@ describe("isOver", () => {
     expect(isOver(t, "2026-12-20")).toBe(false);
     expect(isOver(t, "2026-12-21")).toBe(true);
     expect(isOver({ ...t, week: "2026-12-28" }, "2027-01-03")).toBe(false);
+  });
+});
+
+describe("spans, ideas and votes (WCW-144)", () => {
+  const p = (name: string, n: number, blocks: number[], votes?: boolean[]) => {
+    const free = emptyWeek(n * 4);
+    blocks.forEach((i) => (free[i] = true));
+    return { name, free, votes };
+  };
+  it("weekends are the next 8 Saturdays and Sundays", () => {
+    // 2026-12-16 is a Wednesday
+    expect(spanDays("2026-12-16", "weekends")).toEqual(["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27", "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10"]);
+    expect(spanDays("2026-12-20", "weekends")[0]).toBe("2026-12-20");
+    expect(spanDays("2026-12-16", "fortnight")).toHaveLength(14);
+  });
+  it("a week link without ideas still makes the old v1 link", () => {
+    const t: Together = { v: 1, week: "2026-12-16", people: [p("A", 7, [2])] };
+    expect(encodeTogether(t)[0]).toBe("1");
+    expect(decodeTogether(encodeTogether(t))).toEqual(t);
+  });
+  it("round-trips a weekends link with ideas and votes", () => {
+    const base: Together = { v: 1, week: "2026-12-16", span: "weekends", people: [p("Alex", 8, [2, 3, 30], [true])], ideas: ["Bowling"] };
+    const t = withPerson(withIdeas(base, ["Dinner", "bowling", " "]), p("Sam", 8, [2, 31], [false, true]));
+    expect(t.ideas).toEqual(["Bowling", "Dinner"]);
+    expect(t.people[0].votes).toEqual([true, false]);
+    const code = encodeTogether(t);
+    expect(code[0]).toBe("2");
+    expect(decodeTogether(code)).toEqual(t);
+  });
+  it("ranks ideas by votes, ties in the order added", () => {
+    const t: Together = { v: 1, week: "2026-12-16", people: [p("A", 7, [], [true, true, false]), p("B", 7, [], [false, true, false])], ideas: ["X", "Y", "Z"] };
+    expect(rankIdeas(t).map((r) => [r.text, r.votes])).toEqual([["Y", 2], ["X", 1], ["Z", 0]]);
+  });
+  it("an idea typed though it is on the list is a yes to that one (WCW-251)", () => {
+    expect(votesWith(["Dinner", "Cinema"], [false, true], ["  dinner "])).toEqual([true, true]);
+    // One's own new ones are a yes too, the others stay as they were tapped.
+    expect(votesWith(["Dinner", "Cinema", "Bowling"], [false, true], ["Bowling", ""])).toEqual([false, true, true]);
+  });
+  it("caps ideas and refuses a damaged v2 link", () => {
+    const t = withIdeas({ v: 1, week: "2026-12-16", people: [p("A", 7, [1])] }, ["1", "2", "3", "4", "5", "6", "7"]);
+    expect(t.ideas).toHaveLength(MAX_IDEAS);
+    const code = encodeTogether(t);
+    expect(decodeTogether(code.slice(0, -4))).toBeNull();
+  });
+  it("a window stops at the gap between two weekends", () => {
+    const days = spanDays("2026-12-16", "weekends");
+    // Sunday 20 Dec late night (day 1, block 7) and Saturday 26 Dec morning (day 2, block 8)
+    const shared = emptyWeek(32);
+    shared[7] = shared[8] = true;
+    expect(windows(shared, days)).toHaveLength(2);
+    expect(windows(shared)).toHaveLength(1);
+  });
+  it("isOver looks at the last day of the span", () => {
+    expect(isOver({ v: 1, week: "2026-12-16", span: "fortnight", people: [] }, "2026-12-29")).toBe(false);
+    expect(isOver({ v: 1, week: "2026-12-16", span: "fortnight", people: [] }, "2026-12-30")).toBe(true);
+  });
+});
+
+describe("several answers to one link put together (WCW-263)", () => {
+  const ana = person("Ana", [b(0, E), b(2, E)]), sam = person("Sam", [b(0, E)]), robin = person("Robin", [b(0, E), b(3, M)]);
+  it("everybody who isn't in it comes along with their own times, in the order they are given", () => {
+    const all = joinTogether(link(ana, sam), [link(ana, robin), link(ana, person("Kim", [b(2, E)]))]);
+    expect(all.people.map((p) => p.name)).toEqual(["Ana", "Sam", "Robin", "Kim"]);
+    expect(all.people[2].free).toEqual(robin.free);
+    expect(sharedBlocks(joinTogether(link(ana, sam), [link(ana, robin)]).people).flatMap((f, i) => (f ? [i] : []))).toEqual([b(0, E)]);
+  });
+  it("who is in it already stays as they are there, and of two versions of one person the first counts", () => {
+    const all = joinTogether(link(ana, sam), [link(person("Ana", [1]), person("SAM", [2]), robin), link(ana, person("robin", [5]))]);
+    expect(all).toEqual(link(ana, sam, robin));
+  });
+  it("ideas come along with whoever is in for them; the others are not", () => {
+    const one = withPerson(withIdeas({ ...link(ana), people: [{ ...ana, votes: [true] }], ideas: ["Dinner"] }, []), { ...sam, votes: [true] });
+    const two = withPerson(withIdeas({ ...link(ana), people: [{ ...ana, votes: [true] }], ideas: ["Dinner"] }, ["Bowling", "Cinema"]), { ...robin, votes: [false, true, false] });
+    const all = joinTogether(one, [two]);
+    expect(all.ideas).toEqual(["Dinner", "Bowling"]);
+    expect(all.people.map((p) => p.votes)).toEqual([[true, false], [true, false], [false, true]]);
+  });
+  it("stops at the most people a link holds", () => {
+    const many = link(ana, ...Array.from({ length: MAX_PEOPLE - 1 }, (_, i) => person(`P${i}`, [i])));
+    expect(joinTogether(link(ana, sam), [many]).people).toHaveLength(MAX_PEOPLE);
+    expect(decodeTogether(encodeTogether(joinTogether(link(ana, sam), [many])))).not.toBeNull();
   });
 });

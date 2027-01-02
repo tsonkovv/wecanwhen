@@ -74,12 +74,12 @@ describe.skipIf(!DB)("hardening under concurrency (Postgres)", () => {
 
   it("fills the last seat once when two invites race for it", async () => {
     const ben = await newUser("Ben");
-    // 1 owner + 6 named people = 7 of 8 Free seats
-    const space = await createSpace(ben, "Last seat", ["P1", "P2", "P3", "P4", "P5", "P6"]);
+    // 1 owner + 2 named people = 3 of 4 Free seats
+    const space = await createSpace(ben, "Last seat", ["P1", "P2"]);
     const results = await Promise.allSettled([invite(ben, space), invite(ben, space), invite(ben, space)]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const used = (await pool.query("select private.seats_used($1) as n", [space])).rows[0].n;
-    expect(used).toBe(8);
+    expect(used).toBe(4);
   });
 
   it("does not delete a space someone is joining while the owner deletes their account", async () => {
@@ -91,12 +91,13 @@ describe.skipIf(!DB)("hardening under concurrency (Postgres)", () => {
 
     const joining = await begin(dee);
     await joining.query("select public.claim_invitation($1)", [tok]); // not committed yet
-    const deleting = as(cy, "select public.delete_my_account()");
+    // Expected from the start: the refusal can reach us before the answer to the commit does.
+    const refused = expect(as(cy, "select public.delete_my_account()")).rejects.toThrow(/others use/);
     await sleep(300);
     await joining.query("commit");
     joining.release();
 
-    await expect(deleting).rejects.toThrow(/others use/);
+    await refused;
     expect((await pool.query("select count(*)::int n from public.spaces where id = $1", [space])).rows[0].n).toBe(1);
     expect((await pool.query("select user_id from public.space_members where id = $1", [dee_m])).rows[0].user_id).toBe(dee);
   });

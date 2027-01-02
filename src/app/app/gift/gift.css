@@ -1,0 +1,10 @@
+/* Gift Pro (WCW-165): a gift reads like a ticket stub — a dashed tear line and
+   a code you can read aloud. Theme tokens only. */
+.gift-ticket {
+  border: 1px dashed var(--color-border-emphasized);
+}
+.gift-code {
+  font-family: var(--font-family-heading);
+  letter-spacing: 0.12em;
+  overflow-wrap: anywhere;
+}

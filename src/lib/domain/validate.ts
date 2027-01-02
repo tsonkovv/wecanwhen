@@ -16,7 +16,7 @@
 type Rec = Record<string, unknown>;
 type Check = (x: Rec) => boolean;
 
-const CURRENCIES = ["CZK", "EUR", "USD", "GBP"];
+const CURRENCIES = ["CZK", "EUR", "USD", "GBP", "PLN"];
 const SPACE_KINDS = ["personal", "couple", "household", "family", "friends", "travel", "custom"];
 const STATUSES = ["free", "busy"];
 
@@ -32,24 +32,45 @@ const rec = (fields: Record<string, (x: unknown) => boolean>): Check => (x) =>
   Object.entries(fields).every(([k, test]) => test(x[k]));
 
 const member = (x: unknown) => isRec(x) && rec({ id: str, name: str, account: opt(bool) })(x);
+/** Who's in answers (WCW-052): member id -> going | maybe | no. */
+const rsvpMap = (x: unknown) => isRec(x) && Object.values(x).every(oneOf(["going", "maybe", "no"]));
+const budgetCategory = (x: unknown) => isRec(x) && rec({ id: str, name: str, plannedMinor: int, preset: opt(str) })(x);
+const spendGoal = (x: unknown) => isRec(x) && rec({ id: str, line: opt(str), capMinor: int })(x);
 const share = (x: unknown) => isRec(x) && rec({ memberId: str, amountMinor: int })(x);
 const pollOption = (x: unknown) =>
   isRec(x) && rec({ id: str, label: str, start: opt(num), end: opt(num), votes: listOf(str) })(x);
 
+const ingredient = (x: unknown) => isRec(x) && rec({ k: opt(str), name: str, qty: num, unit: oneOf(["g", "ml", "pc"]) })(x);
+const portion = (x: unknown) => isRec(x) && rec({ memberId: str, n: num })(x);
+
 /** Required fields per list, mirroring the interfaces in ../store.ts. */
 export const ITEM_CHECKS: Record<string, Check> = {
   spaces: rec({ id: str, name: str, kind: oneOf(SPACE_KINDS), members: listOf(member), createdAt: num, owner: str }),
-  events: rec({ id: str, spaceId: str, title: str, start: num, end: num, allDay: bool, note: opt(str), fromPollId: opt(str) }),
+  events: rec({ id: str, spaceId: str, title: str, start: num, end: num, allDay: bool, note: opt(str), fromPollId: opt(str), rsvp: opt(rsvpMap) }),
   availability: rec({ id: str, spaceId: str, memberId: str, start: num, end: num, status: oneOf(STATUSES) }),
-  tasks: rec({ id: str, spaceId: str, title: str, due: opt(str), assignee: opt(str), done: bool, createdAt: num }),
-  shopping: rec({ id: str, spaceId: str, title: str, qty: opt(str), done: bool, createdAt: num }),
+  tasks: rec({ id: str, spaceId: str, title: str, due: opt(str), assignee: opt(str), done: bool, createdAt: num, doneBy: opt(str), doneAt: opt(num), editedBy: opt(str), editedAt: opt(num) }),
+  shopping: rec({ id: str, spaceId: str, title: str, qty: opt(str), done: bool, createdAt: num, addedBy: opt(str), doneBy: opt(str), doneAt: opt(num), editedBy: opt(str), editedAt: opt(num) }),
   notes: rec({ id: str, spaceId: str, text: str, createdAt: num }),
   polls: rec({
     id: str, spaceId: str, question: str, options: listOf(pollOption), deadline: opt(str),
-    confirmedOptionId: opt(str), eventId: opt(str), createdAt: num,
+    confirmedOptionId: opt(str), eventId: opt(str), createdAt: num, hidden: opt(bool),
   }),
-  expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
+  expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str, treat: opt(bool), eventId: opt(str), thanks: opt(listOf(str)), category: opt(str) }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
+  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)), goals: opt(listOf(spendGoal)) }),
+  // Who did what on a list (WCW-103). `list` and `action` are plain text so a newer release may add kinds.
+  activity: rec({ id: str, spaceId: str, list: str, itemId: str, title: str, action: str, by: str, at: num, was: opt(str) }),
+  // WeCanEat (WCW-212)
+  meals: rec({
+    id: str, spaceId: str, eventId: opt(str), date: str, title: str, source: opt(str), portions: listOf(portion), ingredients: listOf(ingredient), listed: num,
+    cooks: opt(listOf(str)), cookedAt: opt(num), kcal: opt(num), expenseId: opt(str), createdAt: num,
+  }),
+  // Questions about these things (WCW-259)
+  asks: rec({
+    id: str, spaceId: str, kind: oneOf(["event", "task", "shopping", "poll", "expense"]), items: listOf(str), by: str, at: num, start: opt(num), end: opt(num), why: opt(str),
+    answers: opt((x) => isRec(x) && Object.values(x).every(oneOf(["yes", "change", "no"]))),
+  }),
+  mealTemplates: rec({ id: str, spaceId: str, title: str, ingredients: listOf(ingredient), serves: num, method: opt(str), createdAt: num }),
 };
 
 const PROFILE_DEFAULT = { name: "", onboarded: false, currency: "EUR" };
