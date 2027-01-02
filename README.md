@@ -13,7 +13,7 @@ npm ci
 npm run dev                 # http://localhost:3000  (/ = landing, /app = planner)
 npm test                    # unit tests (Vitest)
 npm run lint
-npm run build:release       # static export to out/ + version stamp + public-release guard
+npm run build:release       # static export to out/, with the features visitors have (scripts/lib/shipped.mjs) + version stamp + public-release guard
 npm run typecheck           # after a build (uses generated route types)
 npm run verify              # all of the above + migration guard (what CI runs first)
 npx playwright install chromium   # once

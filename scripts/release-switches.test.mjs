@@ -1,8 +1,10 @@
 // The browser tests and the shipped site are built in different places (browser-tests.yml, release.yml). What visitors
 // have has to be what was tested: a feature that came on by a switch must be on in the builds with accounts and with
 // Pro too (WCW-270), and the live project's keys must never reach a test build (WCW-259).
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { HIDDEN, SHIPPED } from "./lib/shipped.mjs";
 
 const read = (file) => readFileSync(`.github/workflows/${file}`, "utf8");
 /** The text of one job. */
@@ -31,9 +33,29 @@ describe("what is tested is what visitors get", () => {
     expect(job("ci.yml", "e2e")).toContain("needs: browser");
   });
 
-  it("there are switches to compare", () => {
+  it("npm run build:release has the features release.yml ships, no more and no fewer", () => {
     expect(FEATURES.length).toBeGreaterThan(4);
-    expect(FEATURES.filter((f) => /\|\| 'beta'/.test(shipped[f] ?? "")).length).toBeGreaterThan(3);
+    expect(Object.keys(SHIPPED).sort()).toEqual(FEATURES.filter((f) => shipped[f] === `\${{ vars.${f} || 'beta' }}`).sort());
+    expect(Object.values(SHIPPED).every((v) => v === "beta")).toBe(true);
+    expect(JSON.parse(readFileSync("package.json", "utf8")).scripts["build:release"]).toMatch(/^node scripts\/shipped\.mjs next build && /);
+    // The on-device build leaves them alone.
+    expect(Object.keys(step("npm run e2e")).filter((k) => FEATURES.includes(k))).toEqual([]);
+  });
+
+  it("a switch that is set wins, also when it is set to nothing, and --off turns all of them off", () => {
+    const says = (args, env) => JSON.parse(spawnSync(process.execPath, ["scripts/shipped.mjs", ...args, process.execPath, "-p", "JSON.stringify(process.env)"], { encoding: "utf8", env: { PATH: process.env.PATH, ...env } }).stdout);
+    const [first, second, ...others] = Object.keys(SHIPPED);
+    const some = says([], { [first]: "off", [second]: "" });
+    expect([some[first], some[second]]).toEqual(["off", ""]);
+    for (const f of others) expect(some[f], f).toBe("beta");
+    const off = says(["--off"], { [first]: "beta" });
+    for (const f of Object.keys(SHIPPED)) expect(off[f], f).toBe("off");
+  });
+
+  it("every feature that can be taken back has a check that it is gone", () => {
+    const looksBack = HIDDEN.map(([, , , name]) => name);
+    // Costs together changes words in Costs, it has no place of its own to look for.
+    expect(Object.keys(SHIPPED).filter((f) => !looksBack.includes(f))).toEqual(["NEXT_PUBLIC_COSTS_TOGETHER"]);
   });
 
   it.each(["npm run e2e:cloud", "node scripts/e2e-pro.mjs"])("%s has every feature the shipped site has", (run) => {

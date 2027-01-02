@@ -44,6 +44,8 @@ for (const [name, file] of [
   ["two windows on one device: nothing gets lost, everything goes up once", "e2e/two-windows.cjs"],
   ["a week kept from a free-time link while signed in; the name and the code step at sign-up", "e2e/keep-linked.cjs"],
   ["everybody answers for themselves; the plan's card, seen before it is sent", "e2e/own-answers.cjs"],
+  ["“Did it happen?” while nobody has joined yet: kept count, no guilt + new time (WCW-159)", "e2e/kept.cjs"],
+  ["weeks in a row while nobody has joined yet: covered week, milestone, thanks, EN/CS (WCW-199)", "e2e/streak.cjs"],
   ["inviting somebody: one way to do it, the invitation, its preview in the chat", "e2e/invite.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;

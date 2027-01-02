@@ -123,10 +123,16 @@ async function ticks(p) {
   await p.goto(B + '/app'); await p.waitForSelector('.today-widget'); await p.waitForTimeout(900);
   const row = (name) => p.locator('[data-widget="shopping"] li').filter({ has: p.getByRole('checkbox', { name: `In the basket: ${name}` }) });
   const box = (name) => p.getByRole('checkbox', { name: `In the basket: ${name}` }).first();
+  // In a space of your own the lists keep their cards: what is shared stands in "Today together" (WCW-261, day-together.cjs).
   // Four or fewer are listed on Today; the sheet test above added one.
-  const names = (await stored(p, 'shopping')).filter((x) => !x.done).map((x) => x.title);
-  for (const extra of names.slice(4)) await p.evaluate((t) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); d.shopping = d.shopping.filter((x) => x.title !== t); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); }, extra);
-  if (names.length > 4) { await p.reload(); await p.waitForSelector('.today-widget'); await p.waitForTimeout(900); }
+  const names = await p.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('wcw-data-v1')), own = d.spaces.find((x) => x.kind === 'personal').id;
+    d.shopping = d.shopping.filter((x) => !x.done).slice(0, 4).map((x) => ({ ...x, spaceId: own }));
+    d.tasks = d.tasks.map((x) => ({ ...x, spaceId: own, assignee: undefined }));
+    localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+    return d.shopping.map((x) => x.title);
+  });
+  await p.reload(); await p.waitForSelector('.today-widget'); await p.waitForTimeout(900);
   const [one, two] = names;
   await bring(row(one));
   // Timed inside the page: the beat is shorter than a round trip on a busy machine.

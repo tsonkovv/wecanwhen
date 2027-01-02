@@ -1,6 +1,8 @@
 // Logging streak (WCW-223): a day counts when you add, change or tick something off; stamps come at
 // 3, 7, 14, 30, 60 and 100 days; a missed day is covered by a day off, two quiet ones start it again
 // without a word. A switch takes it off Today. Kept on the device.
+// Visitors have Today together (WCW-261), so for them it is on the profile: log-profile.cjs. This one needs a build
+// without it: `node scripts/shipped.mjs --off npm run build:release && npm run e2e -- --off`.
 //   BASE_URL=http://localhost:3000 [SCREENSHOT_DIR=…] node e2e/log-streak.cjs
 const fs = require('fs');
 const { chromium, devices } = require('playwright');

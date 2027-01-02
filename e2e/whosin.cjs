@@ -42,7 +42,9 @@ const pad = (n) => String(n).padStart(2, '0');
   await p.getByText(/^3 going/).waitFor();
   await p.screenshot({ path: `${SHOTS}/app-whos-in.png` });
 
-  await p.getByRole('button', { name: 'Split a cost between the 3 going' }).click();
+  // The short way, one amount, is in costs-together.cjs; the whole form is one tap further (WCW-217).
+  await p.getByRole('button', { name: 'Add what it cost' }).click();
+  await p.getByRole('button', { name: 'More options' }).click();
   const what = p.getByRole('textbox', { name: 'What for' });
   await what.waitFor();
   ok(await what.inputValue() === 'Board games at Noor’s', 'the cost is named after the plan');

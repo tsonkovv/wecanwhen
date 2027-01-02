@@ -6,10 +6,11 @@ name: Browser tests
 # fictional demo data (on-device build) or an intercepted Supabase and Stripe (accounts build). None of
 # these builds is ever published, and none knows the live project.
 #
-# Which switches a build has:
-#  - app:       none of the features that came on by a switch (the way back from them), see WCW-270
-#  - accounts:  the same features as the shipped site (the block below, compared with release.yml by
-#  - Pro:       scripts/release-switches.test.mjs)
+# Every build has the features visitors have: `npm run build:release` turns them on (scripts/lib/shipped.mjs),
+# and scripts/release-switches.test.mjs compares that list with release.yml.
+#  - app:       those features, whatever the repository variables say: taking one back never stops a release
+#  - accounts:  what release.yml ships at this moment, a feature that was taken back included
+#  - Pro:       the same; its machine also makes a build with all of those features off: they have to be gone
 #  - betas:     every feature on
 on:
   workflow_call:
@@ -115,6 +116,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
           NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
+      - name: The way back, a build with those features off (nothing of them may show)
+        if: matrix.part == 'Pro and PostHog'
+        run: node scripts/shipped.mjs --off npm run build:release && npm run e2e -- --off
       - uses: actions/upload-artifact@v4
         if: ${{ failure() || (always() && !github.event.repository.private) }}
         with:

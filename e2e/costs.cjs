@@ -109,7 +109,7 @@ const KINDS = [
     ok(await p.locator('.astryx-toast').getByRole('button', { name: 'Undo' }).count() === 1 && await p.locator('.astryx-toast').getByRole('button', { name: 'View' }).count() === 0, 'the toast keeps Undo; View is gone, you are there');
     const sum = p.getByTestId('costs-summary');
     ok(/€25\.01/.test(await sum.innerText()), 'the total is on top');
-    ok(/You get back €12\.50/.test(await sum.innerText()), 'and your balance: half of 25.01, the odd cent stays with one person');
+    ok(/You’re €12\.50 ahead/.test(await sum.innerText()), 'and your balance: half of 25.01, the odd cent stays with one person');
     const e = (await saved(p)).expenses[0];
     ok(e.shares.length === 2 && e.shares.reduce((n, x) => n + x.amountMinor, 0) === 2501, 'the shares add up to the bill to the cent');
     await shot(p, 'list-en');
@@ -128,7 +128,7 @@ const KINDS = [
     await list.getByText('My shoes').waitFor();
     const mine = (await saved(p)).expenses.find((x) => x.title === 'My shoes');
     ok(mine.shares.length === 1 && mine.shares[0].memberId === mine.paidBy, 'a cost that is not split belongs to who paid');
-    ok(/€85\.01/.test(await sum.innerText()) && /You get back €12\.50/.test(await sum.innerText()), 'the total grows, the balance does not');
+    ok(/€85\.01/.test(await sum.innerText()) && /You’re €12\.50 ahead/.test(await sum.innerText()), 'the total grows, the balance does not');
     // Editing it brings the answer back as saved.
     await list.getByText('My shoes').click();
     await p.waitForTimeout(450);
@@ -158,7 +158,7 @@ const KINDS = [
     await sheet(p).locator('button[type=submit]').click();
     await p.waitForURL(/tab=money/);
     const sum = await p.getByTestId('costs-summary').innerText();
-    ok(/€3/.test(sum) && !/get back|owe|settled/i.test(sum), 'alone: the total, and no word about balances');
+    ok(/€3/.test(sum) && !/get back|owe|settled|ahead|evens out/i.test(sum), 'alone: the total, and no word about balances');
     ok(await p.getByRole('list', { name: 'All costs' }).getByText('Bus ticket').isVisible(), 'alone: the cost is on the list');
     await p.goto(B + '/app');
     await p.waitForSelector('.today-widget');
