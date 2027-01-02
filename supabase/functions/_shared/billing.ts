@@ -112,6 +112,8 @@ export interface StripeSubscriptionLike {
   customer: string | { id: string };
   status: string;
   cancel_at_period_end: boolean;
+  /** The date it ends on. Under flexible billing, Stripe's default for new subscriptions, a cancel in the portal sets only this. */
+  cancel_at: number | null;
   ended_at: number | null;
   trial_end: number | null;
   created: number;
@@ -276,6 +278,8 @@ export function snapshotFromSubscription(sub: StripeSubscriptionLike, syncedAt: 
   const item = sub.items.data[0];
   const key = item.price.lookup_key;
   if (!isProLookupKey(key) || !item.price.recurring || item.price.unit_amount == null) return null;
+  // Ends within the period that is paid for. A later date still renews first.
+  const endsAt = sub.cancel_at != null && sub.cancel_at <= item.current_period_end ? sub.cancel_at : null;
   return {
     id: sub.id,
     customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
@@ -286,8 +290,8 @@ export function snapshotFromSubscription(sub: StripeSubscriptionLike, syncedAt: 
     currency: item.price.currency.toUpperCase(),
     unit_amount_minor: item.price.unit_amount,
     status: sub.status,
-    cancel_at_period_end: sub.cancel_at_period_end,
-    current_period_end: iso(item.current_period_end),
+    cancel_at_period_end: sub.cancel_at_period_end || endsAt !== null,
+    current_period_end: iso(endsAt ?? item.current_period_end),
     trial_end: iso(sub.trial_end),
     ended_at: iso(sub.ended_at),
     created_at: iso(sub.created)!,

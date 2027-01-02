@@ -203,7 +203,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const pr = PRO_PRICES[key];
       const id = `sub_${this.run}${this.subs.size + 1}`;
       const sub: StripeSubscriptionLike = {
-        id, customer: p.customer, status, cancel_at_period_end: false, ended_at: null, trial_end: null, created,
+        id, customer: p.customer, status, cancel_at_period_end: false, cancel_at: null, ended_at: null, trial_end: null, created,
         metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
         items: { data: [{ current_period_end: nowSec() + 30 * 86400,
           price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: { interval: pr.interval } } }] },
@@ -504,6 +504,41 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       await expect(as("authenticated", owner, "select public.create_invitation($1)", [space])).rejects.toThrow(/space is full/);
       // they can subscribe again
       expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" })).status).toBe(200);
+    });
+
+    it("cancelled in Stripe's portal with flexible billing (cancel_at, never cancel_at_period_end): Pro shows as ending, and as renewing again once resumed (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const member = await newUser("Ben");
+      const space = await newSpace(owner);
+      const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
+      await as("authenticated", member, "select public.claim_invitation($1)", [tok]);
+      const subId = await buyPro(owner, space);
+      const periodEnd = fake.subs.get(subId)!.items.data[0].current_period_end;
+      /** What the app shows after Stripe's event: the status line of everyone in the space, and the payer's own sentence. */
+      const shown = async (patch: Partial<StripeSubscriptionLike>) => {
+        fake.update(subId, patch);
+        expect((await deliver(subEvent("customer.subscription.updated", subId))).body.outcome).toBe("applied");
+        const line = (await status(member, space)).line as { renews: boolean; ends_at: string };
+        const sub = (await status(owner, space)).subscription as { cancel_at_period_end: boolean; current_period_end: string };
+        expect(sub.cancel_at_period_end).toBe(!line.renews);
+        expect(sub.current_period_end).toBe(line.ends_at);
+        return { renews: line.renews, until: Date.parse(line.ends_at) / 1000 };
+      };
+
+      expect(await shown({ cancel_at: periodEnd })).toEqual({ renews: false, until: periodEnd });
+      expect(await isPro(space)).toBe(true); // paid for, so it stays on until then
+      expect(await shown({ cancel_at: null })).toEqual({ renews: true, until: periodEnd });
+      // ends inside this period (a date set by hand in the dashboard): that date, not the period's
+      expect(await shown({ cancel_at: periodEnd - 10 * 86400 })).toEqual({ renews: false, until: periodEnd - 10 * 86400 });
+      // ends in a later period: this one still renews
+      expect(await shown({ cancel_at: periodEnd + 40 * 86400 })).toEqual({ renews: true, until: periodEnd });
+      // classic billing sets both
+      expect(await shown({ cancel_at: periodEnd, cancel_at_period_end: true })).toEqual({ renews: false, until: periodEnd });
+
+      fake.update(subId, { status: "canceled", ended_at: nowSec() });
+      expect((await deliver(subEvent("customer.subscription.deleted", subId))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(false);
+      expect((await status(member, space)).line).toBeNull();
     });
 
     it("a full refund ends Pro now and stops renewals; a partial refund changes nothing", async () => {
