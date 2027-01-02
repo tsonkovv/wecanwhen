@@ -30,7 +30,7 @@ import { KEEP_DAYS, PLAN_KEEP_DAYS, trimActivity } from "../domain/activity";
 import type { Ask } from "../domain/asks";
 import { DROP_IT_IN } from "../domain/dropFlag";
 import { TOGETHER_SCORE } from "../domain/scoreFlag";
-import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
+import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, MY_ANSWER, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRow, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type EventRow, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow, askAnswerRow, askRow, type AskAnswerRow, type AskRow,
@@ -803,6 +803,9 @@ const check = <T extends Sent>(r: T): T => {
   return r;
 };
 
+/** When a to-do is, as the database holds it together (20261215054500_task_details.sql). */
+const WHEN_COLUMNS: readonly string[] = ["due_on", "due_time", "minutes"];
+
 /** What this row belongs to is gone. */
 const isWithoutParent = (r: Sent) => r.error?.code === "23503";
 /** Is it still there? Asked once more when the answer took long: the phone may have slept over it (WCW-234). */
@@ -880,12 +883,14 @@ async function apply(c: SupabaseClient, op: Op) {
   if (!item) return;
   /**
    * Writes the row. A change to what was there before goes up as just that, so it can't bring back what
-   * somebody deleted meanwhile (WCW-234).
+   * somebody deleted meanwhile (WCW-234), nor take back what they changed (WCW-267).
    */
   let isGone = false;
-  const write = async (row: object): Promise<Sent> => {
+  const write = async (row: object, along: readonly string[] = []): Promise<Sent> => {
     if (op.edit) {
-      const r = await c.from(table).update(row).eq("id", op.id).select("id");
+      const part = op.fields ? Object.fromEntries(Object.entries(row).filter(([k]) => op.fields!.includes(k) || along.includes(k))) : row;
+      if (!Object.keys(part).length) return { error: null };
+      const r = await c.from(table).update(part).eq("id", op.id).select("id");
       if (r.error || r.data.length) return r;
       isGone = !(await isThere(c, table, op.id));
       if (isGone) return r;
@@ -894,28 +899,29 @@ async function apply(c: SupabaseClient, op: Op) {
   };
   switch (op.kind) {
     case "event": {
-      // Only my answer: the plan stays as it is there. When it is gone, so is the question.
-      if (op.edit && op.answer) {
-        const mine = item as CalEvent;
-        // "Yes" to Saturday isn't a yes to the Sunday somebody has moved it to since: the download that follows asks again.
+      const mine = item as CalEvent;
+      // "Yes" to Saturday isn't a yes to the Sunday somebody has moved it to since: the download that follows asks again.
+      const answer = async () => {
         if (mine.rsvp?.[LOCAL_ME]) {
           const [there] = (check(await c.from("events").select("starts_at, ends_at").eq("id", op.id)).data ?? []) as Pick<EventRow, "starts_at" | "ends_at">[];
           if (!there || Date.parse(there.starts_at) !== mine.start || Date.parse(there.ends_at) !== mine.end) return;
         }
         await syncResponse(c, mine, me);
-        break;
-      }
+      };
+      // Only my answer: the plan stays as it is there. When it is gone, so is the question.
+      if (op.edit && op.answer) { await answer(); break; }
       const row = eventRow(item as never);
       const r = await write(row);
       // The poll it was made from is gone: the plan stands without it.
       if (isWithoutParent(r)) check(await write({ ...row, from_poll_id: null }));
       else check(r);
       if (isGone) return;
-      await syncResponse(c, item as CalEvent, me);
+      if (!op.fields) await syncResponse(c, mine, me);
+      else if (op.fields.includes(MY_ANSWER)) await answer();
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
       // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
       const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
-      if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === (item as CalEvent).start)) {
+      if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === mine.start)) {
         check(await c.from("polls").update({ event_id: row.id }).eq("id", poll!.id).eq("confirmed_option_id", won.id).is("event_id", null));
       }
       break;
@@ -940,6 +946,9 @@ async function apply(c: SupabaseClient, op: Op) {
         if (!isWithoutParent(r)) { check(r); return; }
       }
       let r = await write(row);
+      // No hour without a day, no length without an hour: when somebody took away meanwhile what mine needs, or gave it an
+      // hour while I took the day away, all three go up as they are here.
+      if (r.error?.code === "23514" && op.fields?.some((k) => WHEN_COLUMNS.includes(k))) r = await write(row, WHEN_COLUMNS);
       // Database without the detail columns yet (WCW-058 migration not applied). An only-me
       // to-do must never reach the space as a plain, visible one: it waits on this device.
       if (r.error && DETAIL_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {

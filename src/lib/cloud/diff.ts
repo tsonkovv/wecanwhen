@@ -2,8 +2,8 @@
  * Turns a local state change into sync operations and merges a cloud pull with
  * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
  */
-import type { CalEvent, Poll, State, Task } from "../store";
-import { LOCAL_ME, type CloudData } from "./mapping";
+import type { CalEvent, Poll, ShopItem, State, Task } from "../store";
+import { eventRow, LOCAL_ME, shopRow, taskRow, type CloudData } from "./mapping";
 
 export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate" | "ask";
 export type OpKind = "space" | "member" | "profile" | ItemKind;
@@ -54,6 +54,12 @@ export interface Op {
    * still theirs and not done: a "Yes, I'll do it" from a phone that is behind undoes nothing (WCW-259).
    */
   assigned?: { from?: string };
+  /**
+   * plans, to-dos and grocery items: the columns this change touched, and MY_ANSWER. Only these go up (WCW-267): the rest of
+   * the row on this phone may be older than what somebody else made of it. Without it, as for something new or in a change
+   * from an older version, all of it goes up.
+   */
+  fields?: string[];
   /** The account refused it before, and it gets another try (WCW-245). Until it goes up nobody else can see it, the same as while it was held back. */
   again?: boolean;
   /**
@@ -110,6 +116,15 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
  */
 export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "activity", "task", "shopping", "note", "expense", "settlement", "budget", "mealTemplate", "meal", "ask"];
 
+/** Stands among the columns of a changed plan for my own answer to it, which has a table of its own. */
+export const MY_ANSWER = "rsvp";
+/** What goes up in parts: "me" stays as it is here, it is the same before and after. */
+const ROWS: { [K in ItemKind]?: (x: never) => object } = { event: eventRow, task: (t: Task) => taskRow(t, {}), shopping: (x: ShopItem) => shopRow(x) };
+/** What says nothing on its own: when the first changed, the others go along. An only-me to-do is never somebody else's job. */
+const ALONG: Record<string, string[]> = {
+  starts_at: ["ends_at", "all_day"], ends_at: ["starts_at", "all_day"], all_day: ["starts_at", "ends_at"], done: ["done_at"], done_at: ["done"], is_private: ["assignee_id"],
+};
+
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 /** Names this very change, not only its row. */
 export const opMark = (o: Op) => `${opKey(o)} ${o.n ?? ""}`;
@@ -148,7 +163,7 @@ export function diffState(prev: State, next: State): Op[] {
       if (was === x) continue;
       ops.push({
         kind, id: x.id, op: "put",
-        ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
+        ...(was ? { edit: true, ...changedFields(kind, was, x) } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
         ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
@@ -173,6 +188,18 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
 /** One field is all that differs. */
 const onlyThis = <T extends object>(field: keyof T, was: T, now: T) =>
   was[field] !== now[field] && ([...new Set([...Object.keys(was), ...Object.keys(now)])] as (keyof T)[]).every((k) => k === field || was[k] === now[k]);
+
+/** The columns in which the two differ (WCW-267). */
+function changedFields(kind: ItemKind, was: object, now: object): Pick<Op, "fields"> {
+  const row = ROWS[kind] as ((x: object) => object) | undefined;
+  if (!row) return {};
+  try {
+    const before = row(was) as Record<string, unknown>;
+    const changed = Object.entries(row(now)).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])).flatMap(([k]) => [k, ...(ALONG[k] ?? [])]);
+    if (kind === "event" && (was as CalEvent).rsvp?.[LOCAL_ME] !== (now as CalEvent).rsvp?.[LOCAL_ME]) changed.push(MY_ANSWER);
+    return { fields: [...new Set(changed)] };
+  } catch { return {}; } // a damaged time: it is the upload's to say so
+}
 
 /** Opened again: how it was closed. */
 const openedFrom = (was: Poll | undefined, now: Poll): Pick<Op, "opened"> =>
@@ -244,6 +271,8 @@ function follow(was: Op, o: Op): Op {
   if (was.op === "put") {
     if (was.change && o.change) next.change = { ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) };
     else delete next.change;
+    if (was.fields && o.fields) next.fields = both(was.fields, o.fields);
+    else delete next.fields;
   }
   return next;
 }

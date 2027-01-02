@@ -195,7 +195,7 @@ describe("diff and outbox", () => {
 
   it("emits a put for changed rows, saying which were there before, and a del for removed rows", () => {
     const next = { ...base, tasks: [{ ...base.tasks[0], done: true }, { id: "t2", spaceId: S, title: "Dishes", done: false, createdAt: 0 }] };
-    expect(diffState(base, next)).toEqual([{ kind: "task", id: "t1", op: "put", edit: true }, { kind: "task", id: "t2", op: "put" }]);
+    expect(diffState(base, next)).toEqual([{ kind: "task", id: "t1", op: "put", edit: true, fields: ["done", "done_at"] }, { kind: "task", id: "t2", op: "put" }]);
     expect(diffState(next, { ...next, tasks: [] })).toEqual([{ kind: "task", id: "t1", op: "del" }, { kind: "task", id: "t2", op: "del" }]);
   });
 
@@ -1186,6 +1186,177 @@ describe("sync engine (WCW-036)", () => {
       store.actions.putTask({ ...store.getState().tasks[0], assignee: JAMIE });
       await sync.syncNow();
       expect(db.rows("tasks")).toMatchObject([{ title: "Glass", assignee_id: JAMIE }]);
+    });
+  });
+
+  describe("two people change different things about one plan, to-do or grocery item, and this phone is behind (WCW-267)", () => {
+    const X1 = "00000000-0000-0000-0000-0000000000e7";
+    const sat = { starts_at: "2026-12-19T18:00:00.000Z", ends_at: "2026-12-19T20:00:00.000Z" }, sun = { starts_at: "2026-12-20T18:00:00.000Z", ends_at: "2026-12-20T20:00:00.000Z" };
+    const mine = <K extends "events" | "tasks" | "shopping">(key: K): State[K][number] => store.getState()[key][0];
+    const edit = (key: "events" | "shopping", patch: object) => store.actions.put(key, { ...mine(key), ...patch } as never);
+    const editTask = (patch: object) => store.actions.editTask(X1, { ...mine("tasks"), ...patch } as never);
+    /** This phone has the row; then somebody else changes it. */
+    async function behind(table: string, row: object, theirs: object = {}) {
+      db.tables[table] = [{ id: X1, space_id: S, created_at: "2026-12-10T10:00:00Z", ...row }];
+      await boot(linked({ tasks: [] }));
+      Object.assign(db.rows(table)[0], theirs);
+    }
+    const plan = { title: "Dinner", ...sat, all_day: false, note: null, from_poll_id: null }, todo = { title: "Bins", due_on: "2026-12-15", assignee_id: null, done: false }, milk = { title: "Milk", qty: "1 l", done: false };
+
+    it("a plan renamed here and moved there: it has the new name and the new day", async () => {
+      await behind("events", plan, sun);
+      edit("events", { title: "Late dinner" });
+      await sync.syncNow();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner", ...sun }]);
+      expect([store.getState().events.map((e) => [e.title, e.start]), outbox()]).toEqual([[["Late dinner", Date.parse(sun.starts_at)]], []]);
+    });
+    it("a plan moved here and renamed there: the same", async () => {
+      await behind("events", plan, { title: "Late dinner", note: "Bring wine" });
+      edit("events", { start: Date.parse(sun.starts_at), end: Date.parse(sun.ends_at) });
+      await sync.syncNow();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner", note: "Bring wine", ...sun }]);
+    });
+    it("only its end changed here: start and end go up together, so that the plan never ends before it starts", async () => {
+      await behind("events", plan, { starts_at: "2026-12-21T18:00:00.000Z", ends_at: "2026-12-21T20:00:00.000Z" });
+      edit("events", { end: Date.parse("2026-12-19T21:00:00Z") });
+      await sync.syncNow();
+      expect(db.rows("events")).toMatchObject([{ starts_at: sat.starts_at, ends_at: "2026-12-19T21:00:00.000Z" }]);
+    });
+    it("how much of a grocery item changed here, bought there: it stays bought", async () => {
+      await behind("shopping_items", milk, { done: true, done_by: JAMIE, done_at: "2026-12-14T09:59:00Z" });
+      store.actions.editShopping({ ...mine("shopping"), qty: "2 l" });
+      await sync.syncNow();
+      expect(db.rows("shopping_items")).toMatchObject([{ qty: "2 l", done: true, done_at: "2026-12-14T09:59:00Z" }]);
+      expect(store.getState().shopping[0]).toMatchObject({ qty: "2 l", done: true });
+    });
+    it("bought here, renamed there: both", async () => {
+      await behind("shopping_items", milk, { title: "Oat milk", qty: "3 l" });
+      store.actions.toggleShopping(X1);
+      await sync.syncNow();
+      expect(db.rows("shopping_items")).toMatchObject([{ title: "Oat milk", qty: "3 l", done: true, done_at: "2026-12-14T10:00:00.000Z" }]);
+    });
+    it("a to-do's day changed here, ticked there: it stays ticked", async () => {
+      await behind("tasks", todo, { done: true, done_by: JAMIE, done_at: "2026-12-14T09:59:00Z" });
+      editTask({ due: "2026-12-18" });
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ due_on: "2026-12-18", done: true, done_at: "2026-12-14T09:59:00Z", edited_at: "2026-12-14T10:00:00.000Z" }]);
+    });
+    it("ticked here, renamed and given another day there: all of it", async () => {
+      await behind("tasks", todo, { title: "Bins and glass", due_on: "2026-12-20", assignee_id: JAMIE });
+      store.actions.toggleTask(X1);
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Bins and glass", due_on: "2026-12-20", assignee_id: JAMIE, done: true, done_at: "2026-12-14T10:00:00.000Z" }]);
+    });
+    it("one untick says that nobody did it, also when the tick is from somebody else", async () => {
+      await behind("tasks", { ...todo, done: true, done_by: JAMIE, done_at: "2026-12-14T09:00:00Z" }, { title: "Glass" });
+      store.actions.toggleTask(X1);
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ title: "Glass", done: false, done_at: null }]);
+    });
+    it("a turn of a chore done here, its place changed there: the next turn comes, at the new place", async () => {
+      await behind("tasks", { ...todo, repeat: { every: "week", interval: 1, start: "2026-12-15" }, due_time: null, minutes: null, place: null }, { place: "Back yard" });
+      store.actions.finishTask(X1);
+      await sync.syncNow();
+      expect(db.rows("tasks")).toMatchObject([{ place: "Back yard", due_on: "2026-12-22", done: false, done_at: "2026-12-14T10:00:00.000Z" }]);
+    });
+    it("several changes that wait together all go up, and nothing else", async () => {
+      await behind("events", plan, { note: "Bring wine" });
+      online(false);
+      edit("events", { title: "Late dinner" });
+      edit("events", { start: Date.parse(sun.starts_at), end: Date.parse(sun.ends_at) });
+      await backOnline();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner", note: "Bring wine", ...sun }]);
+    });
+    it("the same thing changed on both: the later one to get there counts, as before", async () => {
+      await behind("events", plan, { title: "Brunch" });
+      edit("events", { title: "Late dinner" });
+      await sync.syncNow();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner" }]);
+    });
+    it("something new that is changed before it ever went up goes up whole", async () => {
+      await boot(linked({ tasks: [] }));
+      online(false);
+      const id = store.actions.addEvent({ spaceId: S, title: "Dinner", start: Date.parse(sat.starts_at), end: Date.parse(sat.ends_at), allDay: false });
+      edit("events", { title: "Late dinner" });
+      await backOnline();
+      expect(db.rows("events")).toMatchObject([{ id, space_id: S, title: "Late dinner", ...sat }]);
+    });
+    it("a change an older version of the app left waiting still goes up whole, also with a new one on top", async () => {
+      db.tables.events = [{ id: X1, space_id: S, created_at: "2026-12-10T10:00:00Z", ...plan }];
+      online(false);
+      const event = { id: X1, spaceId: S, title: "Late dinner", start: Date.parse(sun.starts_at), end: Date.parse(sun.ends_at), allDay: false };
+      await boot(linked({ tasks: [], events: [event] }), [{ kind: "event", id: X1, op: "put", edit: true, n: "1" }]);
+      edit("events", { note: "Bring wine" });
+      await backOnline();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner", note: "Bring wine", ...sun }]);
+    });
+    it("renamed and answered here, moved there: the name counts, the yes was to the old day and doesn't", async () => {
+      await behind("events", plan, sun);
+      online(false);
+      edit("events", { title: "Late dinner" });
+      store.actions.answerEvent(X1, "going");
+      await backOnline();
+      expect(db.rows("events")).toMatchObject([{ title: "Late dinner", ...sun }]);
+      expect([db.rows("event_responses"), store.getState().events[0].rsvp]).toEqual([[], undefined]);
+    });
+    it("answered and renamed here, and nobody moved it: both count, whichever came first", async () => {
+      await behind("events", plan);
+      online(false);
+      store.actions.answerEvent(X1, "going");
+      edit("events", { title: "Late dinner" });
+      await backOnline();
+      expect([db.rows("events"), db.rows("event_responses")]).toMatchObject([[{ title: "Late dinner" }], [{ event_id: X1, member_id: MY, answer: "going" }]]);
+    });
+    it("only renamed here: my yes to the old day isn't given again to the day somebody moved it to", async () => {
+      await behind("events", plan);
+      store.actions.answerEvent(X1, "going");
+      await sync.syncNow();
+      Object.assign(db.rows("events")[0], sun);
+      db.tables.event_responses = []; // the database takes the answers to the old day away (20261227090000_moved_plan_answers.sql)
+      edit("events", { title: "Late dinner" });
+      await sync.syncNow();
+      expect([db.rows("events"), db.rows("event_responses")]).toMatchObject([[{ title: "Late dinner", ...sun }], []]);
+      expect(store.getState().events[0].rsvp).toBeUndefined();
+    });
+
+    describe("when a to-do is: its day, its hour and how long it takes hold together in the database", () => {
+      const at6 = { ...todo, due_time: "18:00", minutes: 45, kind: null, place: null, note: null, is_private: false };
+      /** No hour without a day, no length without an hour (20261215054500_task_details.sql). */
+      const holdsTogether = () => {
+        db.hook = (c) => {
+          if (c.table !== "tasks" || c.action !== "update") return;
+          const r = { ...db.rows("tasks")[0], ...(c.payload as Row) };
+          if ((r.due_time && !r.due_on) || (r.minutes && !r.due_time)) return { error: { code: "23514", message: 'new row for relation "tasks" violates check constraint' }, status: 400 };
+        };
+      };
+      it("another hour here, another day there: both", async () => {
+        await behind("tasks", at6, { due_on: "2026-12-20" });
+        holdsTogether();
+        editTask({ time: "19:00" });
+        await sync.syncNow();
+        expect(db.rows("tasks")).toMatchObject([{ due_on: "2026-12-20", due_time: "19:00", minutes: 45 }]);
+      });
+      it("another hour here, no day any more there: it is on again, when I said", async () => {
+        await behind("tasks", at6, { due_on: null, due_time: null, minutes: null, title: "Glass" });
+        holdsTogether();
+        editTask({ time: "19:00" });
+        await sync.syncNow();
+        expect(db.rows("tasks")).toMatchObject([{ title: "Glass", due_on: "2026-12-15", due_time: "19:00", minutes: 45 }]);
+        expect([outbox(), status().error]).toEqual([[], undefined]);
+      });
+      it("no day any more here, an hour added there: it has neither", async () => {
+        await behind("tasks", { ...at6, due_time: null, minutes: null }, { due_time: "19:00", minutes: 30, title: "Glass" });
+        holdsTogether();
+        editTask({ due: undefined });
+        await sync.syncNow();
+        expect(db.rows("tasks")).toMatchObject([{ title: "Glass", due_on: null, due_time: null, minutes: null }]);
+      });
+      it("made only mine here, given to somebody else there: it is mine alone", async () => {
+        await behind("tasks", { ...at6, assignee_id: MY }, { assignee_id: JAMIE });
+        editTask({ private: true });
+        await sync.syncNow();
+        expect(db.rows("tasks")).toMatchObject([{ is_private: true, assignee_id: MY }]);
+      });
     });
   });
 
@@ -2782,6 +2953,37 @@ describe("two windows on one device (WCW-233)", () => {
     await tick(1000);
     expect(up()).toEqual(["Eggs", "Milk"]);
     expect([list(a), list(b), outbox()]).toEqual([["Eggs", "Milk"], ["Eggs", "Milk"], []]);
+  });
+
+  it("an amount changed at the very moment the other window saves a download in which the item is bought: both (WCW-267)", async () => {
+    partnerAdds("Milk");
+    const a = await openWindow(), b = await openWindow();
+    await a.sync.syncNow();
+    await tick(5);
+    Object.assign(db.rows("shopping_items")[0], { done: true, done_at: "2026-12-25T10:00:00Z" });
+    meanwhile = { key: DATA, act: () => a.store.actions.editShopping({ ...a.store.getState().shopping[0], qty: "2 l" }) };
+    await b.sync.syncNow();
+    await tick(1000);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Milk", qty: "2 l", done: true, done_at: "2026-12-25T10:00:00Z" }]);
+    for (const w of [a, b]) expect(w.store.getState().shopping).toMatchObject([{ title: "Milk", qty: "2 l", done: true }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("one thing changed in two windows while somebody else changes a third part of it: all of it stands (WCW-267)", async () => {
+    partnerAdds("Milk");
+    const a = await openWindow(), b = await openWindow();
+    await a.sync.syncNow();
+    await tick(5);
+    offline();
+    a.store.actions.editShopping({ ...a.store.getState().shopping[0], qty: "2 l" });
+    await tick(5);
+    b.store.actions.editShopping({ ...b.store.getState().shopping[0], title: "Oat milk" });
+    await tick(5);
+    Object.assign(db.rows("shopping_items")[0], { done: true, done_at: "2026-12-25T10:00:00Z" });
+    online();
+    await tick(3000);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Oat milk", qty: "2 l", done: true, done_at: "2026-12-25T10:00:00Z" }]);
+    expect([waiting(), outbox()]).toEqual([0, []]);
   });
 
   it("something added at the very moment the other window saves the outbox still goes up", async () => {
