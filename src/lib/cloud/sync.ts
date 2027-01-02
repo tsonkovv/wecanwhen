@@ -1405,6 +1405,9 @@ export async function claimInvite(token: string, link?: InviteNames): Promise<st
   if (link && alreadyIn(getState().spaces, spaceLabel, getState().profile.name, link)) throw new InviteError("", "inside");
   const { data, error, status } = await c.rpc("claim_invitation", { p_token: token });
   if (error) throw inviteFailure(error, status);
+  // A place that waited for them has the name the inviter typed, or "Former member". It is theirs only now, so now their
+  // name goes there too (WCW-275). Not when there is none: the download drops one that is only the start of their address.
+  if (getState().profile.name) add([{ kind: "profile", id: "me", op: "put" }]);
   await syncNow();
   return data as string;
 }
