@@ -45,11 +45,32 @@ export const stripe: StripeGateway = {
   async retrieveSubscription(id) {
     return (await stripeClient.subscriptions.retrieve(id)) as unknown as StripeSubscriptionLike;
   },
+  async subscriptionsOf(customerId) {
+    return (await stripeClient.subscriptions.list({ customer: customerId, limit: 100 })).data as unknown as StripeSubscriptionLike[];
+  },
+  async subscriptionsForSpace(spaceId) {
+    const r = await stripeClient.subscriptions.search({ query: `metadata['wcw_space_id']:'${spaceId}'`, limit: 100 });
+    return r.data as unknown as StripeSubscriptionLike[];
+  },
+  async checkoutSessionsOf(customerId) {
+    return (await stripeClient.checkout.sessions.list({ customer: customerId, limit: 100 })).data as unknown as StripeCheckoutSessionLike[];
+  },
+  async expireCheckoutSession(id) {
+    await stripeClient.checkout.sessions.expire(id);
+  },
   async retrieveCheckoutSession(id) {
-    return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price"] })) as unknown as StripeCheckoutSessionLike;
+    return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price", "payment_intent.latest_charge"] })) as unknown as StripeCheckoutSessionLike;
   },
   async cancelSubscriptionNow(id) {
     await stripeClient.subscriptions.cancel(id, { prorate: false, invoice_now: false });
+  },
+  async invoicesPaidBy(paymentIntentId) {
+    const r = await stripeClient.invoicePayments.list({
+      payment: { type: "payment_intent", payment_intent: paymentIntentId },
+      expand: ["data.invoice"],
+      limit: 100,
+    });
+    return r.data.map((p) => p.invoice) as unknown as Record<string, unknown>[];
   },
   async priceIdForLookupKey(key) {
     const r = await stripeClient.prices.list({ lookup_keys: [key], active: true, limit: 1 });
@@ -70,7 +91,7 @@ export const stripe: StripeGateway = {
         client_reference_id: p.spaceId,
         metadata: meta,
         // Recurring: the subscription carries the space. One-time (lifetime): the payment does.
-        ...(p.mode === "subscription" ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
+        ...(p.mode === "subscription" ? { subscription_data: { metadata: meta, description: p.description } } : { payment_intent_data: { metadata: meta } }),
         // In-page Payment Element (WCW-130): no Stripe page to come back from, so a return URL only.
         ...(p.ui === "elements"
           ? { ui_mode: "elements" as const, return_url: p.returnUrl }
@@ -84,10 +105,10 @@ export const stripe: StripeGateway = {
     );
     if (p.ui === "elements") {
       if (!s.client_secret) throw new Error("checkout session has no client secret");
-      return { clientSecret: s.client_secret };
+      return { id: s.id, clientSecret: s.client_secret };
     }
     if (!s.url) throw new Error("checkout session has no url");
-    return { url: s.url };
+    return { id: s.id, url: s.url };
   },
   async createGiftCheckoutSession(p, idempotencyKey) {
     // No space yet: the gift is stored by the webhook and redeemed later by code.
@@ -143,8 +164,7 @@ export const store: BillingStore = {
   beginEvent: (id, type, created) => rpc("billing_begin_event", { p_id: id, p_type: type, p_created: created }),
   finishEvent: (id, outcome, error) => rpc("billing_finish_event", { p_id: id, p_outcome: outcome, p_error: error ?? null }),
   applySubscription: (snapshot) => rpc("billing_apply_subscription", { p: snapshot }),
-  revokeForRefund: (customer, created, reason) =>
-    rpc("billing_revoke_for_refund", { p_customer: customer, p_charge_created: created, p_reason: reason }),
+  revokeSubscriptionForRefund: (id, reason) => rpc("billing_revoke_subscription_for_refund", { p_subscription: id, p_reason: reason }),
   applyLifetime: (pass) => rpc("billing_apply_lifetime", { p: pass }),
   revokeLifetimeForRefund: (pi, reason) => rpc("billing_revoke_lifetime_for_refund", { p_payment_intent: pi, p_reason: reason }),
   applyGift: (gift) => rpc("billing_apply_gift", { p: gift }),

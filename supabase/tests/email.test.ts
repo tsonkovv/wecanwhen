@@ -45,7 +45,12 @@ describe("renderEmail", () => {
 
   it("pro on tells lifetime buyers there is nothing to renew", () => {
     expect(renderEmail("pro_on", { name: "Cy", spaceName: "Trip", lifetime: true }, NOW).text).toContain("nothing to renew");
-    expect(renderEmail("pro_on", { name: "Cy", spaceName: "Trip" }, NOW).text).toContain("Manage billing");
+    // the way there as the app names it; plans can't be switched, so no "change"
+    for (const part of ["text", "html"] as const) {
+      const mail = renderEmail("pro_on", { name: "Cy", spaceName: "Trip" }, NOW)[part];
+      expect(mail).toContain("To cancel or update your card, open Settings in the app, then WeCanWhen Pro, then Manage billing.");
+      expect(mail).not.toMatch(/under You|change or cancel/);
+    }
   });
 
   it("has no tracking pixels or remote fonts", () => {

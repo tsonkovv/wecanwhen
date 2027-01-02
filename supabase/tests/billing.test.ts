@@ -4,7 +4,7 @@
  * Only the Stripe HTTP API is faked (in memory). Runs the same request handlers
  * the Edge Functions serve.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import Stripe from "stripe";
 import {
@@ -81,7 +81,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     beginEvent: (id, type, created) => svc("billing_begin_event", [id, type, created]),
     finishEvent: async (id, outcome, error) => void (await svc("billing_finish_event", [id, outcome, error ?? null])),
     applySubscription: (s) => svc("billing_apply_subscription", [JSON.stringify(s)]),
-    revokeForRefund: (c, t, r) => svc("billing_revoke_for_refund", [c, t, r]),
+    revokeSubscriptionForRefund: (id, r) => svc("billing_revoke_subscription_for_refund", [id, r]),
     applyLifetime: (l) => svc("billing_apply_lifetime", [JSON.stringify(l)]),
     revokeLifetimeForRefund: (pi, r) => svc("billing_revoke_lifetime_for_refund", [pi, r]),
     applyGift: (g) => svc("billing_apply_gift", [JSON.stringify(g)]),
@@ -128,13 +128,16 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       if (!s) throw new Error(`no such subscription ${id}`);
       return structuredClone(s);
     }
+    failNextCancel = false;
     async cancelSubscriptionNow(id: string) {
+      if (this.failNextCancel) { this.failNextCancel = false; throw new Error("stripe unavailable"); }
       this.cancelled.push(id);
       this.update(id, { status: "canceled", ended_at: nowSec() });
     }
     async priceIdForLookupKey(k: ProLookupKey | LifetimeLookupKey | GiftLookupKey) { return this.prices.get(k as ProLookupKey) ?? null; }
     async createGiftCheckoutSession(p: GiftCheckoutParams, key: string) {
       this.giftSessions.push({ p, key });
+      this.openSession("payment", p.customer, p.buyerId);
       return { url: `https://checkout.stripe.test/g/${this.giftSessions.length}` };
     }
     /** What Stripe does when the buyer pays a gift Checkout. */
@@ -143,17 +146,20 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const pr = (GIFT_PRICES as Record<string, { currency: string; amountMinor: number }>)[key] ?? LIFETIME_PRICES[key as LifetimeLookupKey];
       const n = this.checkoutSessions.size + 1;
       const cs: StripeCheckoutSessionLike = {
-        id: `cs_${this.run}g${n}`, mode: "payment", payment_status: paymentStatus, customer: p.customer,
+        id: `cs_${this.run}g${n}`, mode: "payment", status: "complete", client_reference_id: p.buyerId, payment_status: paymentStatus, customer: p.customer,
         payment_intent: `pi_${this.run}g${n}`, created: nowSec(), metadata: { wcw_gift: p.kind, wcw_buyer_id: p.buyerId },
         line_items: { data: [{ price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: null } }] },
       };
       this.checkoutSessions.set(cs.id, cs);
       return cs;
     }
-    async retrieveCheckoutSession(id: string) {
+    /** Payments given back in full. */
+    refunded = new Set<string>();
+    async retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike> {
       const s = this.checkoutSessions.get(id);
       if (!s) throw new Error(`no such checkout session ${id}`);
-      return structuredClone(s);
+      const pi = s.payment_intent as string | null; // read by its id, a session comes with its payment and that one's latest charge
+      return structuredClone({ ...s, payment_intent: pi && { id: pi, latest_charge: { refunded: this.refunded.has(pi) } } });
     }
     /** What Stripe does when the customer pays a one-time (lifetime) Checkout. */
     payOnce(p: CheckoutSessionParams, paymentStatus = "paid"): StripeCheckoutSessionLike {
@@ -161,7 +167,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const pr = LIFETIME_PRICES[key];
       const n = this.checkoutSessions.size + 1;
       const cs: StripeCheckoutSessionLike = {
-        id: `cs_${this.run}${n}`, mode: "payment", payment_status: paymentStatus, customer: p.customer,
+        id: `cs_${this.run}${n}`, mode: "payment", status: "complete", client_reference_id: p.spaceId, payment_status: paymentStatus, customer: p.customer,
         payment_intent: `pi_${this.run}${n}`, created: nowSec(), metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
         line_items: { data: [{ price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: null } }] },
       };
@@ -170,9 +176,59 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     }
     run = Math.random().toString(36).slice(2, 8);
     async createCustomer() { return `cus_${this.run}${++this.customers}`; }
+    private openSession(mode: string, customer: string, reference: string): string {
+      const id = `cs_${this.run}${this.checkoutSessions.size + 1}`;
+      this.checkoutSessions.set(id, { id, mode, status: "open", client_reference_id: reference, payment_status: "unpaid", customer, payment_intent: null, created: nowSec(), metadata: {} });
+      return id;
+    }
+    /** Like Stripe: a key seen before gets its first answer again, whatever became of that session, and is refused with other parameters. */
+    private answers = new Map<string, { asked: string; id: string }>();
     async createCheckoutSession(p: CheckoutSessionParams, key: string) {
+      const asked = JSON.stringify(p);
+      const seen = this.answers.get(key);
+      if (seen && seen.asked !== asked) throw new Error("Keys for idempotent requests can only be used with the same parameters they were first used with.");
       this.sessions.push({ p, key });
-      return { url: `https://checkout.stripe.test/c/${this.sessions.length}` };
+      const id = seen?.id ?? this.openSession(p.mode, p.customer, p.spaceId);
+      this.answers.set(key, { asked, id });
+      return { id, url: `https://checkout.stripe.test/c/${id}` };
+    }
+    failNextSessionList = false;
+    async checkoutSessionsOf(customer: string) {
+      if (this.failNextSessionList) { this.failNextSessionList = false; throw new Error("stripe unavailable"); }
+      return structuredClone([...this.checkoutSessions.values()].filter((c) => c.customer === customer).reverse());
+    }
+    failNextExpire = false;
+    async expireCheckoutSession(id: string) {
+      if (this.failNextExpire) { this.failNextExpire = false; throw new Error("stripe unavailable"); }
+      const c = this.checkoutSessions.get(id)!;
+      if (c.status !== "open") throw new Error(`Only Checkout Sessions with a status in ["open"] can be expired. This Checkout Session has a status of \`${c.status}\`.`);
+      this.checkoutSessions.set(id, { ...c, status: "expired" });
+    }
+    failNextSearch = false;
+    async subscriptionsForSpace(space: string) {
+      if (this.failNextSearch) { this.failNextSearch = false; throw new Error("stripe unavailable"); }
+      return structuredClone([...this.subs.values()].filter((x) => x.metadata.wcw_space_id === space));
+    }
+    failNextSubscriptionList = false;
+    /** Stripe's default list: everything that hasn't ended. */
+    async subscriptionsOf(customer: string) {
+      if (this.failNextSubscriptionList) { this.failNextSubscriptionList = false; throw new Error("stripe unavailable"); }
+      return structuredClone([...this.subs.values()].filter((s) => s.customer === customer && !["canceled", "incomplete_expired"].includes(s.status)));
+    }
+    /** Payment → the invoices it paid (Stripe's invoice payments, with the invoice expanded). */
+    invoices = new Map<string, Record<string, unknown>[]>();
+    failNextInvoiceLookup = false;
+    async invoicesPaidBy(pi: string) {
+      if (this.failNextInvoiceLookup) { this.failNextInvoiceLookup = false; throw new Error("stripe unavailable"); }
+      return structuredClone(this.invoices.get(pi) ?? []);
+    }
+    /** What Stripe does when a subscription's invoice is paid, the first one or a renewal: the charge. It names no invoice (gone from the API since 2025-03-31). */
+    payInvoice(subId: string, created = nowSec()): Record<string, unknown> {
+      const sub = this.subs.get(subId)!;
+      const n = this.invoices.size + 1;
+      const pi = `pi_${this.run}i${n}`;
+      this.invoices.set(pi, [{ id: `in_${this.run}${n}`, parent: { type: "subscription_details", subscription_details: { subscription: subId } } }]);
+      return { id: `ch_${this.run}${n}`, customer: sub.customer, payment_intent: pi, amount: 499, amount_refunded: 0, refunded: false, created };
     }
     portalFlows: Array<string | undefined> = [];
     async createPortalSession(c: string, ret: string, flow?: string) {
@@ -181,13 +237,13 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     }
 
     /** What Stripe does when the customer pays in hosted Checkout. */
-    pay(p: CheckoutSessionParams, status = "active"): StripeSubscriptionLike {
+    pay(p: CheckoutSessionParams, status = "active", created = nowSec()): StripeSubscriptionLike {
       const key = [...this.prices].find(([, id]) => id === p.priceId)![0] as ProLookupKey;
       const pr = PRO_PRICES[key];
       const id = `sub_${this.run}${this.subs.size + 1}`;
       const sub: StripeSubscriptionLike = {
-        id, customer: p.customer, status, cancel_at_period_end: false, ended_at: null, trial_end: null, created: nowSec(),
-        metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
+        id, customer: p.customer, status, cancel_at_period_end: false, cancel_at: null, ended_at: null, trial_end: null, created,
+        metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId }, description: p.description ?? null,
         items: { data: [{ current_period_end: nowSec() + 30 * 86400,
           price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: { interval: pr.interval } } }] },
       };
@@ -211,10 +267,12 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     const res = await webhook()(new Request("https://fn.test/stripe-webhook", { method: "POST", headers: { "stripe-signature": sig }, body: payload }));
     return { status: res.status, body: (await res.json()) as { outcome?: string; error?: string } };
   }
+  /** Stripe's event after the whole charge was given back. */
+  const refundOf = (charge: Record<string, unknown>) => event("charge.refunded", { ...charge, refunded: true, amount_refunded: charge.amount });
   const subEvent = (type: string, subId: string) => event(type, fake.subs.get(subId) as unknown as Record<string, unknown>);
 
-  async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config) {
-    const res = await checkoutHandler({ store, stripe: fake, config: cfg, userScope })(
+  async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config, now?: () => Date) {
+    const res = await checkoutHandler({ store, stripe: fake, config: cfg, userScope, now })(
       new Request("https://fn.test/billing-checkout", {
         method: "POST",
         headers: { "content-type": "application/json", origin: config.appOrigin, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -223,10 +281,10 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     return { status: res.status, body: (await res.json()) as { url?: string; error?: string; message?: string }, headers: res.headers };
   }
   /** Owner buys Pro for the space and Stripe confirms it via webhook. */
-  async function buyPro(owner: string, space: string, plan = "monthly", currency = "EUR") {
+  async function buyPro(owner: string, space: string, plan = "monthly", currency = "EUR", daysAgo = 0) {
     const r = await checkout(owner, { space_id: space, plan, currency });
     expect(r.status).toBe(200);
-    const sub = fake.pay(fake.sessions.at(-1)!.p);
+    const sub = fake.pay(fake.sessions.at(-1)!.p, "active", nowSec() - daysAgo * 86400);
     const d = await deliver(event("checkout.session.completed", { id: "cs_test", mode: "subscription", subscription: sub.id }));
     expect(d.body.outcome).toBe("applied");
     return sub.id;
@@ -320,6 +378,161 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(new Set(subs.map((r) => r.space_id))).toEqual(new Set([a, b]));
       expect(subs[0].unit_amount_minor).toBe(subs[1].unit_amount_minor);
       expect((await checkout(owner, { space_id: b, plan: "monthly", currency: "EUR" })).status).toBe(409);
+    });
+
+    it("each Pro plan of one payer gets its own neutral description for Stripe's portal, never the space's name or kind (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const described = () => fake.sessions.at(-1)!.p.description;
+      const first = await buyPro(owner, await newSpace(owner));
+      expect(described()).toBe("WeCanWhen Pro, space 1");
+      await buyPro(owner, await newSpace(owner), "annual", "CZK");
+      expect(described()).toBe("WeCanWhen Pro, space 2");
+      // the first one ends, which leaves one plan: the next must not read like it
+      fake.update(first, { status: "canceled", ended_at: nowSec() });
+      await buyPro(owner, await newSpace(owner));
+      expect(described()).toBe("WeCanWhen Pro, space 3");
+      // plans from before this have no description and still count; a first payment that never went through doesn't
+      for (const id of [...fake.subs.keys()]) fake.update(id, { description: null });
+      fake.pay(fake.sessions[0].p, "incomplete");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      expect(described()).toBe("WeCanWhen Pro, space 3");
+      // newSpace calls every space "Test home", a household
+      expect(JSON.stringify(fake.sessions)).not.toMatch(/test home|household/i);
+
+      // bought once, so not in the portal's list of subscriptions: nothing to count
+      fake.failNextSubscriptionList = true;
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, { ...config, ladder: true });
+      expect(described()).toBeUndefined();
+      expect(fake.failNextSubscriptionList).toBe(true);
+    });
+
+    it("the plans can't be counted: the checkout opens without a description, and a second tap within the minute works too (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const at = new Date();
+      const tap = () => checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, config, () => at);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      fake.failNextSubscriptionList = true;
+      expect((await tap()).status).toBe(200);
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining("stripe unavailable"));
+      logged.mockRestore();
+      expect(fake.sessions.at(-1)!.p.description).toBeUndefined();
+      // counted this time, so the parameters differ: Stripe would refuse the same idempotency key
+      expect((await tap()).status).toBe(200);
+      expect(fake.sessions.at(-1)!.p.description).toBe("WeCanWhen Pro, space 1");
+    });
+
+    /** The session the buyer is sent to, by the address the checkout answered with. */
+    const sentTo = (r: { status: number; body: { url?: string } }) => {
+      expect(r.status).toBe(200);
+      return fake.checkoutSessions.get(r.body.url!.split("/").at(-1)!)!;
+    };
+    const stateOf = (id: string) => fake.checkoutSessions.get(id)!.status;
+
+    it("opening another plan closes the space's earlier checkout; another space's checkout and a gift stay open (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const other = sentTo(await checkout(owner, { space_id: await newSpace(owner), plan: "monthly", currency: "EUR" }));
+      await fake.createGiftCheckoutSession({ customer: other.customer as string, priceId: "price_wcw_gift_year_eur", buyerId: owner, kind: "year", successUrl: "", cancelUrl: "", expiresAt: 0 }, "gift");
+      const gift = [...fake.checkoutSessions.keys()].at(-1)!;
+
+      const monthly = sentTo(await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }));
+      const yearly = sentTo(await checkout(owner, { space_id: space, plan: "annual", currency: "EUR" }));
+      expect(stateOf(monthly.id)).toBe("expired");
+      const pass = sentTo(await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, { ...config, ladder: true }));
+      expect(stateOf(yearly.id)).toBe("expired");
+      expect([pass.id, other.id, gift].map(stateOf)).toEqual(["open", "open", "open"]);
+    });
+
+    it("back to an earlier plan within the minute opens a fresh checkout, not the closed one (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const at = new Date();
+      const tap = async (plan: string) => sentTo(await checkout(owner, { space_id: space, plan, currency: "EUR" }, config, () => at));
+      const first = await tap("monthly");
+      expect((await tap("monthly")).id).toBe(first.id); // a double tap is still one checkout
+      expect(stateOf(first.id)).toBe("open");
+      for (const plan of ["annual", "monthly", "annual", "monthly"]) {
+        const now = await tap(plan);
+        expect(now.status, plan).toBe("open");
+        expect([...fake.checkoutSessions.values()].filter((c) => c.status === "open").map((c) => c.id), plan).toEqual([now.id]);
+      }
+    });
+
+    it("paid a moment ago, and Stripe's event hasn't reached us yet: no second checkout to pay (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const other = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      fake.pay(fake.sessions[0].p); // the database still says that Pro can be bought
+      for (const plan of ["monthly", "annual"]) {
+        expect(await checkout(owner, { space_id: space, plan, currency: "EUR" }), plan).toMatchObject({ status: 409, body: { error: "not_eligible", message: "This space already has Pro" } });
+      }
+      expect(fake.sessions).toHaveLength(1);
+
+      // a lifetime pass isn't a subscription: within its minute the paid checkout comes back
+      const at = new Date();
+      const buyPass = async () => sentTo(await checkout(owner, { space_id: other, plan: "lifetime", currency: "EUR" }, { ...config, ladder: true }, () => at));
+      const paid = await buyPass();
+      fake.checkoutSessions.set(paid.id, { ...paid, status: "complete" });
+      expect((await buyPass()).id).toBe(paid.id);
+    });
+
+    it("the earlier checkout can't be found or closed: logged, and the new one opens all the same (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const monthly = sentTo(await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        fake.failNextSessionList = true;
+        expect(sentTo(await checkout(owner, { space_id: space, plan: "annual", currency: "EUR" })).status).toBe("open");
+        expect(logged).toHaveBeenLastCalledWith(expect.stringContaining(space));
+        // found this time, and Stripe refuses to close the first of the two: the other one is closed all the same
+        fake.failNextExpire = true;
+        expect(sentTo(await checkout(owner, { space_id: space, plan: "monthly", currency: "CZK" })).status).toBe("open");
+        expect(logged).toHaveBeenLastCalledWith(expect.stringMatching(/cs_\w+.*stripe unavailable/));
+        expect(stateOf(monthly.id)).toBe("expired");
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("two payers, one space: the second payment is logged for a person to refund, and nothing is cancelled (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const admin = await newUser("Ben");
+      const space = await newSpace(owner);
+      const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
+      await as("authenticated", admin, "select public.claim_invitation($1)", [tok]);
+      await as("authenticated", owner, "update public.space_members set role = 'admin' where space_id = $1 and user_id = $2", [space, admin]);
+      // each has their own Stripe customer, so neither checkout can close the other
+      const [a, b] = [sentTo(await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" })), sentTo(await checkout(admin, { space_id: space, plan: "annual", currency: "EUR" }))];
+      expect([a, b].map((c) => stateOf(c.id))).toEqual(["open", "open"]);
+
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const [first, second] = fake.sessions.map(({ p }) => p);
+        const pay = async (p: CheckoutSessionParams) => {
+          const sub = fake.pay(p);
+          expect((await deliver(event("checkout.session.completed", { id: "cs_test", mode: "subscription", subscription: sub.id }))).body.outcome).toBe("applied");
+          return sub.id;
+        };
+        const ours = await pay(first);
+        expect(logged).not.toHaveBeenCalled();
+        const theirs = await pay(second);
+        expect(logged).toHaveBeenCalledOnce();
+        for (const id of [space, ours, theirs]) expect(logged).toHaveBeenCalledWith(expect.stringContaining(id));
+        expect(fake.cancelled).toEqual([]);
+        expect(await isPro(space)).toBe(true);
+
+        // Stripe can't be searched: the payment still counts
+        logged.mockClear();
+        fake.failNextSearch = true;
+        await pay(second);
+        expect(logged).toHaveBeenCalledWith(expect.stringContaining("stripe unavailable"));
+      } finally {
+        logged.mockRestore();
+      }
     });
   });
 
@@ -487,23 +700,171 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" })).status).toBe(200);
     });
 
+    it("cancelled in Stripe's portal with flexible billing (cancel_at, never cancel_at_period_end): Pro shows as ending, and as renewing again once resumed (WCW-272)", async () => {
+      const owner = await newUser("Ana");
+      const member = await newUser("Ben");
+      const space = await newSpace(owner);
+      const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
+      await as("authenticated", member, "select public.claim_invitation($1)", [tok]);
+      const subId = await buyPro(owner, space);
+      const periodEnd = fake.subs.get(subId)!.items.data[0].current_period_end;
+      /** What the app shows after Stripe's event: the status line of everyone in the space, and the payer's own sentence. */
+      const shown = async (patch: Partial<StripeSubscriptionLike>) => {
+        fake.update(subId, patch);
+        expect((await deliver(subEvent("customer.subscription.updated", subId))).body.outcome).toBe("applied");
+        const line = (await status(member, space)).line as { renews: boolean; ends_at: string };
+        const sub = (await status(owner, space)).subscription as { cancel_at_period_end: boolean; current_period_end: string };
+        expect(sub.cancel_at_period_end).toBe(!line.renews);
+        expect(sub.current_period_end).toBe(line.ends_at);
+        return { renews: line.renews, until: Date.parse(line.ends_at) / 1000 };
+      };
+
+      expect(await shown({ cancel_at: periodEnd })).toEqual({ renews: false, until: periodEnd });
+      expect(await isPro(space)).toBe(true); // paid for, so it stays on until then
+      expect(await shown({ cancel_at: null })).toEqual({ renews: true, until: periodEnd });
+      // ends inside this period (a date set by hand in the dashboard): that date, not the period's
+      expect(await shown({ cancel_at: periodEnd - 10 * 86400 })).toEqual({ renews: false, until: periodEnd - 10 * 86400 });
+      // ends in a later period: this one still renews
+      expect(await shown({ cancel_at: periodEnd + 40 * 86400 })).toEqual({ renews: true, until: periodEnd });
+      // classic billing sets both
+      expect(await shown({ cancel_at: periodEnd, cancel_at_period_end: true })).toEqual({ renews: false, until: periodEnd });
+
+      fake.update(subId, { status: "canceled", ended_at: nowSec() });
+      expect((await deliver(subEvent("customer.subscription.deleted", subId))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(false);
+      expect((await status(member, space)).line).toBeNull();
+    });
+
     it("a full refund ends Pro now and stops renewals; a partial refund changes nothing", async () => {
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
       const subId = await buyPro(owner, space);
-      const customer = (await store.getCustomer(owner))!;
-      const charge = (refunded: boolean) => event("charge.refunded", { id: "ch_1", customer, refunded, amount: 499, amount_refunded: refunded ? 499 : 100, created: nowSec() + 1 });
+      const charge = fake.payInvoice(subId);
 
-      expect((await deliver(charge(false))).body.outcome).toBe("ignored:partial_refund");
+      expect((await deliver(event("charge.refunded", { ...charge, amount_refunded: 100 }))).body.outcome).toBe("ignored:partial_refund");
       expect(await isPro(space)).toBe(true);
       expect(fake.cancelled).toEqual([]);
 
-      expect((await deliver(charge(true))).body.outcome).toBe("revoked");
+      expect((await deliver(refundOf(charge))).body.outcome).toBe("revoked");
       expect(fake.cancelled).toEqual([subId]);
       expect(await isPro(space)).toBe(false);
       expect(((await status(owner, space)).subscription)).toBeNull(); // canceled subscriptions are not shown as current
-      const row = (await pool.query("select status, revoked_at is not null r from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
-      expect(row).toEqual({ status: "canceled", r: true });
+      const row = (await pool.query("select status, revoked_at is not null r, revoke_reason from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
+      expect(row).toEqual({ status: "canceled", r: true, revoke_reason: `refund:${charge.id}` });
+      // a second payment of the same subscription given back: nothing left to end, and the first reason stays
+      const mark = async () => (await pool.query("select revoked_at, revoke_reason from private.space_subscriptions where stripe_subscription_id = $1", [subId])).rows[0];
+      const first = await mark();
+      expect((await deliver(refundOf(fake.payInvoice(subId)))).body.outcome).toBe("revoked");
+      expect(await mark()).toEqual(first);
+      expect(fake.cancelled).toEqual([subId]);
+    });
+
+    it("one customer, two paid spaces: a refund ends Pro only for the space it paid for (WCW-265)", async () => {
+      const owner = await newUser("Ana");
+      const older = await newSpace(owner);
+      const newer = await newSpace(owner);
+      const olderSub = await buyPro(owner, older, "monthly", "EUR", 60);
+      const newerSub = await buyPro(owner, newer, "monthly", "EUR", 10);
+
+      // the older space renewed today, after the newer one was bought, and that renewal is refunded
+      expect((await deliver(refundOf(fake.payInvoice(olderSub)))).body.outcome).toBe("revoked");
+      expect(await isPro(older)).toBe(false);
+      expect(await isPro(newer)).toBe(true);
+      expect(fake.cancelled).toEqual([olderSub]); // the newer one keeps renewing
+      const rows = (await pool.query("select stripe_subscription_id id, status, revoked_at is not null r from private.space_subscriptions where sponsor_id = $1", [owner])).rows;
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(expect.arrayContaining([{ id: olderSub, status: "canceled", r: true }, { id: newerSub, status: "active", r: false }]));
+
+      // and the other way round
+      expect((await deliver(refundOf(fake.payInvoice(newerSub)))).body.outcome).toBe("revoked");
+      expect(await isPro(newer)).toBe(false);
+      expect(fake.cancelled).toEqual([olderSub, newerSub]);
+    });
+
+    it("a space paid for twice keeps Pro when one of the two is refunded (/terms#refunds)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      // two checkouts opened before either was paid: the server could not refuse the second
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      await checkout(owner, { space_id: space, plan: "annual", currency: "EUR" });
+      const [first, second] = fake.sessions.map(({ p }, i) => fake.pay(p, "active", nowSec() - 60 + i));
+      for (const s of [first, second]) expect((await deliver(subEvent("customer.subscription.created", s.id))).body.outcome).toBe("applied");
+
+      expect((await deliver(refundOf(fake.payInvoice(first.id)))).body.outcome).toBe("revoked");
+      expect(fake.cancelled).toEqual([first.id]);
+      expect(await isPro(space)).toBe(true);
+    });
+
+    it("a refund that overtakes the purchase still ends Pro, and the late purchase doesn't bring it back", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
+      const sub = fake.pay(fake.sessions.at(-1)!.p); // paid at Stripe, and we haven't heard of it yet
+      expect((await deliver(refundOf(fake.payInvoice(sub.id)))).body.outcome).toBe("revoked");
+      expect(fake.cancelled).toEqual([sub.id]);
+      expect((await deliver(subEvent("customer.subscription.created", sub.id))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(false);
+    });
+
+    it("a full refund that matches no subscription changes nothing and is logged (WCW-265)", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const other = await newSpace(owner);
+      const subId = await buyPro(owner, space);
+      const otherSub = await buyPro(owner, other);
+      const customer = (await store.getCustomer(owner))!;
+      const pro = fake.subs.get(subId)!; // the same Stripe account can sell something else
+      fake.subs.set("sub_not_ours", { ...pro, id: "sub_not_ours", items: { data: [{ ...pro.items.data[0], price: { ...pro.items.data[0].price, lookup_key: "something_else" } }] } });
+      const ofSub = (id: string) => ({ parent: { subscription_details: { subscription: id } } });
+      const paid = (pi: string, ...invoices: Record<string, unknown>[]) => {
+        fake.invoices.set(pi, invoices);
+        return { id: `ch_${pi}`, customer, payment_intent: pi, amount: 499, created: nowSec() };
+      };
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        for (const charge of [
+          paid("pi_no_invoice"),
+          paid("pi_one_off_invoice", { id: "in_x", parent: null }),
+          paid("pi_not_our_sub", ofSub("sub_not_ours")),
+          paid("pi_two_subs", ofSub(subId), ofSub(otherSub)),
+          { ...paid("pi_x"), payment_intent: null },
+          { ...paid("pi_guest"), customer: null },
+        ]) {
+          logged.mockClear();
+          const ev = refundOf(charge);
+          expect(await deliver(ev), charge.id).toMatchObject({ status: 200, body: { outcome: "rejected:refund_unmatched" } });
+          expect(logged, charge.id).toHaveBeenCalledWith(expect.stringContaining(ev.id));
+          // found by the query in engineering/BILLING.md, Operations
+          expect((await pool.query("select outcome from private.stripe_events where id = $1 and outcome like 'rejected:%'", [ev.id])).rows, charge.id).toEqual([{ outcome: "rejected:refund_unmatched" }]);
+        }
+      } finally {
+        logged.mockRestore();
+      }
+      expect(await isPro(space)).toBe(true);
+      expect(await isPro(other)).toBe(true);
+      expect(fake.cancelled).toEqual([]);
+      expect((await pool.query("select count(*)::int n from private.space_subscriptions where sponsor_id = $1 and revoked_at is not null", [owner])).rows[0].n).toBe(0);
+    });
+
+    it("Stripe unreachable while a refund is looked up: nothing changes, and Stripe's retry finishes it", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const subId = await buyPro(owner, space);
+      const ev = refundOf(fake.payInvoice(subId));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      fake.failNextInvoiceLookup = true;
+      expect((await deliver(ev)).status).toBe(500);
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining(ev.id));
+      expect(await isPro(space)).toBe(true);
+      expect(fake.cancelled).toEqual([]);
+      // found this time, but cancelling fails: if we took that for done, Stripe would go on charging
+      fake.update(subId, { status: "past_due" });
+      fake.failNextCancel = true;
+      expect((await deliver(ev)).status).toBe(500);
+      logged.mockRestore();
+      expect(await deliver(ev)).toMatchObject({ status: 200, body: { outcome: "revoked" } });
+      expect(await isPro(space)).toBe(false);
+      expect(fake.cancelled).toEqual([subId]);
     });
 
     it("subscriptions cannot be pointed at a space the sponsor does not run", async () => {
@@ -553,6 +914,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
         await expect(as(role, uid, "select public.billing_apply_subscription('{}'::jsonb)")).rejects.toThrow(/permission denied/);
         await expect(as(role, uid, "select public.billing_link_customer($1, 'cus_x')", [owner])).rejects.toThrow(/permission denied/);
         await expect(as(role, uid, "select public.billing_revoke_for_refund('cus_x', now(), 'x')")).rejects.toThrow(/permission denied/);
+        await expect(as(role, uid, "select public.billing_revoke_subscription_for_refund('sub_x', 'x')")).rejects.toThrow(/permission denied/);
       }
       await expect(as("anon", null, "select public.space_billing_status(gen_random_uuid())")).rejects.toThrow(/permission denied/);
     });
@@ -786,6 +1148,10 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       return { cs, code };
     }
 
+    /** Stripe's event about a payment the cardholder questions at their bank. */
+    const dispute = (id: string, pi: string, type = "created", state = "needs_response") =>
+      event(`charge.dispute.${type}`, { id, charge: `ch_${id}`, payment_intent: pi, amount: 100, status: state, created: nowSec() });
+
     it("is off until the founder switches gifts on", async () => {
       const buyer = await newUser("Gran");
       expect((await giftCheckout(buyer, { kind: "year", currency: "EUR" }, { ...config, ladder: true })).status).toBe(404);
@@ -904,7 +1270,6 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const buyer = await newUser("Gran");
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
-      const dispute = (id: string, pi: string) => event("charge.dispute.created", { id, charge: `ch_${id}`, payment_intent: pi, amount: 100, status: "needs_response", created: nowSec() });
 
       const a = await buyGift(buyer, "year");
       expect((await deliver(dispute("dp_a", a.cs.payment_intent as string))).body.outcome).toBe("revoked:gift");
@@ -926,6 +1291,55 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
 
       // a disputed subscription renewal is not a one-time purchase: nothing is cancelled here
       expect((await deliver(dispute("dp_d", "pi_subscription_renewal"))).body.outcome).toBe("ignored:not_one_time");
+      expect(fake.cancelled).toHaveLength(0);
+    });
+
+    it("given back in full before the purchase reached us: neither the lifetime pass nor the gift is stored (WCW-272)", async () => {
+      const buyer = await newUser("Gran");
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, gifts);
+      const pass = fake.payOnce(fake.sessions.at(-1)!.p);
+      await giftCheckout(buyer, { kind: "lifetime", currency: "EUR" });
+      const gift = fake.payGift(fake.giftSessions.at(-1)!.p);
+      const places = (await store.foundingStatus()).lifetime_sold;
+      for (const cs of [pass, gift]) {
+        fake.refunded.add(cs.payment_intent as string);
+        for (const type of ["checkout.session.completed", "checkout.session.async_payment_succeeded"]) {
+          expect((await deliver(event(type, { id: cs.id, mode: "payment" }))).body.outcome, `${cs.id} ${type}`).toBe("ignored:refunded");
+        }
+      }
+      expect(await isPro(space)).toBe(false);
+      expect(await myGifts(buyer)).toHaveLength(0);
+      expect((await store.foundingStatus()).lifetime_sold).toBe(places); // no founding place taken
+      // the space can still be bought
+      expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, gifts)).status).toBe(200);
+    });
+
+    it("a bank that only asks a question (an inquiry) ends nothing; the pass and the gift end once the money is taken (WCW-272)", async () => {
+      const buyer = await newUser("Gran");
+      const owner = await newUser("Ana");
+      const withGift = await newSpace(owner);
+      const withPass = await newSpace(owner);
+      const gift = await buyGift(buyer, "year");
+      expect(await redeem(owner, gift.code, withGift)).toMatchObject({ ok: true });
+      await checkout(owner, { space_id: withPass, plan: "lifetime", currency: "EUR" }, gifts);
+      const pass = fake.payOnce(fake.sessions.at(-1)!.p);
+      await deliver(event("checkout.session.completed", { id: pass.id, mode: "payment" }));
+
+      for (const [id, space, pi, ended] of [
+        ["dp_gift", withGift, gift.cs.payment_intent as string, "revoked:gift"],
+        ["dp_pass", withPass, pass.payment_intent as string, "revoked:lifetime"],
+      ]) {
+        expect((await deliver(dispute(id, pi, "created", "warning_needs_response"))).body.outcome, id).toBe("ignored:inquiry");
+        // answered, and the bank leaves it there
+        expect((await deliver(dispute(id, pi, "closed", "warning_closed"))).body.outcome, id).toBe("ignored:type");
+        expect(await isPro(space), id).toBe(true);
+        // or it becomes a chargeback after all: no second "created", only the money leaving
+        expect((await deliver(dispute(id, pi, "funds_withdrawn"))).body.outcome, id).toBe(ended);
+        expect(await isPro(space), id).toBe(false);
+      }
+      expect((await deliver(dispute("dp_sub", "pi_subscription_renewal", "funds_withdrawn"))).body.outcome).toBe("ignored:not_one_time");
       expect(fake.cancelled).toHaveLength(0);
     });
 

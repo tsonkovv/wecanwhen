@@ -1,10 +1,12 @@
 /** One-time Stripe setup (WCW-124): idempotent, ladder only, lifetime behind legal OK. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   LADDER_KEYS,
   runStripeSetup,
   sameToken,
   setupPage,
+  WEBHOOK_EVENTS,
   type ExistingPrice,
   type NewPrice,
   type SetupStripe,
@@ -124,6 +126,13 @@ describe("runStripeSetup", () => {
   it("refuses a webhook URL that is not the project's stripe-webhook", async () => {
     await expect(runStripeSetup(fake().api, { webhookUrl: "http://evil.test/hook", lifetime: false, catalogue })).rejects.toThrow();
   });
+});
+
+it("live and test setup ask Stripe for the same events, the money leaving in a dispute among them (WCW-272)", () => {
+  const script = readFileSync("scripts/stripe-setup-test.mjs", "utf8");
+  const events = [.../const EVENTS = \[([^\]]*)\]/.exec(script)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  expect(events).toEqual([...WEBHOOK_EVENTS]);
+  expect(events).toContain("charge.dispute.funds_withdrawn");
 });
 
 describe("sameToken", () => {

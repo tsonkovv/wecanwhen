@@ -234,7 +234,7 @@ export function renderEmail(kind: EmailKind, data: EmailData, now: Date = new Da
       { p: `Thank you. Pro is now on for everyone in ${space}, at no extra cost to them.` },
       { p: data.lifetime
         ? "You chose the lifetime pass, so there is nothing to renew. Pro stays on for this space."
-        : "Your receipt comes from Stripe in a separate email. You can change or cancel any time under You, then Pro, then Manage billing." },
+        : "Your receipt comes from Stripe in a separate email. To cancel or update your card, open Settings in the app, then WeCanWhen Pro, then Manage billing." },
       { button: { label: `Open ${space}`, href: appLink("/app") } },
       { note: REPLY },
     ],

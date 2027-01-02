@@ -45,6 +45,7 @@ const EVENTS = [
   "invoice.payment_action_required",
   "charge.refunded",
   "charge.dispute.created",
+  "charge.dispute.funds_withdrawn",
 ];
 
 const existing = await stripe.prices.list({ lookup_keys: PRICES.map((p) => p.lookup_key), limit: 10, expand: ["data.product"] });
