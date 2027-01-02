@@ -6,6 +6,7 @@ import { EveningCard, ListCard, PollCard } from "@/components/landing/AppCards";
 import { PlayOnce } from "@/components/landing/PlayOnce";
 import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
 import { DemoArmBoot, DemoArmCount, LandingDemo } from "@/components/landing/LandingDemo";
+import { PageTools } from "@/components/landing/PageTools";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
@@ -72,6 +73,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
       <SiteLangBoot lang={lang} />
       <DemoArmBoot />
       <DemoArmCount />
+      <PageTools />
       <PlayOnce of=".lp-story li, .lp-ex-pair" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className="lp-top">
